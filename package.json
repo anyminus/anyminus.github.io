@@ -1,0 +1,13 @@
+{
+  "name": "anyminus-promo-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --check promo.js && node scripts/verify.mjs"
+  },
+  "dependencies": {
+    "sharp": "0.34.1"
+  }
+}
