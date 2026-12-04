@@ -10,3 +10,6 @@ for(const [file,w,h,size,left,top] of [['banner-v1.jpg',1200,628,300,840,164],['
  const svg=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#101019"/><stop offset="1" stop-color="#44216a"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><g fill="#f7f4ff" font-family="DejaVu Sans,sans-serif" font-weight="700">'+text+'</g></svg>');
  await sharp(svg).composite([{input:mark,left,top}]).jpeg({quality:90}).toFile(new URL(file,dir).pathname);
 }
+
+// New preview URL invalidates image-address caches without changing the existing artwork.
+await copyFile(new URL('banner-v1.jpg',dir),new URL('social-preview-v2.jpg',dir));

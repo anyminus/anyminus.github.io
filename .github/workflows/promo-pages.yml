@@ -58,6 +58,10 @@ jobs:
           set -euo pipefail
           curl --retry 5 --retry-delay 4 --retry-all-errors --fail --silent --show-error https://anyminus.github.io/ -o /tmp/anyminus-landing.html
           grep -F 'id="analyticsConsent"' /tmp/anyminus-landing.html
-          grep -F 'https://anyminus.github.io/banner-v1.jpg' /tmp/anyminus-landing.html
-          curl --retry 5 --retry-delay 4 --retry-all-errors --fail --silent --show-error https://anyminus.github.io/banner-v1.jpg -o /tmp/anyminus-banner.jpg
+          grep -F 'https://anyminus.github.io/social-preview-v2.jpg' /tmp/anyminus-landing.html
+          curl --retry 5 --retry-delay 4 --retry-all-errors --fail --silent --show-error -A 'TelegramBot (like TwitterBot)' https://anyminus.github.io/ -o /tmp/anyminus-crawler.html
+          grep -F 'property="og:image" content="https://anyminus.github.io/social-preview-v2.jpg"' /tmp/anyminus-crawler.html
+          curl --retry 5 --retry-delay 4 --retry-all-errors --fail --silent --show-error -A 'TelegramBot (like TwitterBot)' -D /tmp/anyminus-image-headers.txt https://anyminus.github.io/social-preview-v2.jpg -o /tmp/anyminus-banner.jpg
+          grep -iE '^content-type: *image/jpeg' /tmp/anyminus-image-headers.txt
           test "$(wc -c </tmp/anyminus-banner.jpg)" -gt 1000
+          test "$(od -An -tx1 -N3 /tmp/anyminus-banner.jpg | tr -d ' \n')" = ffd8ff
