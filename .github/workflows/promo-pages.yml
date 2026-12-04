@@ -11,10 +11,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: promo-pages
+  group: promo-pages-hosted
   cancel-in-progress: false
 jobs:
   build:
+    permissions:
+      contents: read
+      pages: read
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -49,3 +52,12 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify published landing and brand image
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --retry 5 --retry-delay 4 --retry-all-errors --fail --silent --show-error https://anyminus.github.io/ -o /tmp/anyminus-landing.html
+          grep -F 'id="analyticsConsent"' /tmp/anyminus-landing.html
+          grep -F 'https://anyminus.github.io/banner-v1.jpg' /tmp/anyminus-landing.html
+          curl --retry 5 --retry-delay 4 --retry-all-errors --fail --silent --show-error https://anyminus.github.io/banner-v1.jpg -o /tmp/anyminus-banner.jpg
+          test "$(wc -c </tmp/anyminus-banner.jpg)" -gt 1000
