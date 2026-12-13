@@ -11,7 +11,7 @@ for(const bad of ['', '__proto__', 'https://other.invalid/', 'CLOUDFLARE-PAGES']
 const dir=new URL('../dist/',import.meta.url);
 const expected=['.nojekyll','banner-v1.jpg','brand.svg','index.html','promo.js','social-preview-v2.jpg','story-v1.jpg','style.css'];
 if(origin===githubPromoOrigin){
- expected.push('lessons');
+ expected.push('lessons','tutorials');
  const path=new URL('lessons/',dir), text=await readFile(new URL('index.html',path),'utf8');
  assert.equal((text.match(/data-id="[0-9]{2}"/g)||[]).length,12);
  assert.ok(text.includes('id="lesson-video"')&&text.includes('playsinline preload="metadata"')&&!/\bautoplay(?:\s|=|>)/.test(text));
@@ -37,6 +37,25 @@ if(origin===githubPromoOrigin){
   assert.equal(poster.format,'jpeg');
   assert.equal(poster.width,360);
   assert.equal(poster.height,640);
+ }
+ const tutorials=new URL('tutorials/',dir), tutorialHtml=await readFile(new URL('index.html',tutorials),'utf8');
+ const catalogue=JSON.parse(await readFile(new URL('catalog.json',tutorials),'utf8'));
+ assert.equal(catalogue.source_revision,'5d74b225aab6b8edbf90fc64e7b62db7b39c93c1');
+ assert.equal(catalogue.ready,13);assert.equal(catalogue.total,16);
+ assert.equal((tutorialHtml.match(/data-id="[0-9]{2}"/g)||[]).length,13);
+ assert.ok(tutorialHtml.includes('https://anyminus.github.io/tutorials/')&&tutorialHtml.includes('https://elevenlabs.io/')&&tutorialHtml.includes('data-filter="collection"')&&tutorialHtml.includes('id="availability-title"'));
+ assert.ok(!/\bautoplay(?:\s|=|>)/.test(tutorialHtml));
+ const verified=catalogue.episodes.filter(e=>e.status==='verified');
+ assert.deepEqual(verified.map(e=>e.id),['01','03','04','05','06','07','08','09','11','13','14','15','16']);
+ assert.deepEqual((await readdir(new URL('media/',tutorials))).sort(),verified.map(e=>e.id+'.mp4'));
+ assert.deepEqual((await readdir(new URL('posters/',tutorials))).sort(),verified.map(e=>e.id+'.jpg'));
+ for(const e of verified){
+  for(const key of ['video','poster']){
+   const b=await readFile(new URL(e[key],tutorials));assert.equal(b.length,e[key+'_bytes']);assert.equal(createHash('sha256').update(b).digest('hex'),e[key+'_sha256']);
+   if(key==='video')assert.equal(b.toString('ascii',4,8),'ftyp');else assert.equal((await sharp(b).metadata()).format,'jpeg');
+  }
+  assert.ok(e.cues.every(c=>c.correlation>.65));
+  assert.ok(tutorialHtml.includes('href="./'+e.video+'?v='+e.video_sha256.slice(0,12)+'"'));
  }
 }
 assert.deepEqual((await readdir(dir)).sort(),expected.sort());

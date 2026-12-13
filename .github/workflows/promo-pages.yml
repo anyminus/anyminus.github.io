@@ -25,9 +25,17 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: 22
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: anyminus/app
+          ref: 5d74b225aab6b8edbf90fc64e7b62db7b39c93c1
+          path: tutorial-assets
+          persist-credentials: false
       - name: Install pinned image renderer
         run: npm install --ignore-scripts --prefer-offline --no-audit --no-fund
       - name: Build and verify static package
+        env:
+          TUTORIALS_SOURCE_DIR: tutorial-assets
         run: npm run build && npm test
       - name: Configure Pages
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
@@ -65,3 +73,28 @@ jobs:
           grep -iE '^content-type: *image/jpeg' /tmp/anyminus-image-headers.txt
           test "$(wc -c </tmp/anyminus-banner.jpg)" -gt 1000
           test "$(od -An -tx1 -N3 /tmp/anyminus-banner.jpg | tr -d ' \n')" = ffd8ff
+      - name: Verify published tutorials and all media hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --retry 5 --retry-delay 4 --retry-all-errors --fail --silent --show-error https://anyminus.github.io/tutorials/ -o /tmp/tutorials.html
+          grep -F 'https://anyminus.github.io/tutorials/' /tmp/tutorials.html
+          grep -F 'https://elevenlabs.io/' /tmp/tutorials.html
+          curl --retry 5 --retry-delay 4 --retry-all-errors --fail --silent --show-error https://anyminus.github.io/tutorials/catalog.json -o /tmp/tutorials.json
+          python - <<'PY'
+          import json, urllib.request, hashlib
+          m=json.load(open('/tmp/tutorials.json'))
+          assert m['source_revision']=='5d74b225aab6b8edbf90fc64e7b62db7b39c93c1' and m['ready']==13 and m['total']==16
+          for e in m['episodes']:
+              if e['status']!='verified': continue
+              for key,mime in [('video','video/mp4'),('poster','image/jpeg')]:
+                  url='https://anyminus.github.io/tutorials/'+e[key]
+                  with urllib.request.urlopen(url,timeout=45) as r:
+                      assert r.headers.get_content_type()==mime,(url,r.headers.get_content_type())
+                      b=r.read()
+                  assert len(b)==e[key+'_bytes'] and hashlib.sha256(b).hexdigest()==e[key+'_sha256'],url
+                  print('LIVE PASS',e['id'],key,len(b))
+          print('TUTORIALS_VERIFY 13/16, media and posters match approved source')
+          PY
+          curl --fail --silent --show-error https://anyminus.github.io/lessons/ -o /tmp/lessons.html
+          test "$(grep -o 'data-id="[0-9][0-9]"' /tmp/lessons.html | wc -l)" -eq 12
