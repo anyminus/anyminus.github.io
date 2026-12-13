@@ -9,6 +9,23 @@ assert.equal(getPromoOrigin('cloudflare-pages'),cloudflareOrigin);
 for(const bad of ['', '__proto__', 'https://other.invalid/', 'CLOUDFLARE-PAGES'])assert.throws(()=>getPromoOrigin(bad),/ANYMINUS_PROMO_TARGET/);
 const dir=new URL('../dist/',import.meta.url);
 const expected=['.nojekyll','banner-v1.jpg','brand.svg','index.html','promo.js','social-preview-v2.jpg','story-v1.jpg','style.css'];
+if(origin===githubPromoOrigin){
+ expected.push('lessons');
+ const path=new URL('lessons/',dir), text=await readFile(new URL('index.html',path),'utf8');
+ assert.equal((text.match(/data-id="[0-9]{2}"/g)||[]).length,12);
+ assert.ok(text.includes('id="lesson-video"')&&text.includes('playsinline preload="metadata"')&&!/\bautoplay(?:\s|=|>)/.test(text));
+ assert.ok(text.includes('id="filters"')&&text.includes('https://anyminus.github.io/lessons/'));
+ for(let i=1;i<=12;i++){
+  const id=String(i).padStart(2,'0'), mp4=await readFile(new URL('media/'+id+'.mp4',path)), jpg=await readFile(new URL('posters/'+id+'.jpg',path));
+  assert.ok(text.includes('href="./media/'+id+'.mp4"'));
+  assert.ok(mp4.length>10000&&mp4.length<2500000);
+  assert.equal(mp4.toString('ascii',4,8),'ftyp');
+  const poster=await sharp(jpg).metadata();
+  assert.equal(poster.format,'jpeg');
+  assert.equal(poster.width,360);
+  assert.equal(poster.height,640);
+ }
+}
 assert.deepEqual((await readdir(dir)).sort(),expected.sort());
 const html=await readFile(new URL('index.html',dir),'utf8'),js=await readFile(new URL('promo.js',dir),'utf8');
 for(const [attr,url] of [
@@ -21,6 +38,7 @@ for(const [k,v] of [['type','image/jpeg'],['width','1200'],['height','628']])ass
 assert.deepEqual(await readFile(new URL('social-preview-v2.jpg',dir)),await readFile(new URL('banner-v1.jpg',dir)));
 assert.ok(html.includes(`rel="canonical" href="${origin}"`));
 assert.ok(html.includes('https://t.me/anyminusbot?startapp'));
+assert.equal(html.includes('href="./lessons/"'),origin===githubPromoOrigin);
 assert.ok(html.includes('id="analyticsConsent" type="checkbox"')&&!html.includes('id="analyticsConsent" type="checkbox" checked'));
 assert.ok(js.includes("credentials:'omit'")&&js.includes("referrerPolicy:'no-referrer'")&&js.includes('promo_v1'));
 for(const [name,width,height] of [['banner-v1.jpg',1200,628],['story-v1.jpg',1080,1920]]){const m=await sharp(new URL(name,dir).pathname).metadata();assert.equal(m.format,'jpeg');assert.equal(m.width,width);assert.equal(m.height,height);assert.ok((await stat(new URL(name,dir))).size<1500000);}

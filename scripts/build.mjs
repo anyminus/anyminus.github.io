@@ -1,5 +1,6 @@
 import {readFile,mkdir,copyFile,writeFile} from 'node:fs/promises';
 import sharp from 'sharp';
+import {publishLessons} from './lessons.mjs';
 import {getPromoOrigin,githubPromoOrigin} from './promo-origin.mjs';
 const origin=getPromoOrigin();
 const dir=new URL('../dist/',import.meta.url);await mkdir(dir,{recursive:true});
@@ -16,6 +17,12 @@ for(const [attr,path] of canonicalFields){
  const from=`${attr}="${githubPromoOrigin}${path}"`;
  if(html.split(from).length!==2)throw new Error(`Expected one promo metadata field: ${attr}`);
  html=html.replace(from,`${attr}="${origin}${path}"`);
+}
+if(origin===githubPromoOrigin){
+ const navClose='</nav><button id="language"';
+ if(html.split(navClose).length!==2)throw new Error('Expected one main navigation');
+ html=html.replace(navClose,'<a href="./lessons/" data-i="navLessons">Видеоуроки</a>'+navClose);
+ await publishLessons(dir);
 }
 await writeFile(new URL('index.html',dir),html);
 // Draft artwork uses the exact approved logo master. No fabricated screenshot; final artwork needs owner review.
