@@ -16,6 +16,10 @@ if(origin===githubPromoOrigin){
  assert.equal((text.match(/data-id="[0-9]{2}"/g)||[]).length,12);
  assert.ok(text.includes('id="lesson-video"')&&text.includes('playsinline preload="metadata"')&&!/\bautoplay(?:\s|=|>)/.test(text));
  assert.ok(text.includes('id="catalog-tools"')&&text.includes('id="find"')&&text.includes('<dialog')&&text.includes('data-edition="3"')&&text.includes('data-media-edition="4"')&&text.includes('id="start"')&&text.includes('https://anyminus.github.io/lessons/'));
+ assert.ok(text.includes('data-palette="anyminus"')&&text.includes('lessons.css?v=5'));
+ const palette=await readFile(new URL('lessons.css',path),'utf8');
+ for(const token of ['#FFB34D','#FF467D','#E92BE7','#8837F8','#251078','#090710','#101019'])assert.ok(palette.includes(token),token);
+ assert.ok(!palette.includes('#ddfa7b'));
  const qa=JSON.parse(await readFile(new URL('../lessons/quality.json',import.meta.url),'utf8'));
  assert.equal(qa.length,12);
  for(let i=1;i<=12;i++){
