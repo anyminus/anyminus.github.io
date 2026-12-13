@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-edition="3">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#14111b">
+  <meta name="theme-color" content="#131310">
   <meta name="description" content="12 коротких видеоуроков AnyMinus: поиск караоке, микшер, голос, запись и публикация видео.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Видеоуроки AnyMinus">
   <meta property="og:image" content="https://anyminus.github.io/social-preview-v2.jpg">
   <link rel="canonical" href="https://anyminus.github.io/lessons/">
   <link rel="icon" href="../brand.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./lessons.css?v=2">
-  <script type="module" src="./lessons.js?v=2"></script>
+  <link rel="stylesheet" href="./lessons.css?v=3">
+  <script type="module" src="./lessons.js?v=3"></script>
   <title>Видеоуроки AnyMinus</title>
 </head>
 <body>
@@ -20,31 +20,43 @@
     <a class="brand" href="../"><img src="../brand.svg" width="32" height="32" alt=""><b>AnyMinus</b></a>
     <a class="launch" href="https://t.me/anyminusbot?startapp">Открыть в Telegram <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12 12 4M5 4h7v7"/></svg></a>
   </header>
-  <main class="wrap" id="library">
+  <main class="wrap">
     <header class="intro">
-      <p class="eyebrow"><span aria-hidden="true"></span> КАРАОКЕ В TELEGRAM</p>
-      <h1>Видеоуроки</h1>
-      <p class="lead">От первой песни до своей записи. Каждый урок займёт не больше 20 секунд.</p>
-    </header>
-    <div class="catalog-tools" id="catalog-tools" hidden>
-      <div class="find">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
-        <label class="sr-only" for="find">Поиск по видеоурокам</label>
-        <input type="search" id="find" placeholder="Тональность, запись, Stories" autocomplete="off">
-        <button type="button" class="erase" id="erase" hidden aria-label="Очистить поиск">×</button>
+      <div class="intro-copy">
+        <p class="eyebrow"><span aria-hidden="true"></span> ШКОЛА КАРАОКЕ</p>
+        <h1>Видеоуроки</h1>
+        <p class="lead">От первой песни до своей записи.<br class="hero-break"> 12 уроков, каждый до 20 секунд.</p>
+        <a class="start" id="start" href="./media/01.mp4?v=3"><svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M5 3.5v9l7-4.5-7-4.5Z"/></svg> Первый урок</a>
       </div>
-      <nav class="tabs" aria-label="Темы уроков">
-        <button type="button" data-filter="all" aria-pressed="true">Все <span>12</span></button>
-        <button type="button" data-filter="start" aria-label="Песни и текст" aria-pressed="false">Песни</button>
-        <button type="button" data-filter="sound" aria-label="Звук и голос" aria-pressed="false">Звук</button>
-        <button type="button" data-filter="video" aria-label="Запись и видео" aria-pressed="false">Видео</button>
-      </nav>
-    </div>
-    <p class="sr-only" id="lesson-count" role="status">12 уроков</p>
-    <div class="catalog" id="catalog">
+      <div class="sleeve" aria-hidden="true">
+        <div class="record"><span>AM<span class="record-dot">.</span></span></div>
+        <div class="sleeve-caption"><span>ANYMINUS<br>СТОРОНА A</span><span>12<br>УРОКОВ</span></div>
+      </div>
+    </header>
+    <section class="library" id="library" aria-labelledby="library-title">
+      <div class="library-heading">
+        <div class="chapter"><span>01—12</span><h2 id="library-title">Содержание</h2></div>
+        <p id="lesson-count" role="status">12 уроков</p>
+      </div>
+      <div class="catalog-tools" id="catalog-tools" hidden>
+        <nav class="tabs" aria-label="Темы уроков">
+          <button type="button" data-filter="all" aria-pressed="true">Все</button>
+          <button type="button" data-filter="start" aria-label="Песни и текст" aria-pressed="false">Песни</button>
+          <button type="button" data-filter="sound" aria-label="Звук и голос" aria-pressed="false">Звук</button>
+          <button type="button" data-filter="video" aria-label="Запись и видео" aria-pressed="false">Видео</button>
+        </nav>
+        <div class="find">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+          <label class="sr-only" for="find">Поиск по видеоурокам</label>
+          <input type="search" id="find" placeholder="Найти урок" autocomplete="off">
+          <button type="button" class="erase" id="erase" hidden aria-label="Очистить поиск">×</button>
+        </div>
+      </div>
+      <ol class="catalog" id="catalog" aria-label="Все уроки">
 @@LESSONS@@
-    </div>
-    <div id="no-results" class="empty" hidden><h2>Такого урока нет</h2><p>Попробуйте другое слово или сбросьте поиск и тему.</p><button id="reset" type="button">Показать все уроки</button></div>
+      </ol>
+      <div id="no-results" class="empty" hidden><h3>Такого урока нет</h3><p>Попробуйте другое слово или сбросьте поиск и тему.</p><button id="reset" type="button">Показать все уроки</button></div>
+    </section>
   </main>
   <dialog id="player" aria-labelledby="lesson-title">
     <div class="dialog-frame">
@@ -59,7 +71,7 @@
         <h2 id="lesson-title" tabindex="-1">Как убрать голос артиста</h2>
         <p id="lesson-detail"></p>
         <p id="lesson-status" role="status" hidden></p>
-        <div class="player-tools"><a id="open-video" href="./media/01.mp4">Открыть MP4</a><button type="button" id="copy-lesson">Скопировать ссылку</button></div>
+        <div class="player-tools"><a id="open-video" href="./media/01.mp4?v=3">Открыть MP4</a><button type="button" id="copy-lesson">Скопировать ссылку</button></div>
         <nav class="step-nav" aria-label="Листать уроки">
           <button type="button" id="prev" disabled><span aria-hidden="true">←</span> Назад</button>
           <button type="button" id="next">Следующий урок <span aria-hidden="true">→</span></button>
