@@ -3,7 +3,6 @@ const source=new URL('../lessons/',import.meta.url);
 const read=name=>readFile(new URL(name,source),'utf8');
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const topics={start:'Песни и текст',sound:'Звук и голос',video:'Запись и видео'};
-const tail='?v=3';
 export async function publishLessons(dir){
  const dest=new URL('lessons/',dir);
  for(const path of ['', 'media/', 'posters/'])await mkdir(new URL(path,dest),{recursive:true});
@@ -11,6 +10,7 @@ export async function publishLessons(dir){
  if(data.length!==12||data.some((x,i)=>x.id!==String(i+1).padStart(2,'0')||!Object.hasOwn(topics,x.category)||!Number.isInteger(x.seconds)))throw new Error('Invalid AnyMinus lesson catalogue');
  const items=[];
  for(const x of data){
+  const tail='?v='+(['07','08','09','10'].includes(x.id)?4:3);
   const media='media/'+x.id+'.mp4', poster='posters/'+x.id+'.jpg';
   for(const path of [media,poster]){
    const asset=new URL(path,source);

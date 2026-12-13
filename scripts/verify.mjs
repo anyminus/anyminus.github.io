@@ -15,13 +15,14 @@ if(origin===githubPromoOrigin){
  const path=new URL('lessons/',dir), text=await readFile(new URL('index.html',path),'utf8');
  assert.equal((text.match(/data-id="[0-9]{2}"/g)||[]).length,12);
  assert.ok(text.includes('id="lesson-video"')&&text.includes('playsinline preload="metadata"')&&!/\bautoplay(?:\s|=|>)/.test(text));
- assert.ok(text.includes('id="catalog-tools"')&&text.includes('id="find"')&&text.includes('<dialog')&&text.includes('data-edition="3"')&&text.includes('id="start"')&&text.includes('https://anyminus.github.io/lessons/'));
+ assert.ok(text.includes('id="catalog-tools"')&&text.includes('id="find"')&&text.includes('<dialog')&&text.includes('data-edition="3"')&&text.includes('data-media-edition="4"')&&text.includes('id="start"')&&text.includes('https://anyminus.github.io/lessons/'));
  const qa=JSON.parse(await readFile(new URL('../lessons/quality.json',import.meta.url),'utf8'));
  assert.equal(qa.length,12);
  for(let i=1;i<=12;i++){
   const id=String(i).padStart(2,'0'), mp4=await readFile(new URL('media/'+id+'.mp4',path)), jpg=await readFile(new URL('posters/'+id+'.jpg',path));
-  assert.ok(text.includes('href="./media/'+id+'.mp4?v=3"'));
-  assert.ok(mp4.length>10000&&mp4.length<2500000);
+  const version=['07','08','09','10'].includes(id)?4:3;
+  assert.ok(text.includes('href="./media/'+id+'.mp4?v='+version+'"'));
+  assert.ok(mp4.length>10000&&mp4.length<(version===4?4000000:2500000));
   assert.equal(mp4.toString('ascii',4,8),'ftyp');
   const proof=qa[i-1];
   assert.equal(proof.id,id);
