@@ -22,3 +22,7 @@ Build the independent promo repository only. Do not reuse the Telegram Mini App 
 - For the separate Cloudflare Pages promo production build, set `ANYMINUS_PROMO_TARGET=cloudflare-pages`, use Node 22, run `npm run build && npm test`, and publish `dist`. The build environment is not shipped to the browser. Other target values fail the build.
 - First verify the Pages preview serves the landing, social JPEG, and CSS/JS, and the CTA opens the same Telegram Mini App. After separately connecting the apex, verify HTTPS, canonical and social card URLs on `anyminus.ru`, and the www redirect. Do not redirect the Mini App or API.
 - This setting only changes promo HTML URL metadata. It does not activate the analytics endpoint or change analytics eligibility; the existing JavaScript origin checks are unchanged.
+
+## Video lessons on GitHub Pages
+
+The GitHub target publishes /lessons/ and links to it from the promo navigation. Add or edit entries in lessons/lessons.json; keep the two-digit IDs, corresponding MP4 and poster stable for share links. Videos are public teaching examples only; do not commit source stems, customer recordings or credentials. The Cloudflare target keeps its existing landing-only output.

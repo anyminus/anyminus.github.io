@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111019">
+  <meta name="description" content="12 коротких видеоуроков AnyMinus: поиск караоке, микшер, голос, запись и публикация видео.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Видеоуроки AnyMinus">
+  <meta property="og:description" content="Настоящий интерфейс AnyMinus. Одна функция за 12–20 секунд.">
+  <meta property="og:image" content="https://anyminus.github.io/social-preview-v2.jpg">
+  <link rel="canonical" href="https://anyminus.github.io/lessons/">
+  <link rel="icon" href="../brand.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./lessons.css">
+  <script type="module" src="./lessons.js"></script>
+  <title>Видеоуроки AnyMinus</title>
+</head>
+<body>
+  <a class="skip" href="#player">К плееру</a>
+  <header class="top wrap">
+    <a class="brand" href="../"><img src="../brand.svg" width="38" height="38" alt=""><b>AnyMinus</b></a>
+    <a class="launch" href="https://t.me/anyminusbot?startapp">Открыть в Telegram <span aria-hidden="true">↗</span></a>
+  </header>
+  <main class="wrap">
+    <header class="intro">
+      <p class="eyebrow"><span aria-hidden="true"></span> КАРАОКЕ В TELEGRAM</p>
+      <h1>Видеоуроки</h1>
+      <p>Одна функция за 12–20 секунд. Выберите нужный урок или смотрите по порядку.</p>
+      <a class="jump" href="#library">К меню уроков <span aria-hidden="true">↓</span></a>
+    </header>
+    <div class="workspace">
+      <section id="player" class="player" aria-labelledby="lesson-title">
+        <div class="stage">
+          <video id="lesson-video" src="./media/01.mp4" poster="./posters/01.jpg" controls playsinline preload="metadata" aria-labelledby="lesson-title" width="1080" height="1920"></video>
+        </div>
+        <div class="player-copy">
+          <p class="eyebrow" id="lesson-meta">УРОК 01 / 12 · 15 С</p>
+          <h2 id="lesson-title" tabindex="-1">Как убрать голос артиста</h2>
+          <p id="lesson-detail">Убавьте голос артиста в микшере, не меняя громкость музыки.</p>
+          <p id="lesson-status" role="status" hidden></p>
+          <p class="player-tools"><a id="open-video" href="./media/01.mp4">Открыть MP4</a><button type="button" id="copy-lesson" hidden>Скопировать ссылку</button></p>
+          <nav class="step-nav" aria-label="Листать уроки" id="steps" hidden>
+            <button type="button" id="prev" disabled><span aria-hidden="true">←</span> Назад</button>
+            <button type="button" id="next">Следующий урок <span aria-hidden="true">→</span></button>
+          </nav>
+        </div>
+      </section>
+      <section class="library" id="library" aria-labelledby="library-title">
+        <div class="library-head"><div><p class="eyebrow">СОДЕРЖАНИЕ</p><h2 id="library-title">Выберите урок</h2></div><p id="lesson-count" aria-live="polite">12 уроков</p></div>
+        <div class="filters" id="filters" aria-label="Фильтр по темам" hidden>
+          <button type="button" data-filter="all" aria-pressed="true">Все</button>
+          <button type="button" data-filter="start" aria-pressed="false">Песни и текст</button>
+          <button type="button" data-filter="sound" aria-pressed="false">Звук и голос</button>
+          <button type="button" data-filter="video" aria-pressed="false">Запись и видео</button>
+        </div>
+        <ol class="lesson-list" id="lesson-list">
+@@LESSONS@@
+        </ol>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap"><a href="../">AnyMinus Karaoke</a><span>12 уроков · Вертикальное видео</span></footer>
+</body>
+</html>
