@@ -45,29 +45,29 @@
     "id": "07",
     "seconds": 20,
     "min_second_rms_dbfs": -33.2,
-    "bytes": 1746696,
-    "sha256": "54a24f35f671b85259c86888241ddc26c876c5deabff97f72a68e0c52a511492"
+    "bytes": 3012338,
+    "sha256": "58e236933f4be93c5a2e3babbf24d7f1b1429a3eacd08c8d20a7e8a87b2b8a62"
   },
   {
     "id": "08",
     "seconds": 20,
     "min_second_rms_dbfs": -37.2,
-    "bytes": 1572590,
-    "sha256": "33804f70af6c4c50c62b584157f40f4c04594c3fa8d9a101756bcaab315659ff"
+    "bytes": 2199872,
+    "sha256": "9c8c3e5ff26e89b641d266243fc7b6afd7763d0ae9fba5b49505cf24ed1d1318"
   },
   {
     "id": "09",
     "seconds": 15,
     "min_second_rms_dbfs": -36.1,
-    "bytes": 1226811,
-    "sha256": "9e63ef722fddfa1c2e2adbb3177165ca5fab1b0874fd8571b3d743ad3eb5964b"
+    "bytes": 1830281,
+    "sha256": "e07a2ed02e2821c490fdf38f009de9b7cf9e6283ddde9f7563f95a6586ef5a2d"
   },
   {
     "id": "10",
     "seconds": 15,
     "min_second_rms_dbfs": -32.9,
-    "bytes": 1052689,
-    "sha256": "21dc5f45298be42ea4eebc218649de28bbb88d11fd3fe5175756ebd0ed420c1d"
+    "bytes": 1639651,
+    "sha256": "ba143c6455e47e4dbd100de3cd3dbfd32e22d97823447943dd8ed79083cdd4ca"
   },
   {
     "id": "11",
