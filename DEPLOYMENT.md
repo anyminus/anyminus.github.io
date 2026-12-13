@@ -26,3 +26,5 @@ Build the independent promo repository only. Do not reuse the Telegram Mini App 
 ## Video lessons on GitHub Pages
 
 The GitHub target publishes /lessons/ and links to it from the promo navigation. Add or edit entries in lessons/lessons.json; keep the two-digit IDs, corresponding MP4 and poster stable for share links. Videos are public teaching examples only; do not commit source stems, customer recordings or credentials. The Cloudflare target keeps its existing landing-only output.
+
+Lesson catalogue v2 starts with the topic list and search. Only an explicit lesson selection starts playing; a direct lesson URL opens the player paused. Closing returns to the list. Keep the two-digit IDs and increment asset cache keys when replacing media. Each lesson needs real, approved catalogue song assets and an audible audio track; preserve the demonstration sound above its quiet backing. The offline media gate decodes each MP4 and measures the minimum one-second level, and the static build tests pin all 12 published MP4 hashes to lessons/quality.json. Never substitute demo songs or invented lyrics for missing catalogue content.
