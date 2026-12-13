@@ -1,40 +1,62 @@
 const byId=id=>document.getElementById(id);
-const player=byId('player'), video=byId('lesson-video'), links=[...document.querySelectorAll('#lesson-list a')];
-const filters=[...document.querySelectorAll('[data-filter]')], status=byId('lesson-status'), prev=byId('prev'), next=byId('next');
-const lessons=links.map(link=>({link,...link.dataset}));
-const title=byId('lesson-title'), detail=byId('lesson-detail'), meta=byId('lesson-meta'), copy=byId('copy-lesson');
-let selected=-1, filter='all';
+const dialog=byId('player'), video=byId('lesson-video'), links=[...document.querySelectorAll('.lesson a')];
+const groups=[...document.querySelectorAll('[data-group]')], filters=[...document.querySelectorAll('[data-filter]')];
+const find=byId('find'), erase=byId('erase'), status=byId('lesson-status'), prev=byId('prev'), next=byId('next');
+const title=byId('lesson-title'), detail=byId('lesson-detail'), meta=byId('lesson-meta');
+const lessons=links.map(link=>({link,...link.dataset})).sort((a,b)=>a.id.localeCompare(b.id));
+let selected=-1, filter='all', lastTrigger=null, openedFromList=false, pendingNavigation=false;
+const norm=s=>s.toLocaleLowerCase('ru').replaceAll('ё','е').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const plural=n=>n===1?'урок':n>=2&&n<=4?'урока':'уроков';
 function announce(text=''){status.hidden=!text;status.textContent=text;}
-function applyFilter(key){
-  filter=key;
+function apply(){
+  const words=norm(find.value).split(' ').filter(Boolean);
   let count=0;
   for(const entry of lessons){
-    const show=key==='all'||entry.category===key;
-    entry.link.parentElement.hidden=!show;
+    const show=(filter==='all'||entry.category===filter) && words.every(word=>norm([entry.title,entry.detail,entry.keywords,entry.id].join(' ')).includes(word));
+    entry.link.closest('li').hidden=!show;
     if(show)count++;
   }
-  for(const button of filters)button.setAttribute('aria-pressed',String(button.dataset.filter===key));
-  byId('lesson-count').textContent=count+' '+(count===1?'урок':count>=2&&count<=4?'урока':'уроков');
+  let visibleGroups=0;
+  for(const group of groups){
+    const n=group.querySelectorAll('li:not([hidden])').length;
+    group.hidden=n===0;
+    if(n){visibleGroups++;group.querySelector('.group-count').textContent=n+' '+plural(n);}
+  }
+  for(const button of filters)button.setAttribute('aria-pressed',String(button.dataset.filter===filter));
+  byId('lesson-count').textContent=count?count+' '+plural(count):'Уроки не найдены';
+  byId('no-results').hidden=Boolean(count);
+  byId('catalog').dataset.narrow=String(visibleGroups<3);
+  erase.hidden=!find.value;
 }
 function indexFromHash(){
   const m=location.hash.match(/^#urok-(\d{2})$/);
-  return m?Math.max(0,lessons.findIndex(lesson=>lesson.id===m[1])):0;
+  return m?lessons.findIndex(lesson=>lesson.id===m[1]):-1;
 }
-function show(index,{historyEntry=false,focus=false}={}){
+function play(){
+  const result=video.play();
+  if(result && typeof result.catch==='function')result.catch(()=>{});
+}
+function neighbor(offset){
+  for(let i=selected+offset;i>=0&&i<lessons.length;i+=offset){
+    if(filter==='all'||lessons[i].category===filter)return i;
+  }
+  return -1;
+}
+function show(index,{push=false,replace=false,autoplay=false}={}){
   const lesson=lessons[index];
   if(!lesson)return;
-  if(historyEntry && location.hash!=='#urok-'+lesson.id)
-    history.pushState(null,'','#urok-'+lesson.id);
+  if(push||replace){
+    const hash='#urok-'+lesson.id;
+    if(push){history.pushState({lessonModal:true},'',hash);openedFromList=true;}
+    else history.replaceState(history.state,'',hash);
+  }
   if(index!==selected){
-    const old=selected;
     selected=index;
-    if(old>=0||index!==0){
-      video.pause();
-      video.setAttribute('poster',lesson.poster);
-      video.setAttribute('src',lesson.link.getAttribute('href'));
-      video.load();
-    }
-    meta.textContent='УРОК '+lesson.id+' / '+lessons.length+' · '+lesson.seconds+' С'+(lesson.demo==='true'?' · ДЕМО':'');
+    video.pause();
+    video.setAttribute('poster',lesson.poster);
+    video.setAttribute('src',lesson.link.getAttribute('href'));
+    video.load();
+    meta.textContent='УРОК '+lesson.id+' / '+lessons.length+' · '+lesson.seconds+' С';
     title.textContent=lesson.title;
     detail.textContent=lesson.detail;
     byId('open-video').setAttribute('href',lesson.link.getAttribute('href'));
@@ -42,40 +64,62 @@ function show(index,{historyEntry=false,focus=false}={}){
       if(entry===lesson)entry.link.setAttribute('aria-current','true');
       else entry.link.removeAttribute('aria-current');
     }
-    prev.disabled=index===0;
-    next.disabled=index===lessons.length-1;
+    prev.disabled=neighbor(-1)<0;
+    next.disabled=neighbor(1)<0;
     announce();
   }
-  if(historyEntry && filter!=='all' && filter!==lesson.category)applyFilter('all');
-  if(focus){
-    title.focus({preventScroll:true});
-    player.scrollIntoView({block:'start',behavior:'instant'});
-  }
+  if(!dialog.open){dialog.showModal();byId('close').focus();}
+  if(autoplay)play();
 }
-for(const [index,entry] of lessons.entries()){
-  entry.link.addEventListener('click',event=>{
+function dismiss({navigate=true}={}){
+  video.pause();
+  if(dialog.open)dialog.close();
+  if(navigate && indexFromHash()>=0){
+    if(openedFromList && history.state?.lessonModal){
+      pendingNavigation=true;
+      history.back();
+    }else{
+      const noHash=new URL(location.href);noHash.hash='';
+      history.replaceState(null,'',noHash);
+    }
+  }
+  openedFromList=false;
+  if(lastTrigger&&!lastTrigger.closest('li').hidden)lastTrigger.focus({preventScroll:true});
+  else if(document.activeElement===document.body)byId('find').focus({preventScroll:true});
+}
+function route(){
+  const index=indexFromHash();
+  if(index>=0){
+    openedFromList=Boolean(history.state?.lessonModal);
+    show(index);
+  }else if(dialog.open)dismiss({navigate:false});
+  pendingNavigation=false;
+}
+if(typeof dialog.showModal==='function'){
+  for(const [index,entry] of lessons.entries())entry.link.addEventListener('click',event=>{
     if(event.defaultPrevented||event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
     event.preventDefault();
-    show(index,{historyEntry:true,focus:true});
+    if(pendingNavigation)return;
+    lastTrigger=entry.link;
+    show(index,{push:true,autoplay:true});
   });
+  byId('close').addEventListener('click',()=>dismiss());
+  dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
+  dialog.addEventListener('click',e=>{if(e.target===dialog)dismiss();});
+  for(const [button,offset] of [[prev,-1],[next,1]])button.addEventListener('click',()=>show(neighbor(offset),{replace:true,autoplay:!video.paused}));
+  addEventListener('hashchange',route);
+  addEventListener('popstate',route);
+  byId('copy-lesson').addEventListener('click',async()=>{
+    const link=new URL(location.href);link.hash='urok-'+lessons[selected].id;
+    try{await navigator.clipboard.writeText(link.href);announce('Ссылка на урок скопирована.');}
+    catch{history.replaceState(history.state,'',link.hash);announce('Ссылка на урок уже в адресной строке.');}
+  });
+  video.addEventListener('error',()=>announce('Встроенный плеер не загрузил видео. Попробуйте открыть MP4.'));
+  route();
 }
-for(const button of filters)button.addEventListener('click',()=>applyFilter(button.dataset.filter));
-prev.addEventListener('click',()=>show(selected-1,{historyEntry:true}));
-next.addEventListener('click',()=>show(selected+1,{historyEntry:true}));
-window.addEventListener('hashchange',()=>{if(!location.hash||location.hash.startsWith('#urok-'))show(indexFromHash());});
-window.addEventListener('popstate',()=>{if(!location.hash||location.hash.startsWith('#urok-'))show(indexFromHash());});
-copy.addEventListener('click',async()=>{
-  const link=new URL(location.href);
-  link.hash='urok-'+lessons[selected].id;
-  try{
-    await navigator.clipboard.writeText(link.href);
-    announce('Ссылка на урок скопирована.');
-  }catch{
-    history.replaceState(null,'',link.hash);
-    announce('Ссылка на урок теперь в адресной строке.');
-  }
-});
-video.addEventListener('error',()=>announce('Встроенный плеер не загрузил видео. Попробуйте открыть MP4.'));
-show(indexFromHash());
-applyFilter('all');
-for(const id of ['filters','steps','copy-lesson'])byId(id).hidden=false;
+for(const button of filters)button.addEventListener('click',()=>{filter=button.dataset.filter;apply();});
+find.addEventListener('input',apply);
+erase.addEventListener('click',()=>{find.value='';apply();find.focus();});
+byId('reset').addEventListener('click',()=>{find.value='';filter='all';apply();find.focus();});
+apply();
+byId('catalog-tools').hidden=false;

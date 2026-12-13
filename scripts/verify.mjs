@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFile,readdir,stat} from 'node:fs/promises';
 import sharp from 'sharp';
 import {getPromoOrigin,githubPromoOrigin} from './promo-origin.mjs';
@@ -14,12 +15,19 @@ if(origin===githubPromoOrigin){
  const path=new URL('lessons/',dir), text=await readFile(new URL('index.html',path),'utf8');
  assert.equal((text.match(/data-id="[0-9]{2}"/g)||[]).length,12);
  assert.ok(text.includes('id="lesson-video"')&&text.includes('playsinline preload="metadata"')&&!/\bautoplay(?:\s|=|>)/.test(text));
- assert.ok(text.includes('id="filters"')&&text.includes('https://anyminus.github.io/lessons/'));
+ assert.ok(text.includes('id="catalog-tools"')&&text.includes('id="find"')&&text.includes('<dialog')&&text.includes('https://anyminus.github.io/lessons/'));
+ const qa=JSON.parse(await readFile(new URL('../lessons/quality.json',import.meta.url),'utf8'));
+ assert.equal(qa.length,12);
  for(let i=1;i<=12;i++){
   const id=String(i).padStart(2,'0'), mp4=await readFile(new URL('media/'+id+'.mp4',path)), jpg=await readFile(new URL('posters/'+id+'.jpg',path));
-  assert.ok(text.includes('href="./media/'+id+'.mp4"'));
+  assert.ok(text.includes('href="./media/'+id+'.mp4?v=2"'));
   assert.ok(mp4.length>10000&&mp4.length<2500000);
   assert.equal(mp4.toString('ascii',4,8),'ftyp');
+  const proof=qa[i-1];
+  assert.equal(proof.id,id);
+  assert.equal(proof.bytes,mp4.length);
+  assert.ok(proof.min_second_rms_dbfs>-50);
+  assert.equal(createHash('sha256').update(mp4).digest('hex'),proof.sha256);
   const poster=await sharp(jpg).metadata();
   assert.equal(poster.format,'jpeg');
   assert.equal(poster.width,360);

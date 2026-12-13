@@ -1,0 +1,86 @@
+[
+  {
+    "id": "01",
+    "seconds": 15,
+    "min_second_rms_dbfs": -21.8,
+    "bytes": 1595810,
+    "sha256": "ecad8268b0248306c39b3b2b517067ae66fcb6e55d182ef6e0ffbd2bb9ca4407"
+  },
+  {
+    "id": "02",
+    "seconds": 12,
+    "min_second_rms_dbfs": -32.4,
+    "bytes": 973781,
+    "sha256": "89dad2b01c03fe893a68addf54075d74f0b5cdeed60f9390824e261c9740350b"
+  },
+  {
+    "id": "03",
+    "seconds": 20,
+    "min_second_rms_dbfs": -35.7,
+    "bytes": 1504128,
+    "sha256": "269ba2c2baa99fbec2626c86e11e5d935cd56f0c5b7428a59c1d34f0c54dad9a"
+  },
+  {
+    "id": "04",
+    "seconds": 12,
+    "min_second_rms_dbfs": -16.3,
+    "bytes": 1323523,
+    "sha256": "584c03a7ba914698a3c170e29dd026cc18393dfcfdc41c1c74803a6893799035"
+  },
+  {
+    "id": "05",
+    "seconds": 12,
+    "min_second_rms_dbfs": -13.9,
+    "bytes": 1311840,
+    "sha256": "b4e1ba66118924b7bd01890bda8e3884edd53f49070df856eea1f094468308ea"
+  },
+  {
+    "id": "06",
+    "seconds": 15,
+    "min_second_rms_dbfs": -13.0,
+    "bytes": 1580001,
+    "sha256": "1f40343607c30d4f705c541c7f89fd43a81b5aff9adddfd028c1a07e4e332193"
+  },
+  {
+    "id": "07",
+    "seconds": 20,
+    "min_second_rms_dbfs": -33.2,
+    "bytes": 1746696,
+    "sha256": "54a24f35f671b85259c86888241ddc26c876c5deabff97f72a68e0c52a511492"
+  },
+  {
+    "id": "08",
+    "seconds": 20,
+    "min_second_rms_dbfs": -37.2,
+    "bytes": 1572590,
+    "sha256": "33804f70af6c4c50c62b584157f40f4c04594c3fa8d9a101756bcaab315659ff"
+  },
+  {
+    "id": "09",
+    "seconds": 15,
+    "min_second_rms_dbfs": -36.1,
+    "bytes": 1226811,
+    "sha256": "9e63ef722fddfa1c2e2adbb3177165ca5fab1b0874fd8571b3d743ad3eb5964b"
+  },
+  {
+    "id": "10",
+    "seconds": 15,
+    "min_second_rms_dbfs": -32.9,
+    "bytes": 1052689,
+    "sha256": "21dc5f45298be42ea4eebc218649de28bbb88d11fd3fe5175756ebd0ed420c1d"
+  },
+  {
+    "id": "11",
+    "seconds": 15,
+    "min_second_rms_dbfs": -40.8,
+    "bytes": 1186269,
+    "sha256": "92a1e6fdd428e3cd60d3cffabf8271a3532618ebe183e3d0dcb1c333ac852601"
+  },
+  {
+    "id": "12",
+    "seconds": 20,
+    "min_second_rms_dbfs": -36.9,
+    "bytes": 1548471,
+    "sha256": "94c11d05d56e42d9b694ef8980b4a47f276e590285e88208e1bd10f273e650ce"
+  }
+]
