@@ -13,3 +13,12 @@ The hosted workflow uses a separate concurrency group (`promo-pages-hosted`) so 
 
 ## Telegram previews
 The canonical page serves a complete Open Graph image contract and a new preview URL social-preview-v2.jpg, byte-identical to the existing public banner. The deployment smoke checks HTML and JPEG MIME/magic bytes using a TelegramBot user agent; this is not a real Telegram crawler or proof of cache refresh. Existing messages can retain their old previews. If a freshly shared URL still shows stale text-only data, use Telegram @WebpageBot for the canonical root URL. Campaign photo/Story approval remains separate; no new logo or artwork was created.
+
+## Dedicated Cloudflare Pages promo for anyminus.ru
+
+Build the independent promo repository only. Do not reuse the Telegram Mini App project, change its domain, or change any Workers or API addresses.
+
+- GitHub Pages retains its current default canonical URL when `ANYMINUS_PROMO_TARGET` is unset or set to `github-pages`.
+- For the separate Cloudflare Pages promo production build, set `ANYMINUS_PROMO_TARGET=cloudflare-pages`, use Node 22, run `npm run build && npm test`, and publish `dist`. The build environment is not shipped to the browser. Other target values fail the build.
+- First verify the Pages preview serves the landing, social JPEG, and CSS/JS, and the CTA opens the same Telegram Mini App. After separately connecting the apex, verify HTTPS, canonical and social card URLs on `anyminus.ru`, and the www redirect. Do not redirect the Mini App or API.
+- This setting only changes promo HTML URL metadata. It does not activate the analytics endpoint or change analytics eligibility; the existing JavaScript origin checks are unchanged.

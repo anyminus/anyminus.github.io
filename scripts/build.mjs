@@ -1,8 +1,23 @@
-import {readFile,mkdir,copyFile} from 'node:fs/promises';
+import {readFile,mkdir,copyFile,writeFile} from 'node:fs/promises';
 import sharp from 'sharp';
+import {getPromoOrigin,githubPromoOrigin} from './promo-origin.mjs';
+const origin=getPromoOrigin();
 const dir=new URL('../dist/',import.meta.url);await mkdir(dir,{recursive:true});
 const brand=await readFile(new URL('../brand.svg',import.meta.url));
-for(const name of ['index.html','promo.js','style.css','brand.svg','.nojekyll'])await copyFile(new URL('../'+name,import.meta.url),new URL(name,dir));
+for(const name of ['promo.js','style.css','brand.svg','.nojekyll'])await copyFile(new URL('../'+name,import.meta.url),new URL(name,dir));
+const template=await readFile(new URL('../index.html',import.meta.url),'utf8');
+const canonicalFields=[
+ ['property="og:url" content',''],['property="og:image" content','social-preview-v2.jpg'],
+ ['property="og:image:secure_url" content','social-preview-v2.jpg'],
+ ['name="twitter:image" content','social-preview-v2.jpg'],['rel="canonical" href',''],
+];
+let html=template;
+for(const [attr,path] of canonicalFields){
+ const from=`${attr}="${githubPromoOrigin}${path}"`;
+ if(html.split(from).length!==2)throw new Error(`Expected one promo metadata field: ${attr}`);
+ html=html.replace(from,`${attr}="${origin}${path}"`);
+}
+await writeFile(new URL('index.html',dir),html);
 // Draft artwork uses the exact approved logo master. No fabricated screenshot; final artwork needs owner review.
 for(const [file,w,h,size,left,top] of [['banner-v1.jpg',1200,628,300,840,164],['story-v1.jpg',1080,1920,440,320,350]]){
  const vertical=h>w,mark=await sharp(brand).resize(size,size).png().toBuffer();
