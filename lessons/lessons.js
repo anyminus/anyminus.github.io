@@ -1,6 +1,6 @@
 const byId=id=>document.getElementById(id);
 const dialog=byId('player'), video=byId('lesson-video'), links=[...document.querySelectorAll('.lesson a')];
-const groups=[...document.querySelectorAll('[data-group]')], filters=[...document.querySelectorAll('[data-filter]')];
+const filters=[...document.querySelectorAll('[data-filter]')];
 const find=byId('find'), erase=byId('erase'), status=byId('lesson-status'), prev=byId('prev'), next=byId('next');
 const title=byId('lesson-title'), detail=byId('lesson-detail'), meta=byId('lesson-meta');
 const lessons=links.map(link=>({link,...link.dataset})).sort((a,b)=>a.id.localeCompare(b.id));
@@ -16,16 +16,9 @@ function apply(){
     entry.link.closest('li').hidden=!show;
     if(show)count++;
   }
-  let visibleGroups=0;
-  for(const group of groups){
-    const n=group.querySelectorAll('li:not([hidden])').length;
-    group.hidden=n===0;
-    if(n){visibleGroups++;group.querySelector('.group-count').textContent=n+' '+plural(n);}
-  }
   for(const button of filters)button.setAttribute('aria-pressed',String(button.dataset.filter===filter));
   byId('lesson-count').textContent=count?count+' '+plural(count):'Уроки не найдены';
   byId('no-results').hidden=Boolean(count);
-  byId('catalog').dataset.narrow=String(visibleGroups<3);
   erase.hidden=!find.value;
 }
 function indexFromHash(){
@@ -84,7 +77,7 @@ function dismiss({navigate=true}={}){
     }
   }
   openedFromList=false;
-  if(lastTrigger&&!lastTrigger.closest('li').hidden)lastTrigger.focus({preventScroll:true});
+  if(lastTrigger&&!lastTrigger.closest('li')?.hidden)lastTrigger.focus({preventScroll:true});
   else if(document.activeElement===document.body)byId('find').focus({preventScroll:true});
 }
 function route(){
@@ -102,6 +95,14 @@ if(typeof dialog.showModal==='function'){
     if(pendingNavigation)return;
     lastTrigger=entry.link;
     show(index,{push:true,autoplay:true});
+  });
+  byId('start').addEventListener('click',event=>{
+    if(event.defaultPrevented||event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+    event.preventDefault();
+    if(pendingNavigation)return;
+    lastTrigger=event.currentTarget;
+    if(filter!=='all'){filter='all';apply();}
+    show(0,{push:true,autoplay:true});
   });
   byId('close').addEventListener('click',()=>dismiss());
   dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
