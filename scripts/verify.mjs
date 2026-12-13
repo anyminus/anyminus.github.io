@@ -1,15 +1,25 @@
 import assert from 'node:assert/strict';
 import {readFile,readdir,stat} from 'node:fs/promises';
 import sharp from 'sharp';
+import {getPromoOrigin,githubPromoOrigin} from './promo-origin.mjs';
+const origin=getPromoOrigin();
+const cloudflareOrigin='https://anyminus.ru/';
+assert.equal(getPromoOrigin('github-pages'),githubPromoOrigin);
+assert.equal(getPromoOrigin('cloudflare-pages'),cloudflareOrigin);
+for(const bad of ['', '__proto__', 'https://other.invalid/', 'CLOUDFLARE-PAGES'])assert.throws(()=>getPromoOrigin(bad),/ANYMINUS_PROMO_TARGET/);
 const dir=new URL('../dist/',import.meta.url);
 const expected=['.nojekyll','banner-v1.jpg','brand.svg','index.html','promo.js','social-preview-v2.jpg','story-v1.jpg','style.css'];
 assert.deepEqual((await readdir(dir)).sort(),expected.sort());
 const html=await readFile(new URL('index.html',dir),'utf8'),js=await readFile(new URL('promo.js',dir),'utf8');
-assert.ok(html.includes('property="og:image" content="https://anyminus.github.io/social-preview-v2.jpg"'));
+for(const [attr,url] of [
+  ['property="og:url"',origin],['property="og:image"',origin+'social-preview-v2.jpg'],
+  ['property="og:image:secure_url"',origin+'social-preview-v2.jpg'],
+  ['name="twitter:image"',origin+'social-preview-v2.jpg'],
+])assert.ok(html.includes(`${attr} content="${url}"`),attr);
+if(origin!==githubPromoOrigin)assert.ok(!html.includes(githubPromoOrigin));
 for(const [k,v] of [['type','image/jpeg'],['width','1200'],['height','628']])assert.ok(html.includes(`property="og:image:${k}" content="${v}"`));
-assert.ok(html.includes('name="twitter:image" content="https://anyminus.github.io/social-preview-v2.jpg"'));
 assert.deepEqual(await readFile(new URL('social-preview-v2.jpg',dir)),await readFile(new URL('banner-v1.jpg',dir)));
-assert.ok(html.includes('rel="canonical" href="https://anyminus.github.io/"'));
+assert.ok(html.includes(`rel="canonical" href="${origin}"`));
 assert.ok(html.includes('https://t.me/anyminusbot?startapp'));
 assert.ok(html.includes('id="analyticsConsent" type="checkbox"')&&!html.includes('id="analyticsConsent" type="checkbox" checked'));
 assert.ok(js.includes("credentials:'omit'")&&js.includes("referrerPolicy:'no-referrer'")&&js.includes('promo_v1'));
