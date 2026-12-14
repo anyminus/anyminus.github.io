@@ -40,13 +40,14 @@ if(origin===githubPromoOrigin){
  }
  const tutorials=new URL('tutorials/',dir), tutorialHtml=await readFile(new URL('index.html',tutorials),'utf8');
  const catalogue=JSON.parse(await readFile(new URL('catalog.json',tutorials),'utf8'));
- assert.equal(catalogue.source_revision,'ed8348c7be487788bd0adc7f3accb7d4e6216a15');
- assert.equal(catalogue.ready,15);assert.equal(catalogue.total,16);
- assert.equal((tutorialHtml.match(/data-id="[0-9]{2}"/g)||[]).length,15);
+ assert.equal(catalogue.source_revision,'3c1a71840bad1b4d156a02445e5b9309de6cea86');
+ assert.equal(catalogue.ready,16);assert.equal(catalogue.total,16);
+ assert.equal((tutorialHtml.match(/data-id="[0-9]{2}"/g)||[]).length,16);
  assert.ok(tutorialHtml.includes('https://anyminus.github.io/tutorials/')&&tutorialHtml.includes('https://elevenlabs.io/')&&tutorialHtml.includes('data-filter="collection"')&&tutorialHtml.includes('id="availability-title"'));
  assert.ok(!/\bautoplay(?:\s|=|>)/.test(tutorialHtml));
+ assert.equal(catalogue.episodes.find(e=>e.id==='10').physical_device_verified,false);
  const verified=catalogue.episodes.filter(e=>e.status==='verified');
- assert.deepEqual(verified.map(e=>e.id),['01','02','03','04','05','06','07','08','09','11','12','13','14','15','16']);
+ assert.deepEqual(verified.map(e=>e.id),['01','02','03','04','05','06','07','08','09','10','11','12','13','14','15','16']);
  assert.deepEqual((await readdir(new URL('media/',tutorials))).sort(),verified.map(e=>e.id+'.mp4'));
  assert.deepEqual((await readdir(new URL('posters/',tutorials))).sort(),verified.map(e=>e.id+'.jpg'));
  for(const e of verified){

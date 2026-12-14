@@ -2,7 +2,7 @@ import {readFile,mkdir,copyFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-const sourceSha='ed8348c7be487788bd0adc7f3accb7d4e6216a15';
+const sourceSha='3c1a71840bad1b4d156a02445e5b9309de6cea86';
 const source=new URL('../tutorials/',import.meta.url);
 const assetRoot=process.env.TUTORIALS_SOURCE_DIR?pathToFileURL(resolve(process.env.TUTORIALS_SOURCE_DIR)+'/'):null;
 const read=async name=>{
@@ -17,9 +17,9 @@ export async function publishTutorials(dir){
  const dest=new URL('tutorials/',dir);
  for(const folder of ['', 'media/', 'posters/'])await mkdir(new URL(folder,dest),{recursive:true});
  const catalogue=JSON.parse(await read('catalog.json'));
- if(catalogue.ready!==15||catalogue.total!==16||catalogue.source_run!==49175711052||catalogue.source_artifact!==16702231309||catalogue.attribution!=='elevenlabs.io'||catalogue.episodes.length!==16)throw Error('Unexpected public tutorial source');
+ if(catalogue.ready!==16||catalogue.total!==16||catalogue.source_run!==49192389304||catalogue.source_artifact!==16709087047||catalogue.attribution!=='elevenlabs.io'||catalogue.episodes.length!==16)throw Error('Unexpected public tutorial source');
  const rows=[],ready=catalogue.episodes.filter(x=>x.status==='verified');
- if(ready.map(x=>x.id).join(',')!=='01,02,03,04,05,06,07,08,09,11,12,13,14,15,16')throw Error('Unexpected tutorial IDs');
+ if(ready.map(x=>x.id).join(',')!=='01,02,03,04,05,06,07,08,09,10,11,12,13,14,15,16')throw Error('Unexpected tutorial IDs');
  for(const x of ready){
   if(!Object.hasOwn(topics,x.category)||!x.cues.length||x.cues.some(c=>c.correlation<=.65)||x.frames!==Math.round(x.duration*60))throw Error('Unverified clip '+x.id);
   for(const [key,ext,folder] of [['video','mp4','media'],['poster','jpg','posters']]){

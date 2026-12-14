@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: anyminus/app
-          ref: ed8348c7be487788bd0adc7f3accb7d4e6216a15
+          ref: 3c1a71840bad1b4d156a02445e5b9309de6cea86
           path: tutorial-assets
           persist-credentials: false
       - name: Install pinned image renderer
@@ -84,7 +84,7 @@ jobs:
           python - <<'PY'
           import json, urllib.request, hashlib
           m=json.load(open('/tmp/tutorials.json'))
-          assert m['source_revision']=='ed8348c7be487788bd0adc7f3accb7d4e6216a15' and m['ready']==15 and m['total']==16
+          assert m['source_revision']=='3c1a71840bad1b4d156a02445e5b9309de6cea86' and m['ready']==16 and m['total']==16
           for e in m['episodes']:
               if e['status']!='verified': continue
               for key,mime in [('video','video/mp4'),('poster','image/jpeg')]:
@@ -94,7 +94,7 @@ jobs:
                       b=r.read()
                   assert len(b)==e[key+'_bytes'] and hashlib.sha256(b).hexdigest()==e[key+'_sha256'],url
                   print('LIVE PASS',e['id'],key,len(b))
-          print('TUTORIALS_VERIFY 15/16, media and posters match approved source')
+          print('TUTORIALS_VERIFY 16/16, media and posters match approved source')
           PY
           curl --fail --silent --show-error https://anyminus.github.io/lessons/ -o /tmp/lessons.html
           test "$(grep -o 'data-id="[0-9][0-9]"' /tmp/lessons.html | wc -l)" -eq 12
