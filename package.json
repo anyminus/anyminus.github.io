@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --check sing/stage.js && node scripts/verify.mjs"
+    "test": "node --check assets/stage.js && node scripts/verify.mjs"
   },
   "dependencies": {
     "sharp": "0.34.1"

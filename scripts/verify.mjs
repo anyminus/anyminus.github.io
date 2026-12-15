@@ -9,7 +9,7 @@ assert.equal(getPromoOrigin('github-pages'),githubPromoOrigin);
 assert.equal(getPromoOrigin('cloudflare-pages'),cloudflareOrigin);
 for(const bad of ['', '__proto__', 'https://other.invalid/', 'CLOUDFLARE-PAGES'])assert.throws(()=>getPromoOrigin(bad),/ANYMINUS_PROMO_TARGET/);
 const dir=new URL('../dist/',import.meta.url);
-const expected=['.nojekyll','banner-v1.jpg','brand.svg','index.html','sing','social-preview-v2.jpg','story-v1.jpg'];
+const expected=['.nojekyll','banner-v1.jpg','brand.svg','index.html','assets','terms','404.html','social-preview-v2.jpg','story-v1.jpg'];
 function verifyLaunchLinks(html,count){
  const links=Array.from(html.matchAll(/href="(https:\/\/t\.me\/anyminusbot[^"]*)"/g),m=>m[1]);
  assert.deepEqual(links.filter(url=>url!=='https://t.me/anyminusbot?start=support'),
@@ -22,31 +22,36 @@ assert.ok(!html.includes('promo.js') && !html.includes('autoplay'));
 for(const match of html.matchAll(/(?:href|src)="(\/[^"]+)"/g)){
  const url=new URL(match[1],origin);
  assert.equal(url.origin,new URL(origin).origin);
- assert.ok((await stat(new URL(url.pathname.slice(1),dir))).size>0,match[1]);
+ assert.ok((await stat(new URL(url.pathname.slice(1)+(url.pathname.endsWith('/')?'index.html':''),dir))).size>0,match[1]);
+}
+assert.ok(!html.includes('/sing/'));
+for(const locale of ['','en/']){
+ const legal=await readFile(new URL('terms/'+locale+'index.html',dir),'utf8');
+ assert.ok(legal.includes('mailto:support@anyminus.ru?subject=') && !legal.includes('{{') && !legal.includes('<script'));
+ for(const id of ['terms','rights','privacy','cookies','consent'])assert.ok(legal.includes('id="'+id+'"'));
 }
 const qa=JSON.parse(await readFile(new URL('../lessons/quality.json',import.meta.url),'utf8'));
 {
- const sing=new URL('sing/',dir);
- const page=await readFile(new URL('index.html',sing),'utf8');
- const stage=await readFile(new URL('stage.js',sing),'utf8');
- assert.equal(page,html);
- assert.ok(page.includes('controls playsinline') && stage.includes("film.src='/sing/media/'") && stage.includes("screen.src='/sing/media/'"));
+ const assets=new URL('assets/',dir);
+ const page=html;
+ const stage=await readFile(new URL('stage.js',assets),'utf8');
+ assert.ok(page.includes('controls playsinline') && stage.includes("film.src='/assets/media/'") && page.includes('/assets/media/camera.jpg') && stage.includes('getByteFrequencyData'));
  assert.ok(!page.includes('autoplay') && !stage.includes('getUserMedia'));
  assert.ok(stage.includes('AudioContext') && stage.includes('prefers-reduced-motion'));
  for(const link of page.matchAll(/href="#([^"]+)"/g))assert.ok(page.includes('id="'+link[1]+'"'));
  const demos=[...new Set(Array.from(page.matchAll(/data-lesson="([0-9]+)"/g),m=>m[1]))].sort();
  assert.deepEqual(demos,['01','03','07','10']);
  for(const id of demos){
-   const file=await readFile(new URL('media/'+id+'.mp4',sing));
+   const file=await readFile(new URL('media/'+id+'.mp4',assets));
    assert.equal(createHash('sha256').update(file).digest('hex'),qa.find(x=>x.id===id).sha256);
    if(origin===githubPromoOrigin)assert.deepEqual(file,await readFile(new URL('lessons/media/'+id+'.mp4',dir)));
  }
- assert.deepEqual(await readFile(new URL('media/brand.svg',sing)),await readFile(new URL('brand.svg',dir)));
+ assert.deepEqual(await readFile(new URL('media/brand.svg',assets)),await readFile(new URL('brand.svg',dir)));
  for(const file of ['cover','friends','camera','effects','player','share','track']){
-   const image=await sharp(await readFile(new URL('media/'+file+'.jpg',sing))).metadata();
+   const image=await sharp(await readFile(new URL('media/'+file+'.jpg',assets))).metadata();
    assert.ok(image.width>=400 && image.height>=700 && image.format==='jpeg',file);
  }
- for(const file of ['style.css','media/Inter-LICENSE.txt','media/inter.woff2'])assert.ok((await stat(new URL(file,sing))).size>1000);
+ for(const file of ['style.css','legal.css','media/ink.ttf','media/Caveat-OFL.txt','media/Inter-LICENSE.txt','media/inter.woff2'])assert.ok((await stat(new URL(file,assets))).size>1000);
 }
 if(origin===githubPromoOrigin){
  expected.push('lessons','tutorials');

@@ -21,7 +21,8 @@ Build the independent promo repository only. Do not reuse the Telegram Mini App 
 - GitHub Pages retains its current default canonical URL when `ANYMINUS_PROMO_TARGET` is unset or set to `github-pages`.
 - For the separate Cloudflare Pages promo production build, set `ANYMINUS_PROMO_TARGET=cloudflare-pages`, use Node 22, run `npm run build && npm test`, and publish `dist`. The build environment is not shipped to the browser. Other target values fail the build.
 - First verify the Pages preview serves the landing, social JPEG, and CSS/JS, and the CTA opens the same Telegram Mini App. After separately connecting the apex, verify HTTPS, canonical and social card URLs on `anyminus.ru`, and the www redirect. Do not redirect the Mini App or API.
-- The shared index.html is published at / and /sing/ with the root canonical URL on both hosts. Keep all landing assets under /sing/ and copy the four demo clips directly from the verified lessons. Cloudflare serves only the promo and its assets. Full catalogues stay on GitHub Pages. The landing does not load legacy promo.js or collect analytics.
+- The only promo route on each host is /. Retired /sing/ returns HTTP 404. Copy the four verified demo videos and logo into /assets/media/. Full lesson catalogues stay on GitHub Pages.
+- /terms/ and /terms/en/ contain bilingual drafts, including rights, privacy, cookies and consent sections. Both are static, with no tracking, acceptance logging or form collection. Keep the cookie inventory in sync with the deployed scripts. Check the support mailbox separately. Do not mark the drafts effective before confirming the operator, processing details, secure submission process and the acceptance flow.
 - All Mini App launch buttons on the landing and both video catalogues use https://t.me/anyminusbot?startapp=website. Preserve the separate support link.
 
 ## Video lessons on GitHub Pages

@@ -19,60 +19,72 @@
 <meta name="twitter:description" content="Пой любимые песни, записывай видео и делись исполнением. Без установки.">
 <meta name="twitter:image" content="https://anyminus.github.io/social-preview-v2.jpg">
 <link rel="canonical" href="https://anyminus.github.io/">
-<link rel="icon" href="/sing/media/brand.svg"><link rel="preload" href="/sing/media/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/sing/style.css"><script defer src="/sing/stage.js?v=2"></script>
+<link rel="icon" href="/assets/media/brand.svg"><link rel="preload" href="/assets/media/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/media/ink.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/assets/style.css?v=show3"><script defer src="/assets/stage.js?v=show3"></script>
 </head>
 <body id="top">
-<header><div class="wrap head"><a class="brand" href="#top"><img src="/sing/media/brand.svg" alt="" width="42" height="42">AnyMinus</a>
+<header><div class="wrap head"><a class="brand" href="#top"><img src="/assets/media/brand.svg" alt="" width="42" height="42">AnyMinus</a>
 <nav id="menu"><a href="#karaoke">Караоке</a><a href="#video">Видеозапись</a><a href="#mix">Микшер</a><a href="#more">Возможности</a></nav>
-<a href="https://t.me/anyminusbot?startapp=website" class="start">Начать петь</a>
+<a href="https://t.me/anyminusbot?startapp=website" class="start">Открыть в Telegram</a>
 <button id="burger" aria-controls="menu" aria-label="Меню" aria-expanded="false"><span></span><span></span></button>
-</div></header>
+</div><i id="progress"></i></header>
+
 <main>
 <section class="hero">
-<img class="portrait" src="/sing/media/cover.jpg" fetchpriority="high" alt="">
+<div class="photo"><img class="portrait" src="/assets/media/cover.jpg?v=show3" alt="Девушка поёт в камеру телефона" fetchpriority="high"></div>
 <canvas id="wave" aria-hidden="true"></canvas>
 <div class="wrap intro">
 <div class="tag"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Караоке в Telegram</div>
-<h1>Твой голос.<br><em>Твоя сцена.</em></h1>
-<p>Пой любимые песни под оригинальную музыку и&nbsp;записывай свои выступления на&nbsp;видео.</p>
-<div class="actions"><a class="primary" href="https://t.me/anyminusbot?startapp=website"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.8 3.2c.83-.33 1.45.15 1.25 1.48l-3.3 15.58c-.24 1.1-.94 1.35-1.84.74l-5.06-3.74-2.44 2.36c-.27.27-.5.49-1.02.49l.37-5.15L19.1 6.5c.41-.36-.08-.56-.64-.18L6.93 13.58 1.96 12c-1.08-.34-1.1-1.08.23-1.6Z"/></svg>Открыть в Telegram</a>
-<button aria-label="Смотреть демо" class="trailer" data-lesson="07"><span class="round"><span class="play"></span></span><span><b>Смотреть </b>демо</span></button></div>
+<h1><span>Твой голос.</span><br><em>Твоя сцена.</em></h1>
+<p>Пой под оригинальную музыку. Записывай себя на&nbsp;видео. Всё на&nbsp;твоём телефоне.</p>
+<div class="actions"><a class="primary" href="https://t.me/anyminusbot?startapp=website"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.8 3.2c.83-.33 1.45.15 1.25 1.48l-3.3 15.58c-.24 1.1-.94 1.35-1.84.74l-5.06-3.74-2.44 2.36c-.27.27-.5.49-1.02.49l.37-5.15L19.1 6.5c.41-.36-.08-.56-.64-.18L6.93 13.58 1.96 12c-1.08-.34-1.1-1.08.23-1.6Z"/></svg>Начать петь</a><button id="ambience" aria-pressed="false"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>Включить звук</span></button></div>
 </div>
 <div class="wrap lower"><a href="#karaoke" class="scroll"><span></span>Листай вниз</a>
-<button id="ambience" aria-pressed="false"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>Звук выключен</span></button></div>
+<button aria-label="Смотреть демо записи видео" class="reel" data-lesson="07">
+<svg aria-hidden="true" viewBox="0 0 140 140"><defs><path id="circle" d="M70 70m-56 0a56 56 0 1 1 112 0a56 56 0 1 1-112 0"/></defs>
+<text textLength="351.6"><textPath href="#circle" textLength="351.6">СМОТРЕТЬ ДЕМО ✳ СМОТРЕТЬ ДЕМО ✳ </textPath></text></svg><span class="watch-reel"><i class="play"></i></span>
+</button></div>
 </section>
-<section class="wrap split" id="karaoke">
-<div class="phones"><img class="phone back" src="/sing/media/track.jpg" alt="Карточка песни «Матушка» с кнопкой «Создать караоке»"><img class="phone front" src="/sing/media/player.jpg" alt="Караоке-плеер AnyMinus с подсветкой строки и микшером"></div>
-<div class="copy">
-<div class="tag">Караоке на телефоне</div>
-<h2>Та самая песня.<br><em>Теперь твоя.</em></h2>
-<p>Найди трек по названию или имени артиста. Если караоке ещё нет, нажми «Создать караоке». ИИ отделит вокал от музыки, сохранив знакомую аранжировку.</p>
-<p>Отсчёт подскажет, когда вступить. Текущая строка загорается в такт песне. Хочешь повторить припев? Просто коснись нужной строчки.</p>
-<button class="watch" data-lesson="03"><span class="play"></span>Как создать караоке</button>
+<section id="karaoke" class="story" aria-label="От песни до видеозаписи">
+<div class="pin" data-step="0">
+<div class="glow"></div>
+<div class="wrap inner">
+<div class="chapters" role="group" aria-label="Этапы караоке"><button aria-pressed="true">Выбор песни</button><button aria-pressed="false">Караоке</button><button aria-pressed="false">Видеозапись</button></div>
+<div class="product">
+<div class="record-disc" aria-hidden="true"><div></div></div>
+<div class="lyric-type" aria-hidden="true"><span>Всё вокруг</span><strong>подпевает</strong><span>вместе с тобой</span></div>
+<div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i><span>● REC</span></div>
+<div class="device"><i style="--z:0px"></i><i style="--z:-2px"></i><i style="--z:-4px"></i><i style="--z:-6px"></i><i style="--z:-8px"></i><i style="--z:-10px"></i><i style="--z:-12px"></i><i style="--z:-14px"></i>
+<img class="shot" src="/assets/media/track.jpg" alt="Создание караоке для песни «Матушка»" ><img class="shot" src="/assets/media/player.jpg" alt="Плеер AnyMinus с подсветкой строки" aria-hidden="true"><img class="shot" src="/assets/media/camera.jpg" alt="Интерфейс записи с демонстрационной камерой HeyGen" aria-hidden="true">
+<div class="glint"></div></div>
 </div>
-</section>
-<section id="video" class="wrap">
-<div class="section-title"><div class="tag">Видеозапись</div><h2>Пой. Снимай.<br><em>Делись моментом.</em></h2></div>
-<div class="group"><img loading="lazy" src="/sing/media/friends.jpg" alt="Друзья поют вместе перед камерой телефона"><button class="glass" data-lesson="07"><span class="play"></span>Как записать клип</button></div>
-<div class="split record">
+<div class="lines"><div class="page" ><h2>Узнаёшь с первых<br><em>нот?</em></h2><p>Найди песню или исполнителя. Выбери готовую версию или нажми «Создать караоке». ИИ отделит вокал, а знакомая аранжировка останется.</p><button class="watch" data-lesson="03"><span class="play"></span>Как создать караоке</button></div><div class="page" inert><h2>Пой строчка<br><em>за строчкой.</em></h2><p>Отсчёт подскажет, когда вступить. Текст загорается в такт. Чтобы повторить припев, коснись нужной строки. Голос артиста можно приглушить в любой момент.</p><button class="watch" data-lesson="01"><span class="play"></span>Как убрать голос артиста</button></div><div class="page" inert><h2>Теперь ты<br><em>в кадре.</em></h2><p>Включи камеру прямо из плеера. Слова останутся перед глазами, пока ты поёшь. Снимай себя, друзей или всех сразу на две камеры, если телефон это поддерживает.</p><button class="watch" data-lesson="07"><span class="play"></span>Как записать клип</button></div></div>
+</div></div></section>
+<section id="video" aria-label="Видеозапись">
+<div class="group"><img loading="lazy" src="/assets/media/friends.jpg" alt="Друзья записывают караоке на телефон">
+<div class="group-title"><h2>Пой. Снимай.<br><em>Делись.</em></h2><button class="glass" data-lesson="07"><span class="play"></span>Смотреть демо <span>0:20</span></button></div></div>
+<div class="studio"><div class="wrap record">
 <div class="copy">
-<h3>От первого дубля<br>до своего клипа.</h3>
+<div class="tag">Студия в телефоне</div>
+<h2>Твой первый<br><em>клип.</em></h2>
 <div id="steps">
-<details name="recording" data-image="camera" open><summary>Пой в кадре</summary><p>Открой камеру прямо из плеера. Слова останутся перед глазами, а в кадре будешь ты. Переключай камеры или снимай с двух сразу, если телефон это поддерживает.</p></details>
+<details name="recording" data-image="camera" open><summary>Выбери ракурс</summary><p>Начни с селфи, переключись на основную камеру, когда подхватят друзья, и добавь текст песни прямо в видео.</p></details>
 <details name="recording" data-image="effects"><summary>Услышь себя в наушниках</summary><p>Настрой громкость своего голоса, добавь эхо и реверберацию. Мониторинг в наушниках поможет услышать результат во время записи. Если звук запаздывает, настрой компенсацию задержки.</p></details>
 <details name="recording" data-image="share"><summary>Отправь лучшее исполнение</summary><p>Посмотри дубль, сохрани видео или отправь его друзьям в Telegram. С Premium можно выложить клип в личные истории. Музыку и записанный голос можно скачать отдельно.</p></details>
 </div>
 <button class="watch" data-lesson="10"><span class="play"></span>Как сохранить видео</button>
 </div>
-<figure><div class="switcher" role="group" aria-label="Экраны записи"><button aria-pressed="true">Камера</button><button aria-pressed="false">Эффекты</button><button aria-pressed="false">Клип</button></div><img id="screen" class="phone" loading="lazy" src="/sing/media/camera.jpg" alt="Камера AnyMinus"><figcaption>Интерфейс AnyMinus · Демо-камера HeyGen</figcaption></figure>
-</div>
-</section>
+
+<figure><div class="deck"><button class="deck-item" aria-pressed="true" aria-label="Камера"><img loading="lazy" src="/assets/media/camera.jpg" alt=""></button><button class="deck-item" aria-pressed="false" aria-label="Эффекты"><img loading="lazy" src="/assets/media/effects.jpg" alt=""></button><button class="deck-item" aria-pressed="false" aria-label="Готовый клип"><img loading="lazy" src="/assets/media/share.jpg" alt=""></button></div>
+<div class="switcher" role="group" aria-label="Экраны записи"><button aria-pressed="true">Камера</button><button aria-pressed="false">Эффекты</button><button aria-pressed="false">Клип</button></div>
+<figcaption>Интерфейс AnyMinus · Демо-камера HeyGen</figcaption></figure>
+</div></div></section>
 <section id="mix">
-<div class="wrap split">
+<canvas id="sphere" aria-hidden="true"></canvas><div class="wrap split">
 <div class="copy"><div class="tag">Микшер</div>
-<h2>Спой дуэтом.<br><em>Или соло.</em></h2>
-<p>Оставь голос артиста для подсказки или убери его совсем. Громкость музыки меняется отдельно.</p>
+<h2>Пой дуэтом.<br><em>Или соло.</em></h2>
+<p>Оставь голос артиста для подсказки или убери совсем. Попробуй на примере — нажми на треугольник и потяни ползунок «Голос».</p>
 <p>Припев слишком высоко? Опусти тональность на пару полутонов. А чтобы разучить быстрый куплет, замедли темп, сохранив высоту нот.</p>
 <button class="watch" data-lesson="01"><span class="play"></span>Как убрать голос артиста</button>
 </div>
@@ -84,14 +96,17 @@
 <label for="pitch">Тональность<output for="pitch"></output></label><input id="pitch" value="0" min="-5" max="5" step="1" type="range">
 <label for="speed">Темп<output for="speed"></output></label><input id="speed" value="100" min="70" max="130" step="5" type="range">
 </div></div></section>
-<section id="more" class="wrap">
-<div class="section-title"><div class="tag">Ещё в AnyMinus</div><h2>Что споём <em>дальше?</em></h2></div>
-<div class="extras">
-<article><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h10M4 10h10M4 15h5M19 17V4l3 2M19 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0"/></svg><h3>Песни на весь вечер</h3><p>Собирай плейлисты, добавляй песни в «Любимое» и возвращайся к уже спетым трекам через историю. Включи непрерывное караоке, чтобы после финала заиграла следующая песня.</p></article><article><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18M3 10h12M3 15h16M3 20h9"/></svg><h3>Текст в своём ритме</h3><p>Если у трека пока нет таймкодов, читай слова с плавной прокруткой. Для песен с обычным текстом AnyMinus умеет создавать синхронизацию. Когда слов нет, можно оставить заявку.</p></article><article><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M8 21h8"/></svg><h3>Вместе у большого экрана</h3><p>Открой AnyMinus в Telegram на планшете или выведи изображение с телефона на совместимый телевизор через дублирование экрана. Теперь слова видны всей компании.</p></article><article><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0m6 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg><h3>Всё по-твоему</h3><p>Выбери язык, светлую или тёмную тему. Коснись обложки, чтобы сменить фон плеера, или спрячь микшер и оставь больше места для текста. Профиль и личные настройки доступны после входа через Telegram.</p></article>
-</div></section>
-<section class="outro"><img src="/sing/media/brand.svg" width="82" height="82" alt="AnyMinus"><h2>Твоя очередь <em>петь.</em></h2><p>Прямо в Telegram. Без отдельной установки.</p><a class="primary" href="https://t.me/anyminusbot?startapp=website"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.8 3.2c.83-.33 1.45.15 1.25 1.48l-3.3 15.58c-.24 1.1-.94 1.35-1.84.74l-5.06-3.74-2.44 2.36c-.27.27-.5.49-1.02.49l.37-5.15L19.1 6.5c.41-.36-.08-.56-.64-.18L6.93 13.58 1.96 12c-1.08-.34-1.1-1.08.23-1.6Z"/></svg>Открыть в Telegram</a></section>
+
+<section class="wrap" id="more"><div><div class="tag">Ещё в AnyMinus</div><h2>А после<br><em>припева?</em></h2></div><div class="extras"><details open><summary><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h10M4 10h10M4 15h5M19 17V4l3 2M19 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0"/></svg>Песни на весь вечер</summary><p>Собирай плейлисты, добавляй песни в «Любимое» и возвращайся к уже спетым трекам через историю. Включи непрерывное караоке, чтобы после финала заиграла следующая песня.</p></details>
+<details ><summary><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18M3 10h12M3 15h16M3 20h9"/></svg>Текст в своём ритме</summary><p>Если у трека пока нет таймкодов, читай слова с плавной прокруткой. Для песен с обычным текстом AnyMinus умеет создавать синхронизацию. Когда слов нет, можно оставить заявку.</p></details>
+<details ><summary><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M8 21h8"/></svg>Вместе у большого экрана</summary><p>Открой AnyMinus в Telegram на планшете или выведи изображение с телефона на совместимый телевизор через дублирование экрана. Теперь слова видны всей компании.</p></details>
+<details ><summary><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0m6 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Всё по-твоему</summary><p>Выбери язык, светлую или тёмную тему. Коснись обложки, чтобы сменить фон плеера, или спрячь микшер и оставь больше места для текста. Профиль и личные настройки доступны после входа через Telegram.</p></details></div></section>
+<section class="outro">
+<div class="marquee" aria-hidden="true"><span>ПОЙ ✳ СНИМАЙ ✳ ДЕЛИСЬ ✳&nbsp;</span><span>ПОЙ ✳ СНИМАЙ ✳ ДЕЛИСЬ ✳&nbsp;</span><span>ПОЙ ✳ СНИМАЙ ✳ ДЕЛИСЬ ✳&nbsp;</span><span>ПОЙ ✳ СНИМАЙ ✳ ДЕЛИСЬ ✳&nbsp;</span></div>
+<img loading="lazy" src="/assets/media/brand.svg" width="82" height="82" alt="AnyMinus"><h2>Твоя очередь <em>петь.</em></h2><p>Прямо в Telegram. Без отдельной установки.</p><a class="primary" href="https://t.me/anyminusbot?startapp=website"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.8 3.2c.83-.33 1.45.15 1.25 1.48l-3.3 15.58c-.24 1.1-.94 1.35-1.84.74l-5.06-3.74-2.44 2.36c-.27.27-.5.49-1.02.49l.37-5.15L19.1 6.5c.41-.36-.08-.56-.64-.18L6.93 13.58 1.96 12c-1.08-.34-1.1-1.08.23-1.6Z"/></svg>Открыть в Telegram</a></section>
 </main>
-<footer class="wrap"><div class="foot"><a class="brand" href="#top"><img src="/sing/media/brand.svg" alt="" width="42" height="42">AnyMinus</a><a href="https://anyminus.github.io/lessons/">Видеоуроки</a><a href="https://t.me/anyminusbot?start=support">Поддержка</a><span>© 2026 AnyMinus</span></div>
-<small>Синхронная подсветка доступна для песен с таймкодами. Возможности камер, мониторинга, сохранения и отправки зависят от устройства и версии Telegram. Для публикации в личных историях нужен Telegram Premium.</small></footer>
+<footer class="wrap"><div class="foot"><a class="brand" href="#top"><img src="/assets/media/brand.svg" alt="" width="42" height="42">AnyMinus</a><a href="https://anyminus.github.io/lessons/">Видеоуроки</a><a href="/terms/">Пользовательское соглашение</a><a href="/terms/#rights">Правообладателям</a><a href="https://t.me/anyminusbot?start=support">Поддержка</a><span>© 2026 AnyMinus</span></div>
+<div class="foot"><a href="/terms/#privacy">Конфиденциальность</a><a href="/terms/#cookies">Cookies</a><a href="/terms/#consent">Согласия</a><a href="/terms/en/" lang="en">Legal in English</a><a href="mailto:support@anyminus.ru">support@anyminus.ru</a></div>
+<small>AnyMinus — некоммерческий исследовательский проект. 18+<br>Синхронная подсветка доступна для песен с таймкодами. Возможности камер, мониторинга, сохранения и отправки зависят от устройства и версии Telegram. Для публикации в личных историях нужен Telegram Premium.</small></footer>
 <dialog aria-labelledby="demoTitle"><div class="dialogbar"><strong id="demoTitle">AnyMinus</strong><button id="close" aria-label="Закрыть">×</button></div><video controls playsinline preload="auto"></video><p hidden id="error">Видео не загрузилось. <a href="https://anyminus.github.io/lessons/">Открыть видеоуроки</a></p></dialog>
 </body></html>

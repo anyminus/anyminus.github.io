@@ -67,8 +67,17 @@ jobs:
           curl --retry 5 --retry-delay 4 --retry-all-errors --fail --silent --show-error https://anyminus.github.io/ -o /tmp/anyminus-landing.html
           test "$(grep -oF 'href="https://t.me/anyminusbot?startapp=website"' /tmp/anyminus-landing.html | wc -l)" -eq 3
           grep -F 'rel="canonical" href="https://anyminus.github.io/"' /tmp/anyminus-landing.html
-          curl -fsS --retry 4 https://anyminus.github.io/sing/ | cmp - /tmp/anyminus-landing.html
-          curl -fsS --retry 4 'https://anyminus.github.io/sing/stage.js?v=2' | grep -F "film.src='/sing/media/'"
+          for attempt in {1..12}; do
+            if grep -Fq '/assets/stage.js?v=show3' /tmp/anyminus-landing.html && test "$(curl -sS -o /dev/null -w '%{http_code}' https://anyminus.github.io/sing/)" = 404; then break; fi
+            sleep 5
+            curl -fsS --retry 4 https://anyminus.github.io/ -o /tmp/anyminus-landing.html
+          done
+          grep -Fq '/assets/stage.js?v=show3' /tmp/anyminus-landing.html
+          test "$(curl -sS -o /dev/null -w '%{http_code}' https://anyminus.github.io/sing/)" = 404
+          curl -fsS --retry 4 'https://anyminus.github.io/assets/stage.js?v=show3' | grep -F "film.src='/assets/media/'"
+          for path in terms/ terms/en/; do
+            curl -fsS --retry 4 "https://anyminus.github.io/$path" | grep -F 'mailto:support@anyminus.ru?subject=' >/dev/null
+          done
           grep -F 'https://anyminus.github.io/social-preview-v2.jpg' /tmp/anyminus-landing.html
           curl --retry 5 --retry-delay 4 --retry-all-errors --fail --silent --show-error -A 'TelegramBot (like TwitterBot)' https://anyminus.github.io/ -o /tmp/anyminus-crawler.html
           grep -F 'property="og:image" content="https://anyminus.github.io/social-preview-v2.jpg"' /tmp/anyminus-crawler.html
@@ -107,7 +116,7 @@ jobs:
         run: |
           set -euo pipefail
           python - <<'PY'
-          import time, urllib.request
+          import time, urllib.request, urllib.error
           origin = 'https://anyminus.ru/'
           def read(path, mime):
               with urllib.request.urlopen(origin + path, timeout=15) as response:
@@ -119,12 +128,19 @@ jobs:
                   html = read('', 'text/html').decode()
                   assert 'rel="canonical" href="https://anyminus.ru/"' in html, 'canonical'
                   assert html.count('href="https://t.me/anyminusbot?startapp=website"') == 3, 'website CTA'
-                  assert read('sing/', 'text/html').count(b'href="https://t.me/anyminusbot?startapp=website"') == 3, 'sing alias'
-                  assert b'@font-face' in read('sing/style.css', 'text/css')
-                  assert read('sing/media/cover.jpg', 'image/jpeg').startswith(bytes.fromhex('ffd8ff'))
+                  assert '/assets/stage.js?v=show3' in html
+                  for path in ['terms/', 'terms/en/']:
+                      assert b'mailto:support@anyminus.ru?subject=' in read(path, 'text/html')
+                  try:
+                      with urllib.request.urlopen(origin+'sing/',timeout=15):
+                          raise AssertionError('retired route is still available')
+                  except urllib.error.HTTPError as error:
+                      assert error.code == 404, error.code
+                  assert b'@font-face' in read('assets/style.css', 'text/css')
+                  assert read('assets/media/cover.jpg', 'image/jpeg').startswith(bytes.fromhex('ffd8ff'))
                   for clip in ['01','03','07','10']:
-                      assert read('sing/media/'+clip+'.mp4', 'video/mp4')[4:8] == b'ftyp', clip
-                  print('LIVE PASS', origin, 'canonical, 3 website links, alias, styles, cover and 4 clips')
+                      assert read('assets/media/'+clip+'.mp4', 'video/mp4')[4:8] == b'ftyp', clip
+                  print('LIVE PASS', origin, 'canonical, 3 website links, retired path 404, bilingual documents, styles, cover and 4 clips')
                   break
               except (AssertionError, OSError) as exc:
                   if attempt == 11: raise
