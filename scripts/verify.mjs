@@ -9,26 +9,47 @@ assert.equal(getPromoOrigin('github-pages'),githubPromoOrigin);
 assert.equal(getPromoOrigin('cloudflare-pages'),cloudflareOrigin);
 for(const bad of ['', '__proto__', 'https://other.invalid/', 'CLOUDFLARE-PAGES'])assert.throws(()=>getPromoOrigin(bad),/ANYMINUS_PROMO_TARGET/);
 const dir=new URL('../dist/',import.meta.url);
-const expected=['.nojekyll','banner-v1.jpg','brand.svg','index.html','promo.js','social-preview-v2.jpg','story-v1.jpg','style.css'];
-if(origin===githubPromoOrigin){
- expected.push('lessons','tutorials','sing');
+const expected=['.nojekyll','banner-v1.jpg','brand.svg','index.html','sing','social-preview-v2.jpg','story-v1.jpg'];
+function verifyLaunchLinks(html,count){
+ const links=Array.from(html.matchAll(/href="(https:\/\/t\.me\/anyminusbot[^"]*)"/g),m=>m[1]);
+ assert.deepEqual(links.filter(url=>url!=='https://t.me/anyminusbot?start=support'),
+   Array(count).fill('https://t.me/anyminusbot?startapp=website'));
+}
+const html=await readFile(new URL('index.html',dir),'utf8');
+verifyLaunchLinks(html,3);
+assert.ok(html.includes('href="https://t.me/anyminusbot?start=support"'));
+assert.ok(!html.includes('promo.js') && !html.includes('autoplay'));
+for(const match of html.matchAll(/(?:href|src)="(\/[^"]+)"/g)){
+ const url=new URL(match[1],origin);
+ assert.equal(url.origin,new URL(origin).origin);
+ assert.ok((await stat(new URL(url.pathname.slice(1),dir))).size>0,match[1]);
+}
+const qa=JSON.parse(await readFile(new URL('../lessons/quality.json',import.meta.url),'utf8'));
+{
  const sing=new URL('sing/',dir);
  const page=await readFile(new URL('index.html',sing),'utf8');
  const stage=await readFile(new URL('stage.js',sing),'utf8');
- assert.ok(page.includes('https://t.me/anyminusbot?startapp') && page.includes('controls playsinline'));
+ assert.equal(page,html);
+ assert.ok(page.includes('controls playsinline') && stage.includes("film.src='/sing/media/'") && stage.includes("screen.src='/sing/media/'"));
  assert.ok(!page.includes('autoplay') && !stage.includes('getUserMedia'));
  assert.ok(stage.includes('AudioContext') && stage.includes('prefers-reduced-motion'));
  for(const link of page.matchAll(/href="#([^"]+)"/g))assert.ok(page.includes('id="'+link[1]+'"'));
  const demos=[...new Set(Array.from(page.matchAll(/data-lesson="([0-9]+)"/g),m=>m[1]))].sort();
  assert.deepEqual(demos,['01','03','07','10']);
- for(const id of demos)assert.deepEqual(await readFile(new URL('media/'+id+'.mp4',sing)),await readFile(new URL('lessons/media/'+id+'.mp4',dir)));
+ for(const id of demos){
+   const file=await readFile(new URL('media/'+id+'.mp4',sing));
+   assert.equal(createHash('sha256').update(file).digest('hex'),qa.find(x=>x.id===id).sha256);
+   if(origin===githubPromoOrigin)assert.deepEqual(file,await readFile(new URL('lessons/media/'+id+'.mp4',dir)));
+ }
  assert.deepEqual(await readFile(new URL('media/brand.svg',sing)),await readFile(new URL('brand.svg',dir)));
  for(const file of ['cover','friends','camera','effects','player','share','track']){
    const image=await sharp(await readFile(new URL('media/'+file+'.jpg',sing))).metadata();
    assert.ok(image.width>=400 && image.height>=700 && image.format==='jpeg',file);
  }
  for(const file of ['style.css','media/Inter-LICENSE.txt','media/inter.woff2'])assert.ok((await stat(new URL(file,sing))).size>1000);
-
+}
+if(origin===githubPromoOrigin){
+ expected.push('lessons','tutorials');
  const path=new URL('lessons/',dir), text=await readFile(new URL('index.html',path),'utf8');
  assert.equal((text.match(/data-id="[0-9]{2}"/g)||[]).length,12);
  assert.ok(text.includes('id="lesson-video"')&&text.includes('playsinline preload="metadata"')&&!/\bautoplay(?:\s|=|>)/.test(text));
@@ -37,7 +58,7 @@ if(origin===githubPromoOrigin){
  const palette=await readFile(new URL('lessons.css',path),'utf8');
  for(const token of ['#FFB34D','#FF467D','#E92BE7','#8837F8','#251078','#090710','#101019'])assert.ok(palette.includes(token),token);
  assert.ok(!palette.includes('#ddfa7b'));
- const qa=JSON.parse(await readFile(new URL('../lessons/quality.json',import.meta.url),'utf8'));
+ verifyLaunchLinks(text,1);
  assert.equal(qa.length,12);
  for(let i=1;i<=12;i++){
   const id=String(i).padStart(2,'0'), mp4=await readFile(new URL('media/'+id+'.mp4',path)), jpg=await readFile(new URL('posters/'+id+'.jpg',path));
@@ -56,6 +77,7 @@ if(origin===githubPromoOrigin){
   assert.equal(poster.height,640);
  }
  const tutorials=new URL('tutorials/',dir), tutorialHtml=await readFile(new URL('index.html',tutorials),'utf8');
+ verifyLaunchLinks(tutorialHtml,1);
  const catalogue=JSON.parse(await readFile(new URL('catalog.json',tutorials),'utf8'));
  assert.equal(catalogue.source_revision,'3c1a71840bad1b4d156a02445e5b9309de6cea86');
  assert.equal(catalogue.ready,16);assert.equal(catalogue.total,16);
@@ -77,20 +99,15 @@ if(origin===githubPromoOrigin){
  }
 }
 assert.deepEqual((await readdir(dir)).sort(),expected.sort());
-const html=await readFile(new URL('index.html',dir),'utf8'),js=await readFile(new URL('promo.js',dir),'utf8');
 for(const [attr,url] of [
   ['property="og:url"',origin],['property="og:image"',origin+'social-preview-v2.jpg'],
   ['property="og:image:secure_url"',origin+'social-preview-v2.jpg'],
   ['name="twitter:image"',origin+'social-preview-v2.jpg'],
 ])assert.ok(html.includes(`${attr} content="${url}"`),attr);
-if(origin!==githubPromoOrigin)assert.ok(!html.includes(githubPromoOrigin));
+if(origin!==githubPromoOrigin)assert.ok(!html.replaceAll(githubPromoOrigin+'lessons/','').includes(githubPromoOrigin));
 for(const [k,v] of [['type','image/jpeg'],['width','1200'],['height','628']])assert.ok(html.includes(`property="og:image:${k}" content="${v}"`));
 assert.deepEqual(await readFile(new URL('social-preview-v2.jpg',dir)),await readFile(new URL('banner-v1.jpg',dir)));
 assert.ok(html.includes(`rel="canonical" href="${origin}"`));
-assert.ok(html.includes('https://t.me/anyminusbot?startapp'));
-assert.equal(html.includes('href="./lessons/"'),origin===githubPromoOrigin);
-assert.ok(html.includes('id="analyticsConsent" type="checkbox"')&&!html.includes('id="analyticsConsent" type="checkbox" checked'));
-assert.ok(js.includes("credentials:'omit'")&&js.includes("referrerPolicy:'no-referrer'")&&js.includes('promo_v1'));
 for(const [name,width,height] of [['banner-v1.jpg',1200,628],['story-v1.jpg',1080,1920]]){const m=await sharp(new URL(name,dir).pathname).metadata();assert.equal(m.format,'jpeg');assert.equal(m.width,width);assert.equal(m.height,height);assert.ok((await stat(new URL(name,dir))).size<1500000);}
 assert.equal(await readFile(new URL('brand.svg',dir),'utf8'),await readFile(new URL('../brand.svg',import.meta.url),'utf8'));
-console.log('Root Pages package verified: exact logo, assets, canonical metadata, CTA and consent defaults.');
+console.log('Root Pages package verified: exact logo, assets, canonical metadata, website launch links and inline videos.');

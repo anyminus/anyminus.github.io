@@ -65,7 +65,10 @@ jobs:
         run: |
           set -euo pipefail
           curl --retry 5 --retry-delay 4 --retry-all-errors --fail --silent --show-error https://anyminus.github.io/ -o /tmp/anyminus-landing.html
-          grep -F 'id="analyticsConsent"' /tmp/anyminus-landing.html
+          test "$(grep -oF 'href="https://t.me/anyminusbot?startapp=website"' /tmp/anyminus-landing.html | wc -l)" -eq 3
+          grep -F 'rel="canonical" href="https://anyminus.github.io/"' /tmp/anyminus-landing.html
+          curl -fsS --retry 4 https://anyminus.github.io/sing/ | cmp - /tmp/anyminus-landing.html
+          curl -fsS --retry 4 'https://anyminus.github.io/sing/stage.js?v=2' | grep -F "film.src='/sing/media/'"
           grep -F 'https://anyminus.github.io/social-preview-v2.jpg' /tmp/anyminus-landing.html
           curl --retry 5 --retry-delay 4 --retry-all-errors --fail --silent --show-error -A 'TelegramBot (like TwitterBot)' https://anyminus.github.io/ -o /tmp/anyminus-crawler.html
           grep -F 'property="og:image" content="https://anyminus.github.io/social-preview-v2.jpg"' /tmp/anyminus-crawler.html
@@ -98,3 +101,33 @@ jobs:
           PY
           curl --fail --silent --show-error https://anyminus.github.io/lessons/ -o /tmp/lessons.html
           test "$(grep -o 'data-id="[0-9][0-9]"' /tmp/lessons.html | wc -l)" -eq 12
+
+      - name: Verify the Cloudflare production domain
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import time, urllib.request
+          origin = 'https://anyminus.ru/'
+          def read(path, mime):
+              with urllib.request.urlopen(origin + path, timeout=15) as response:
+                  assert response.status == 200 and response.url == origin + path, response.url
+                  assert response.headers.get_content_type() == mime, path
+                  return response.read()
+          for attempt in range(12):
+              try:
+                  html = read('', 'text/html').decode()
+                  assert 'rel="canonical" href="https://anyminus.ru/"' in html, 'canonical'
+                  assert html.count('href="https://t.me/anyminusbot?startapp=website"') == 3, 'website CTA'
+                  assert read('sing/', 'text/html').count(b'href="https://t.me/anyminusbot?startapp=website"') == 3, 'sing alias'
+                  assert b'@font-face' in read('sing/style.css', 'text/css')
+                  assert read('sing/media/cover.jpg', 'image/jpeg').startswith(bytes.fromhex('ffd8ff'))
+                  for clip in ['01','03','07','10']:
+                      assert read('sing/media/'+clip+'.mp4', 'video/mp4')[4:8] == b'ftyp', clip
+                  print('LIVE PASS', origin, 'canonical, 3 website links, alias, styles, cover and 4 clips')
+                  break
+              except (AssertionError, OSError) as exc:
+                  if attempt == 11: raise
+                  print('Waiting for Cloudflare Pages:', exc, flush=True)
+                  time.sleep(8)
+          PY

@@ -5,7 +5,7 @@ Source: anyminus/app@a81b1f760350c5a4d2fb9d21709adc1e74e31f62, successful app CI
 1. Owner policy (2026-12-04): all current and future public AnyMinus repositories use only free standard GitHub-hosted runners (`ubuntu-24.04`). Never attach the private VPS runner to public repositories. Paid/larger runners are prohibited; technical and storage limits still apply. Private repositories use separately authorized self-hosted runners.
 2. In Settings → Pages select GitHub Actions as Source. Use the custom workflow, not branch-based Jekyll builds. Only the custom Promo Pages workflow is authorized.
 3. A main push builds, verifies and publishes the static site. To retry manually, run Promo Pages on main with publish=true. It verifies the complete dist package before deploying. It uses public static artifacts only; no secrets or user media are embedded. 
-4. Check https://anyminus.github.io/, https://anyminus.github.io/banner-v1.jpg, and existing /app/, /app/panel/, /app/architecture/ after deployment. Verify Telegram CTA and social sharing, mobile Safari, Android, desktop, keyboard access and consent off/on. Do not infer successful publication from CI alone.
+4. Check https://anyminus.github.io/, https://anyminus.github.io/banner-v1.jpg, and existing /app/, /app/panel/, /app/architecture/ after deployment. Verify Telegram CTA, social preview, inline videos, mobile Safari, Android, desktop and keyboard access. Do not infer successful publication from CI alone.
 
 The existing source build generates the exact approved logo master and candidate JPG previews (1200×628, 1080×1920); campaign use still requires approval. The telemetry API is separately gated in core; this repo never enables it. The site does not auto-upload personal recordings. No paid services, no paid runners, no app release tags. Dependencies: sharp exact version as in app; the source app does not have a package-lock at the imported revision, so the first build resolves transitive npm dependencies. Retain the generated lockfile after successful build before subsequent dependency changes. Future root site changes belong here; synchronize app promo preview deliberately, not by overwriting unrelated app code. 
 
@@ -21,7 +21,8 @@ Build the independent promo repository only. Do not reuse the Telegram Mini App 
 - GitHub Pages retains its current default canonical URL when `ANYMINUS_PROMO_TARGET` is unset or set to `github-pages`.
 - For the separate Cloudflare Pages promo production build, set `ANYMINUS_PROMO_TARGET=cloudflare-pages`, use Node 22, run `npm run build && npm test`, and publish `dist`. The build environment is not shipped to the browser. Other target values fail the build.
 - First verify the Pages preview serves the landing, social JPEG, and CSS/JS, and the CTA opens the same Telegram Mini App. After separately connecting the apex, verify HTTPS, canonical and social card URLs on `anyminus.ru`, and the www redirect. Do not redirect the Mini App or API.
-- This setting only changes promo HTML URL metadata. It does not activate the analytics endpoint or change analytics eligibility; the existing JavaScript origin checks are unchanged.
+- The shared index.html is published at / and /sing/ with the root canonical URL on both hosts. Keep all landing assets under /sing/ and copy the four demo clips directly from the verified lessons. Cloudflare serves only the promo and its assets. Full catalogues stay on GitHub Pages. The landing does not load legacy promo.js or collect analytics.
+- All Mini App launch buttons on the landing and both video catalogues use https://t.me/anyminusbot?startapp=website. Preserve the separate support link.
 
 ## Video lessons on GitHub Pages
 

@@ -29,7 +29,7 @@ for(const d of panels) d.addEventListener('toggle',()=>{
   switches.forEach((s,i)=>s.setAttribute('aria-pressed',active===i));
   const key=d.dataset.image;
   const screen=$('#screen');
-  screen.src='media/'+key+'.jpg';
+  screen.src='/sing/media/'+key+'.jpg';
   screen.alt={camera:'Камера AnyMinus',effects:'Настройки звука и эха',share:'Сохранение видео и публикация в Stories'}[key];
   if(!reduce.matches)screen.animate([{opacity:.55,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:420});
 });
@@ -38,7 +38,7 @@ for(const button of all('[data-lesson]'))button.onclick=()=>{
   stopSound();
   $('#demoTitle').textContent={'01':'Микшер','03':'Создание караоке','07':'Запись видео','10':'Сохранение клипа'}[button.dataset.lesson];
   $('#error').hidden=true;film.hidden=false;film.removeAttribute('style');
-  dialog.showModal();film.src='media/'+button.dataset.lesson+'.mp4';film.load();
+  dialog.showModal();film.src='/sing/media/'+button.dataset.lesson+'.mp4';film.load();
   film.play().catch(()=>{});
 };
 film.onerror=()=>{if(dialog.open&&film.hasAttribute('src')){film.style.display='none';$('#error').hidden=false}};
