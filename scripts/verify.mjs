@@ -19,7 +19,7 @@ if(origin===githubPromoOrigin){
  assert.ok(!page.includes('autoplay') && !stage.includes('getUserMedia'));
  assert.ok(stage.includes('AudioContext') && stage.includes('prefers-reduced-motion'));
  for(const link of page.matchAll(/href="#([^"]+)"/g))assert.ok(page.includes('id="'+link[1]+'"'));
- const demos=[...new Set(Array.from(page.matchAll(/data-lesson="(\\d+)"/g),m=>m[1]))].sort();
+ const demos=[...new Set(Array.from(page.matchAll(/data-lesson="([0-9]+)"/g),m=>m[1]))].sort();
  assert.deepEqual(demos,['01','03','07','10']);
  for(const id of demos)assert.deepEqual(await readFile(new URL('media/'+id+'.mp4',sing)),await readFile(new URL('lessons/media/'+id+'.mp4',dir)));
  assert.deepEqual(await readFile(new URL('media/brand.svg',sing)),await readFile(new URL('brand.svg',dir)));
