@@ -1,4 +1,4 @@
-import {readFile,mkdir,copyFile,writeFile} from 'node:fs/promises';
+import {cp,readFile,mkdir,copyFile,writeFile} from 'node:fs/promises';
 import sharp from 'sharp';
 import {publishLessons} from './lessons.mjs';
 import {publishTutorials} from './tutorials.mjs';
@@ -24,6 +24,12 @@ if(origin===githubPromoOrigin){
  if(html.split(navClose).length!==2)throw new Error('Expected one main navigation');
  html=html.replace(navClose,'<a href="./lessons/" data-i="navLessons">Видеоуроки</a>'+navClose);
  await publishLessons(dir);
+ const sing=new URL('sing/',dir);
+ await cp(new URL('../sing/',import.meta.url),sing,{recursive:true});
+ await copyFile(new URL('brand.svg',dir),new URL('media/brand.svg',sing));
+ for(const id of ['01','03','07','10']){
+   await copyFile(new URL('lessons/media/'+id+'.mp4',dir),new URL('media/'+id+'.mp4',sing));
+ }
  await publishTutorials(dir);
 }
 await writeFile(new URL('index.html',dir),html);

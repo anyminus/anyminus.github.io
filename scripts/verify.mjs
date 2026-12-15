@@ -11,7 +11,24 @@ for(const bad of ['', '__proto__', 'https://other.invalid/', 'CLOUDFLARE-PAGES']
 const dir=new URL('../dist/',import.meta.url);
 const expected=['.nojekyll','banner-v1.jpg','brand.svg','index.html','promo.js','social-preview-v2.jpg','story-v1.jpg','style.css'];
 if(origin===githubPromoOrigin){
- expected.push('lessons','tutorials');
+ expected.push('lessons','tutorials','sing');
+ const sing=new URL('sing/',dir);
+ const page=await readFile(new URL('index.html',sing),'utf8');
+ const stage=await readFile(new URL('stage.js',sing),'utf8');
+ assert.ok(page.includes('https://t.me/anyminusbot?startapp') && page.includes('controls playsinline'));
+ assert.ok(!page.includes('autoplay') && !stage.includes('getUserMedia'));
+ assert.ok(stage.includes('AudioContext') && stage.includes('prefers-reduced-motion'));
+ for(const link of page.matchAll(/href="#([^"]+)"/g))assert.ok(page.includes('id="'+link[1]+'"'));
+ const demos=[...new Set(Array.from(page.matchAll(/data-lesson="(\\d+)"/g),m=>m[1]))].sort();
+ assert.deepEqual(demos,['01','03','07','10']);
+ for(const id of demos)assert.deepEqual(await readFile(new URL('media/'+id+'.mp4',sing)),await readFile(new URL('lessons/media/'+id+'.mp4',dir)));
+ assert.deepEqual(await readFile(new URL('media/brand.svg',sing)),await readFile(new URL('brand.svg',dir)));
+ for(const file of ['cover','friends','camera','effects','player','share','track']){
+   const image=await sharp(await readFile(new URL('media/'+file+'.jpg',sing))).metadata();
+   assert.ok(image.width>=400 && image.height>=700 && image.format==='jpeg',file);
+ }
+ for(const file of ['style.css','media/Inter-LICENSE.txt','media/inter.woff2'])assert.ok((await stat(new URL(file,sing))).size>1000);
+
  const path=new URL('lessons/',dir), text=await readFile(new URL('index.html',path),'utf8');
  assert.equal((text.match(/data-id="[0-9]{2}"/g)||[]).length,12);
  assert.ok(text.includes('id="lesson-video"')&&text.includes('playsinline preload="metadata"')&&!/\bautoplay(?:\s|=|>)/.test(text));
