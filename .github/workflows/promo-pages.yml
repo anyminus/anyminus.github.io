@@ -118,8 +118,19 @@ jobs:
           python - <<'PY'
           import time, urllib.request, urllib.error
           origin = 'https://anyminus.ru/'
+          def fetch(path):
+              request = urllib.request.Request(origin + path, headers={
+                  'User-Agent': 'AnyMinus-SiteCheck/1.0 (+https://github.com/anyminus/anyminus.github.io)',
+                  'Accept': '*/*',
+              })
+              try:
+                  return urllib.request.urlopen(request,timeout=15)
+              except urllib.error.HTTPError as error:
+                  if error.code == 403:
+                      print('Access denied', path, 'Ray:', error.headers.get('CF-Ray'), 'Mitigation:', error.headers.get('cf-mitigated'), 'Response:', error.read(125).decode(errors='replace'), flush=True)
+                  raise
           def read(path, mime):
-              with urllib.request.urlopen(origin + path, timeout=15) as response:
+              with fetch(path) as response:
                   assert response.status == 200 and response.url == origin + path, response.url
                   assert response.headers.get_content_type() == mime, path
                   return response.read()
@@ -132,7 +143,7 @@ jobs:
                   for path in ['terms/', 'terms/en/']:
                       assert b'mailto:support@anyminus.ru?subject=' in read(path, 'text/html')
                   try:
-                      with urllib.request.urlopen(origin+'sing/',timeout=15):
+                      with fetch('sing/'):
                           raise AssertionError('retired route is still available')
                   except urllib.error.HTTPError as error:
                       assert error.code == 404, error.code
