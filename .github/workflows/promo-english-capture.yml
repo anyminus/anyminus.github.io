@@ -1,0 +1,56 @@
+name: Capture English promo chorus
+on:
+  push:
+    branches: [promo/english-chorus]
+    paths: ['scripts/capture-english.mjs', '.github/workflows/promo-english-capture.yml']
+permissions:
+  contents: write
+concurrency:
+  group: promo-english-capture
+  cancel-in-progress: false
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          if ! command -v ffprobe >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          node scripts/capture-english.mjs
+      - name: Verify the three captures
+        run: |
+          for name in player camera share; do
+            f="live-media/en/$name.mp4"
+            ffprobe -v error -show_streams -show_format "$f" > /tmp/probe
+            grep -q 'codec_name=aac' /tmp/probe
+            grep -q 'codec_name=h264' /tmp/probe
+            ffmpeg -v error -i "$f" -f null -
+            ffmpeg -hide_banner -i "$f" -af volumedetect -vn -f null - 2> /tmp/volume
+            python -c "import re; s=open('/tmp/volume').read(); assert float(re.search(r'mean_volume: ([-.0-9]+)',s)[1]) > -55"
+            ffmpeg -v error -i "$f" -vf fps=1 -an -f framemd5 - | grep -v '^#' | cut -d, -f6 | sort -u > /tmp/motion
+            test "$(wc -l </tmp/motion)" -gt 4
+          done
+          test -s live-media/en/effects.jpg
+      - name: Save verified captures on working branch
+        run: |
+          mkdir -p assets/media/live/en
+          cp live-media/en/{player,camera,share}.mp4 live-media/en/{player,camera,share,track,effects}.jpg live-media/en/receipt.json assets/media/live/en/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- assets/media/live/en/
+          git commit -m "Save verified English chorus captures"
+          git push origin HEAD:promo/english-chorus
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: english-promo-captures
+          path: |
+            live-media/en/*.mp4
+            live-media/en/*.jpg
+            live-media/en/receipt.json
+          retention-days: 7
