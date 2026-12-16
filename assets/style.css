@@ -277,3 +277,8 @@ h2{font-size:clamp(2.6rem,10vw,4.8rem)}
 .pin[data-step="0"] .product>.live-sound{visibility:hidden}
 .studio .live-sound{background:#1d1020;color:white}
 @media(max-width:740px){.product>.live-sound{position:absolute;bottom:2px;right:5px;margin:0;font-size:.7rem;padding:8px 11px}.language{padding:5px 8px}nav .language{margin-top:5px}}
+
+/* The original camera lesson is framed at 360×640; show just its phone (63,55–292,552), not the surrounding tutorial layout. */
+.camera-crop{overflow:hidden;background:#100e18;position:relative;display:block}
+.device .camera-crop{position:absolute}
+.camera-crop video{position:absolute;inset:auto;left:-27.51%;top:-11.07%;width:157.21%;height:128.77%;max-width:none;object-fit:fill;pointer-events:none;border-radius:0}

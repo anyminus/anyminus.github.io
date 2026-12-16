@@ -26,6 +26,7 @@ await copyFile(new URL('brand.svg',dir),new URL('media/brand.svg',assets));
 for(const id of ['01','03','07','10']){
  await copyFile(new URL('../lessons/media/'+id+'.mp4',import.meta.url),new URL('media/'+id+'.mp4',assets));
 }
+await copyFile(new URL('../lessons/posters/07.jpg',import.meta.url),new URL('media/07-poster.jpg',assets));
 if(origin===githubPromoOrigin){
  await publishLessons(dir);
  await publishTutorials(dir);

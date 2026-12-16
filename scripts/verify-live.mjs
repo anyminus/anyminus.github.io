@@ -11,7 +11,9 @@ try{
    p.on('pageerror',e=>errors.push(e.message));
    const response=await p.goto(origin,{waitUntil:'networkidle',timeout:45000});
    assert.equal(response.status(),200,origin+' HTTP '+response.status());
-   assert.ok(await p.locator('script[src*="live.js"]').count(),'waiting for new build');
+   assert.ok(await p.locator('script[src="/assets/live.js?v=2"]').count(),'waiting for restored camera build');
+   assert.equal(await p.locator('video[data-live="/assets/media/07.mp4?v=4"]').count(),2);
+   assert.equal(await p.locator('video[data-live*="/live/ru/camera"]').count(),0);
    await p.locator('.chapters button').nth(1).click();
    await p.waitForFunction(()=>document.querySelector('.pin').dataset.step==='1');
    const clip=p.locator('.device video[data-live]').first();
@@ -29,6 +31,14 @@ try{
    await p.waitForFunction(()=>document.querySelector('.pin').dataset.step==='2');
    await p.waitForFunction(()=>{const v=document.querySelectorAll('.device video[data-live]')[1];return !v.paused&&v.currentTime>.1},{},{timeout:20000});
    assert.equal(await clip.evaluate(v=>v.paused),true);
+   const camera=p.locator('.device video[data-live]').nth(1);
+   assert.ok((await camera.evaluate(v=>v.currentSrc)).endsWith('/assets/media/07.mp4?v=4'));
+   await p.screenshot({path:'promo-live-proof/'+new URL(origin).hostname+'-'+viewport.width+'-camera.png'});
+   const gallery=p.locator('.deck-item[aria-pressed=true] video');
+   await gallery.scrollIntoViewIfNeeded();
+   await p.waitForFunction(()=>{const v=document.querySelector('.deck-item[aria-pressed=true] video');return v&&!v.paused&&v.currentTime>.1},{},{timeout:20000});
+   assert.ok((await gallery.evaluate(v=>v.currentSrc)).endsWith('/assets/media/07.mp4?v=4'));
+   await p.screenshot({path:'promo-live-proof/'+new URL(origin).hostname+'-'+viewport.width+'-gallery.png'});
    await p.locator('footer').scrollIntoViewIfNeeded();
    await p.waitForTimeout(800);assert.equal(await clip.evaluate(v=>v.paused),true);
    assert.ok(await p.locator('a[href="mailto:support@anyminus.ru"]').count());

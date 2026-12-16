@@ -1,7 +1,7 @@
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 for(const name of ['player','camera']){
- const file='assets/media/live/ru/'+name+'.mp4';
+ const file=name==='camera'?'lessons/media/07.mp4':'assets/media/live/ru/player.mp4';
  const probe=spawnSync('ffprobe',['-v','error','-show_format','-show_streams','-of','json',file],{encoding:'utf8'});assert.equal(probe.status,0,probe.stderr);
  const info=JSON.parse(probe.stdout);assert.ok(info.streams.some(s=>s.codec_type==='audio'&&s.codec_name==='aac'));assert.ok(Number(info.format.duration)>10);
  const vol=spawnSync('ffmpeg',['-hide_banner','-i',file,'-af','volumedetect','-vn','-sn','-f','null','-'],{encoding:'utf8'});assert.equal(vol.status,0,vol.stderr);

@@ -35,13 +35,17 @@ const qa=JSON.parse(await readFile(new URL('../lessons/quality.json',import.meta
  const assets=new URL('assets/',dir);
  const page=html;
  const stage=await readFile(new URL('stage.js',assets),'utf8');
- assert.ok(page.includes('controls playsinline') && stage.includes("film.src='/assets/media/'") && page.includes('/assets/media/live/ru/camera.jpg') && stage.includes('getByteFrequencyData'));
+ assert.ok(page.includes('controls playsinline') && stage.includes("film.src='/assets/media/'") && page.includes('/assets/media/07-poster.jpg?v=4') && stage.includes('getByteFrequencyData'));
  assert.ok(!page.includes('autoplay') && !stage.includes('getUserMedia'));
  assert.ok(stage.includes('AudioContext') && stage.includes('prefers-reduced-motion'));
  for(const link of page.matchAll(/href="#([^"]+)"/g))assert.ok(page.includes('id="'+link[1]+'"'));
  const live=await readFile(new URL('live.js',assets),'utf8');
  assert.ok(live.includes('IntersectionObserver') && live.includes('visibilitychange'));
- for(const name of ['player','camera']){
+ assert.equal((page.match(/data-live="\/assets\/media\/07\.mp4\?v=4"/g)||[]).length,2);
+ assert.equal((page.match(/poster="\/assets\/media\/07-poster\.jpg\?v=4"/g)||[]).length,2);
+ assert.ok(!page.includes('/assets/media/live/ru/camera.'));
+ assert.deepEqual(await readFile(new URL('media/07-poster.jpg',assets)),await readFile(new URL('../lessons/posters/07.jpg',import.meta.url)));
+ for(const name of ['player']){
   const file=await readFile(new URL('media/live/ru/'+name+'.mp4',assets));
   assert.equal(file.toString('ascii',4,8),'ftyp');assert.ok(file.length>10000);
  }
