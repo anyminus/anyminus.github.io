@@ -10,6 +10,10 @@ async function capture(lang,id,title){
  await p.addInitScript(({lang})=>{
    localStorage.setItem('anyminus:language',lang);
    localStorage.setItem('anyminus:bright-player-background','false');
+   const NativeRecorder=window.MediaRecorder;
+   window.MediaRecorder=class extends NativeRecorder{
+    constructor(stream,...args){super(stream,...args);if(stream.getVideoTracks().length)window.__appRecordingStream=stream}
+   };
    const original=AudioNode.prototype.connect;
    AudioNode.prototype.connect=function(destination,...args){
     const value=original.call(this,destination,...args);
@@ -36,7 +40,14 @@ async function capture(lang,id,title){
   const frames=dir+'/'+name+'-frames';await mkdir(frames,{recursive:true});
   await p.evaluate(()=>{
    if(!window.__taps?.length)throw Error('No actual audio graph observed');
-   const stream=window.__taps[0].dest.stream;
+   let stream;
+   if(window.__appRecordingStream){
+    stream=new MediaStream(window.__appRecordingStream.getAudioTracks());
+   }else{
+    const mix=new AudioContext(),dest=mix.createMediaStreamDestination();
+    for(const tap of window.__taps)mix.createMediaStreamSource(tap.dest.stream).connect(dest);
+    mix.resume();window.__recordMix=mix;stream=dest.stream;
+   }
    window.__audioChunks=[];window.__rec=new MediaRecorder(stream,{mimeType:'audio/webm;codecs=opus'});
    window.__rec.ondataavailable=e=>window.__audioChunks.push(e.data);
    window.__rec.start();
@@ -49,7 +60,7 @@ async function capture(lang,id,title){
   const elapsed=(Date.now()-began)/1000;
   const audio=await p.evaluate(async()=>{
    await new Promise(resolve=>{window.__rec.onstop=resolve;window.__rec.stop()});
-   return [...new Uint8Array(await new Blob(window.__audioChunks).arrayBuffer())];
+   const bytes=[...new Uint8Array(await new Blob(window.__audioChunks).arrayBuffer())];await window.__recordMix?.close();window.__recordMix=null;return bytes;
   });
   await writeFile(dir+'/'+name+'.webm',Buffer.from(audio));
   execFileSync('ffmpeg',['-y','-loglevel','error','-framerate',String(seconds*20/elapsed),'-i',frames+'/%05d.jpg','-i',dir+'/'+name+'.webm','-vf','fps=30,scale=390:844','-c:v','libx264','-preset','veryfast','-crf','22','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-shortest','-movflags','+faststart',dir+'/'+name+'.mp4']);
@@ -69,17 +80,15 @@ async function capture(lang,id,title){
  if(await rec.isVisible())await rec.click();
  const no=b(lang==='ru'?'Нет':'No');if(await no.isVisible())await no.click();
  await p.getByLabel(lang==='ru'?'Предпросмотр камеры':'Camera preview').waitFor({timeout:20000});
+ await b(lang==='ru'?'Начать запись':'Start recording').click();
+ await p.getByRole('timer').filter({hasText:/REC/}).waitFor({timeout:25000});
  await clip('camera');
+ await b(lang==='ru'?'Остановить':'Stop').click();
+ await p.getByRole('heading',{name:lang==='ru'?'Видео готово!':'Video ready!',exact:true}).waitFor({timeout:30000});
+ await p.screenshot({path:dir+'/share.jpg',type:'jpeg',quality:94});
+ await b(lang==='ru'?'Закрыть просмотр видео':'Close video preview').click();
  const settings=b(lang==='ru'?'Настройки звука':'Sound settings');
  if(await settings.isVisible()){await settings.click();await p.screenshot({path:dir+'/effects.jpg',type:'jpeg',quality:94});await b(lang==='ru'?'Закрыть настройки звука':'Close sound settings').click()}
- if(lang==='en'){
-  await b('Start recording').click();
-  await p.getByRole('timer').filter({hasText:/REC/}).waitFor({timeout:25000});
-  await p.waitForTimeout(7000);
-  await b('Stop').click();
-  await p.getByRole('heading',{name:'Video ready!',exact:true}).waitFor({timeout:30000});
-  await p.screenshot({path:dir+'/share.jpg',type:'jpeg',quality:94});
- }
  await writeFile(dir+'/receipt.json',JSON.stringify({lang,track:id,title,captureUrl:'https://anyminus.github.io/app/',cameraSource:'prerecorded_original_animated_footage',physicalDeviceVerified:false,recordedAt:new Date().toISOString()},null,2));
  await context.close();
 }
