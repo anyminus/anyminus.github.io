@@ -152,11 +152,36 @@ async function capture(lang,id,title){
  if(lang==='en'){
   const result=p.getByLabel('Recorded video',{exact:true}).or(p.locator('.recording-result-screen video')).first();
   await result.waitFor({timeout:15000});
-  await result.evaluate(async v=>{if(v.readyState<2)await new Promise((ok,fail)=>{v.addEventListener('loadeddata',ok,{once:true});v.addEventListener('error',fail,{once:true})});v.currentTime=0;await v.play();window.__resultStream=v.captureStream()});
-  await clip('share',8);
+  // Export the exact local recording, without a second MediaRecorder or a
+  // second captureStream. The preview pixels and audio come from that file.
+  const source=await result.evaluate(async v=>{
+   if(v.readyState<2)await new Promise((ok,fail)=>{v.addEventListener('loadeddata',ok,{once:true});v.addEventListener('error',fail,{once:true})});
+   const url=v.currentSrc||v.src;
+   if(!url.startsWith('blob:'))throw Error('Expected local app recording');
+   const r=await fetch(url);if(!r.ok)throw Error('Cannot read local recording');
+   return Array.from(new Uint8Array(await r.arrayBuffer()));
+  });
+  const raw=dir+'/recording-source.bin';
+  await writeFile(raw,Buffer.from(source));
+  const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_format','-show_streams','-of','json',raw]));
+  assert.ok(probe.streams.some(x=>x.codec_type==='audio')&&probe.streams.some(x=>x.codec_type==='video'),'App result needs audio and video');
+  const duration=Number(probe.format.duration);
+  const seconds=Math.min(8,Number.isFinite(duration)?duration-.3:8);
+  assert.ok(seconds>=6,'App recording is too short');
+  const frames=dir+'/share-frames';await mkdir(frames,{recursive:true});
+  await result.evaluate(async v=>{v.pause();v.currentTime=0;if(v.seeking)await new Promise(ok=>v.addEventListener('seeked',ok,{once:true}));});
+  // Seek exact frame times in the real result view; no live recording clock drift.
+  const fps=15, count=Math.floor(seconds*fps);
+  for(let i=0;i<count;i++){
+   await result.evaluate(async(v,t)=>{if(Math.abs(v.currentTime-t)<.001)return;await new Promise((ok,fail)=>{v.addEventListener('seeked',ok,{once:true});v.addEventListener('error',fail,{once:true});v.currentTime=t})},i/fps);
+   await p.screenshot({path:frames+'/'+String(i).padStart(5,'0')+'.jpg',type:'jpeg',quality:91});
+  }
+  execFileSync('ffmpeg',['-y','-loglevel','error','-framerate',String(fps),'-i',frames+'/%05d.jpg','-i',raw,'-map','0:v:0','-map','1:a:0','-t',String(count/fps),'-vf','fps=30,scale=390:844','-c:v','libx264','-preset','veryfast','-crf','22','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart',dir+'/share.mp4']);
+  execFileSync('ffmpeg',['-y','-loglevel','error','-ss','0.3','-i',dir+'/share.mp4','-frames:v','1','-q:v','2',dir+'/share.jpg']);
+  console.log('CAPTURED en share',count/fps,'direct app recording audio');
  }
  const hashes={};for(const name of ['player','camera','share'])hashes[name]=createHash('sha256').update(await readFile(dir+'/'+name+'.mp4')).digest('hex');
- await writeFile(dir+'/receipt.json',JSON.stringify({lang,track:id,title,chorusStartSeconds:chorusStart,cameraStartSeconds:cameraAt,captureUrl:'https://anyminus.github.io/app/',cameraSource:'previously_approved_photorealistic_demo_crop',physicalDeviceVerified:false,lipSyncVerified:false,hashes,recordedAt:new Date().toISOString()},null,2));
+ await writeFile(dir+'/receipt.json',JSON.stringify({lang,track:id,title,chorusStartSeconds:chorusStart,cameraStartSeconds:cameraAt,captureUrl:'https://anyminus.github.io/app/',cameraSource:'previously_approved_photorealistic_demo_crop',physicalDeviceVerified:false,lipSyncVerified:false,shareAudioSource:'actual_local_recording_file',hashes,recordedAt:new Date().toISOString()},null,2));
  await context.close();
 }
 try{
