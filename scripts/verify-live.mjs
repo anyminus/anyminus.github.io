@@ -49,7 +49,9 @@ try{
    assert.ok(await p.locator('a[href="mailto:support@anyminus.ru"]').count());
    assert.deepEqual(errors,[]);
    console.log('LIVE PASS',origin,viewport.width,'moving video, audio toggle, offscreen pause, no JS errors');
-   await p.goto(origin+'en/',{waitUntil:'networkidle',timeout:45000});
+   const enResponse=await p.goto(origin+'en/',{waitUntil:'networkidle',timeout:45000});
+   assert.equal(enResponse.status(),200);
+   assert.equal(await p.locator('link[rel="canonical"]').getAttribute('href'),origin+'en/');
    assert.equal(await p.locator('html').getAttribute('lang'),'en');
    assert.equal(await p.locator('#ambience').count(),0);
    assert.equal(await p.locator('video[data-live*="/live/ru/"]').count(),0);
@@ -58,11 +60,13 @@ try{
    await p.waitForFunction(()=>{const v=document.querySelector('.device video[data-live]');return !v.paused&&v.currentTime>.1},{},{timeout:20000});
    await p.locator('.chapters button').nth(2).click();
    await p.waitForFunction(()=>{const v=document.querySelectorAll('.device video[data-live]')[1];return !v.paused&&v.currentTime>.1},{},{timeout:20000});
+   await p.locator('.switcher button').nth(2).scrollIntoViewIfNeeded();
    await p.locator('.switcher button').nth(2).click();
    await p.waitForFunction(()=>{const v=document.querySelector('.deck-item[aria-pressed=true] video');return v&&!v.paused&&v.currentTime>.1},{},{timeout:20000});
    assert.ok((await p.locator('.deck-item[aria-pressed=true] video').evaluate(v=>v.currentSrc)).endsWith('/assets/media/live/en/share.mp4'));
-   await p.locator('.copy [data-lesson="10"]').click();
-   await p.waitForFunction(()=>document.querySelector('dialog video').currentSrc.endsWith('/assets/media/live/en/share.mp4'));
+   await p.locator('.studio .copy [data-lesson="10"]').click();
+   await p.waitForFunction(()=>{const v=document.querySelector('dialog video');return v.currentSrc.endsWith('/assets/media/live/en/share.mp4')&&!v.paused&&v.currentTime>.1},{},{timeout:20000});
+   await p.locator('#close').click();
    assert.deepEqual(errors,[]);
    console.log('LIVE PASS English chorus clips',origin,viewport.width);
    await context.close();

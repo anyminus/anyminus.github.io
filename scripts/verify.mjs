@@ -40,6 +40,7 @@ const enReceipt=JSON.parse(await readFile(new URL('receipt.json',enAssets),'utf8
 assert.ok(enReceipt.lang==='en'&&/^\d+$/.test(enReceipt.track)&&/^Jingle Bells? Rock — Bobby Helms$/i.test(enReceipt.title));
 assert.ok(Number.isFinite(enReceipt.chorusStartSeconds)&&Math.abs(enReceipt.cameraStartSeconds-enReceipt.chorusStartSeconds)<5);
 assert.equal(enReceipt.cameraSource,'previously_approved_photorealistic_demo_crop');
+assert.equal(enReceipt.shareAudioSource,'actual_local_recording_file');
 for(const name of ['player','camera','share']){
  const b=await readFile(new URL(name+'.mp4',enAssets));
  assert.equal(b.toString('ascii',4,8),'ftyp');

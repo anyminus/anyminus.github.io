@@ -38,6 +38,11 @@ jobs:
           TUTORIALS_SOURCE_DIR: tutorial-assets
         run: |
           npm run build && npm test
+          rm -rf dist
+          ANYMINUS_PROMO_TARGET=cloudflare-pages npm run build
+          ANYMINUS_PROMO_TARGET=cloudflare-pages npm test
+          rm -rf dist
+          npm run build
           if ! command -v ffprobe >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
           node scripts/media-check.mjs
       - name: Configure Pages
