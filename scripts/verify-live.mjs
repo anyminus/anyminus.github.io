@@ -5,6 +5,15 @@ await mkdir('promo-live-proof',{recursive:true});
 const browser=await chromium.launch();
 try{
  for(const origin of ['https://anyminus.github.io/','https://anyminus.ru/']){
+  // Cloudflare Pages and GitHub Pages publish independently. Check the exact
+  // new asset marker before opening browser contexts; never accept old HTML.
+  let current=false;
+  for(let i=0;i<24;i++){
+   try{const r=await fetch(origin,{cache:'no-store',signal:AbortSignal.timeout(8000)});current=r.ok&&(await r.text()).includes('/assets/stage.js?v=show7')}catch{}
+   if(current)break;
+   await new Promise(resolve=>setTimeout(resolve,5000));
+  }
+  assert.ok(current,'New homepage not published at '+origin);
   for(const viewport of [{width:1366,height:800},{width:390,height:844}]){
    const context=await browser.newContext({viewport});
    const p=await context.newPage();const errors=[];
