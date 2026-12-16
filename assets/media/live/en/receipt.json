@@ -3,16 +3,17 @@
   "track": "89484",
   "title": "Jingle Bell Rock — Bobby Helms",
   "chorusStartSeconds": 8.2,
-  "cameraStartSeconds": 8.5,
+  "cameraStartSeconds": 8.4,
   "captureUrl": "https://anyminus.github.io/app/",
   "cameraSource": "previously_approved_photorealistic_demo_crop",
   "physicalDeviceVerified": false,
   "lipSyncVerified": false,
   "shareAudioSource": "actual_local_recording_file",
+  "microphoneSource": "silent_pcm_wav",
   "hashes": {
     "player": "607453e0204a08e0ae341e0ccbc1db4b1aea98e8dc606482b79c1d297a2bc59d",
-    "camera": "f42b18993afad0adc05aa649755635d9a80a875a524eedae04820b468774a67c",
-    "share": "5c60cb10be7cd50358ae711f7b53076b551eab78862f336e31925c62289381f0"
+    "camera": "bdf89599df9c0da7f2f9e990c7a7af3c2a4f92e43682375e16113846b913e425",
+    "share": "3a56effef425fe0feaaaf9309f0dd17b2c7fadda05828e6b51f5b188a8a36fc5"
   },
-  "recordedAt": "2026-12-16T03:29:14.581Z"
+  "recordedAt": "2026-12-16T15:35:27.868Z"
 }

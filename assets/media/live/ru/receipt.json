@@ -1,1 +1,12 @@
-{"lang":"ru","track":"108591168","title":"Матушка","captureRun":49685594842,"captureUrl":"https://anyminus.github.io/app/","cameraSource":"prerecorded_original_animated_footage","physicalDeviceVerified":false,"recordedAt":"2026-12-16T00:42:16Z"}
+{
+  "lang": "ru",
+  "track": "108591168",
+  "title": "Матушка",
+  "captureRun": 49685594842,
+  "captureUrl": "https://anyminus.github.io/app/",
+  "cameraSource": "approved_clean_lesson_07",
+  "physicalDeviceVerified": false,
+  "recordedAt": "2026-12-16T00:42:16Z",
+  "cameraSha256": "58e236933f4be93c5a2e3babbf24d7f1b1429a3eacd08c8d20a7e8a87b2b8a62",
+  "cameraReplacesRetiredCapture": true
+}
