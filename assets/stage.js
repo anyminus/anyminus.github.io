@@ -1,4 +1,6 @@
 'use strict';
+const english=document.documentElement.lang==='en';
+const text=(ru,en)=>english?en:ru;
 const $=q=>document.querySelector(q), all=q=>[...document.querySelectorAll(q)];
 const hero=$('.hero'),header=$('header'),menu=$('#burger'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
 function toggleMenu(on){
@@ -71,12 +73,12 @@ $('.deck').onpointerup=e=>{
   swiped=Math.abs(e.clientX-down)>30;
   if(swiped)choose((active+(e.clientX>down?2:1))%3)
 };
-const dialog=$('dialog'),film=$('video');
+const dialog=$('dialog'),film=$('dialog video');
 for(const button of all('[data-lesson]'))button.onclick=()=>{
   stopSound();
-  $('#demoTitle').textContent={'01':'Микшер','03':'Создание караоке','07':'Запись видео','10':'Сохранение клипа'}[button.dataset.lesson];
+  $('#demoTitle').textContent={'01':text('Микшер','Mixer'),'03':text('Создание караоке','Create karaoke'),'07':text('Запись видео','Record video'),'10':text('Сохранение клипа','Save video')}[button.dataset.lesson];
   $('#error').hidden=true;film.hidden=false;film.removeAttribute('style');
-  dialog.showModal();film.src='/assets/media/'+button.dataset.lesson+'.mp4';film.load();
+  dialog.showModal();film.src='/assets/media/'+(english?'live/en/'+(['01','03'].includes(button.dataset.lesson)?'player':'camera'):button.dataset.lesson)+'.mp4';film.load();
   film.play().catch(()=>{});
 };
 film.onerror=()=>{if(dialog.open&&film.hasAttribute('src')){film.style.display='none';$('#error').hidden=false}};
@@ -91,7 +93,7 @@ function settings(){
   controls.forEach((s,i)=>{
     const pct=(s.value-s.min)/(s.max-s.min)*100;
     s.style.setProperty('--v',pct+'%');
-    const label=i===2?(s.value>0?'+':'')+s.value+' '+['полутонов','полутон','полутона','полутона','полутона','полутонов'][Math.abs(s.value)]:i===3?(s.value/100).toLocaleString('ru')+'×':s.value+'%';
+    const label=i===2?(s.value>0?'+':'')+s.value+' '+(english?(Math.abs(s.value)===1?'semitone':'semitones'):['полутонов','полутон','полутона','полутона','полутона','полутонов'][Math.abs(s.value)]):i===3?(s.value/100).toLocaleString(english?'en':'ru')+'×':s.value+'%';
     s.previousElementSibling.querySelector('output').value=label;
     s.setAttribute('aria-valuetext',label);
   });
@@ -142,16 +144,18 @@ function tick(){
 }
 function status(){
   $('#ambience').setAttribute('aria-pressed',!!mode);
-  $('#ambience span:last-child').textContent=mode?'Выключить звук':'Включить звук';
+  $('#ambience span:last-child').textContent=mode?text('Выключить звук','Sound off'):text('Включить звук','Sound on');
   $('#listen').setAttribute('aria-pressed',!!mode);
-  $('#listen').setAttribute('aria-label',mode?'Приостановить пример':'Включить пример');
+  $('#listen').setAttribute('aria-label',mode?text('Приостановить пример','Pause demo'):text('Включить пример','Play demo'));
 }
 function stopSound(){
   if(!mode)return;
   clearInterval(clock);mode='';const last=master;last.gain.setTargetAtTime(0,ac.currentTime,.022);
   setTimeout(()=>last.disconnect(),200);status();spectrum(0);
 }
+document.addEventListener('anyminus-live-sound',stopSound);
 async function toggleSound(){
+  document.dispatchEvent(new Event('anyminus-synth-sound'));
   if(mode){stopSound();return}
   try{
     ac??=new (window.AudioContext||window.webkitAudioContext)();
@@ -159,7 +163,7 @@ async function toggleSound(){
     mode='music';master=ac.createGain();master.gain.value=.64;analyser=ac.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=.72;levels=new Uint8Array(analyser.frequencyBinCount);master.connect(analyser).connect(ac.destination);
     band=ac.createGain();singer=ac.createGain();band.connect(master);singer.connect(master);
     settings();status();beat=0;next=ac.currentTime+.03;tick();clock=setInterval(tick,42);
-  }catch{stopSound();$('#ambience span:last-child').textContent='Звук недоступен';$('.transport small').textContent='Звук недоступен в этом браузере'}
+  }catch{stopSound();$('#ambience span:last-child').textContent=text('Звук недоступен','Sound unavailable');$('.transport small').textContent=text('Звук недоступен в этом браузере','Sound unavailable in this browser')}
 }
 $('#listen').onclick=$('#ambience').onclick=toggleSound;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSound()});

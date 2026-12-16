@@ -21,7 +21,7 @@
 <link rel="canonical" href="https://anyminus.github.io/">
 <link rel="icon" href="/assets/media/brand.svg"><link rel="preload" href="/assets/media/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/media/ink.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/assets/style.css?v=show3"><script defer src="/assets/stage.js?v=show3"></script>
+<link rel="stylesheet" href="/assets/style.css?v=show3"><script defer src="/assets/stage.js?v=show4"></script><script defer src="/assets/live.js?v=1"></script>
 </head>
 <body id="top">
 <header><div class="wrap head"><a class="brand" href="#top"><img src="/assets/media/brand.svg" alt="" width="42" height="42">AnyMinus</a>
@@ -56,8 +56,8 @@
 <div class="lyric-type" aria-hidden="true"><span>Всё вокруг</span><strong>подпевает</strong><span>вместе с тобой</span></div>
 <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i><span>● REC</span></div>
 <div class="device"><i style="--z:0px"></i><i style="--z:-2px"></i><i style="--z:-4px"></i><i style="--z:-6px"></i><i style="--z:-8px"></i><i style="--z:-10px"></i><i style="--z:-12px"></i><i style="--z:-14px"></i>
-<img class="shot" src="/assets/media/track.jpg" alt="Создание караоке для песни «Матушка»" ><img class="shot" src="/assets/media/player.jpg" alt="Плеер AnyMinus с подсветкой строки" aria-hidden="true"><img class="shot" src="/assets/media/camera.jpg" alt="Интерфейс записи с демонстрационной камерой HeyGen" aria-hidden="true">
-<div class="glint"></div></div>
+<img class="shot" src="/assets/media/track.jpg" alt="Создание караоке для песни «Матушка»" ><video class="shot live-screen" data-live="/assets/media/live/ru/player.mp4" poster="/assets/media/live/ru/player.jpg" loop muted playsinline preload="none" aria-hidden="true" aria-label="Живое воспроизведение в AnyMinus"></video><video class="shot live-screen" data-live="/assets/media/live/ru/camera.mp4" poster="/assets/media/live/ru/camera.jpg" loop muted playsinline preload="none" aria-hidden="true" aria-label="Живое воспроизведение в AnyMinus"></video>
+<div class="glint"></div></div><button class="live-sound" data-live-sound aria-pressed="false">Включить песню</button>
 </div>
 <div class="lines"><div class="page" ><h2>Узнаёшь с первых<br><em>нот?</em></h2><p>Найди песню или исполнителя. Выбери готовую версию или нажми «Создать караоке». ИИ отделит вокал, а знакомая аранжировка останется.</p><button class="watch" data-lesson="03"><span class="play"></span>Как создать караоке</button></div><div class="page" inert><h2>Пой строчка<br><em>за строчкой.</em></h2><p>Отсчёт подскажет, когда вступить. Текст загорается в такт. Чтобы повторить припев, коснись нужной строки. Голос артиста можно приглушить в любой момент.</p><button class="watch" data-lesson="01"><span class="play"></span>Как убрать голос артиста</button></div><div class="page" inert><h2>Теперь ты<br><em>в кадре.</em></h2><p>Включи камеру прямо из плеера. Слова останутся перед глазами, пока ты поёшь. Снимай себя, друзей или всех сразу на две камеры, если телефон это поддерживает.</p><button class="watch" data-lesson="07"><span class="play"></span>Как записать клип</button></div></div>
 </div></div></section>
@@ -76,9 +76,9 @@
 <button class="watch" data-lesson="10"><span class="play"></span>Как сохранить видео</button>
 </div>
 
-<figure><div class="deck"><button class="deck-item" aria-pressed="true" aria-label="Камера"><img loading="lazy" src="/assets/media/camera.jpg" alt=""></button><button class="deck-item" aria-pressed="false" aria-label="Эффекты"><img loading="lazy" src="/assets/media/effects.jpg" alt=""></button><button class="deck-item" aria-pressed="false" aria-label="Готовый клип"><img loading="lazy" src="/assets/media/share.jpg" alt=""></button></div>
+<figure><div class="deck"><button class="deck-item" aria-pressed="true" aria-label="Камера"><video class="deck-video live-screen" data-live="/assets/media/live/ru/camera.mp4" poster="/assets/media/live/ru/camera.jpg" loop muted playsinline preload="none"  aria-label="Живое воспроизведение в AnyMinus"></video></button><button class="deck-item" aria-pressed="false" aria-label="Эффекты"><img loading="lazy" src="/assets/media/effects.jpg" alt=""></button><button class="deck-item" aria-pressed="false" aria-label="Готовый клип"><img loading="lazy" src="/assets/media/share.jpg" alt=""></button></div>
 <div class="switcher" role="group" aria-label="Экраны записи"><button aria-pressed="true">Камера</button><button aria-pressed="false">Эффекты</button><button aria-pressed="false">Клип</button></div>
-<figcaption>Интерфейс AnyMinus · Демо-камера HeyGen</figcaption></figure>
+<button class="live-sound" data-live-sound aria-pressed="false">Включить песню</button><figcaption>Интерфейс AnyMinus · Демонстрационная камера</figcaption></figure>
 </div></div></section>
 <section id="mix">
 <canvas id="sphere" aria-hidden="true"></canvas><div class="wrap split">
