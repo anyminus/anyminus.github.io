@@ -71,17 +71,17 @@ jobs:
           test "$(grep -oF 'href="https://t.me/anyminusbot?startapp=website"' /tmp/anyminus-landing.html | wc -l)" -eq 3
           grep -F 'rel="canonical" href="https://anyminus.github.io/"' /tmp/anyminus-landing.html
           for attempt in {1..12}; do
-            if grep -Fq '/assets/stage.js?v=show6' /tmp/anyminus-landing.html && test "$(curl -sS -o /dev/null -w '%{http_code}' https://anyminus.github.io/sing/)" = 404; then break; fi
+            if grep -Fq '/assets/stage.js?v=show7' /tmp/anyminus-landing.html && test "$(curl -sS -o /dev/null -w '%{http_code}' https://anyminus.github.io/sing/)" = 404; then break; fi
             sleep 5
             curl -fsS --retry 4 https://anyminus.github.io/ -o /tmp/anyminus-landing.html
           done
-          grep -Fq '/assets/stage.js?v=show6' /tmp/anyminus-landing.html
+          grep -Fq '/assets/stage.js?v=show7' /tmp/anyminus-landing.html
           ! grep -Fq 'id="ambience"' /tmp/anyminus-landing.html
           grep -Fq '/assets/live.js?v=2' /tmp/anyminus-landing.html
           test "$(grep -oF 'data-live="/assets/media/07.mp4?v=4"' /tmp/anyminus-landing.html | wc -l)" -eq 2
           ! grep -Fq '/assets/media/live/ru/camera.' /tmp/anyminus-landing.html
           test "$(curl -sS -o /dev/null -w '%{http_code}' https://anyminus.github.io/sing/)" = 404
-          curl -fsS --retry 4 'https://anyminus.github.io/assets/stage.js?v=show6' | grep -F "film.src='/assets/media/'"
+          curl -fsS --retry 4 'https://anyminus.github.io/assets/stage.js?v=show7' | grep -F "film.src='/assets/media/'"
           for path in terms/ terms/en/; do
             curl -fsS --retry 4 "https://anyminus.github.io/$path" | grep -F 'mailto:support@anyminus.ru?subject=' >/dev/null
           done

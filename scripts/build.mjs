@@ -31,7 +31,11 @@ if(origin===githubPromoOrigin){
  await publishLessons(dir);
  await publishTutorials(dir);
 }
+html=html.replaceAll('href="'+githubPromoOrigin+'"','href="'+origin+'"').replaceAll('href="'+githubPromoOrigin+'en/"','href="'+origin+'en/"');
 await writeFile(new URL('index.html',dir),html);
+const en=await readFile(new URL('../en/index.html',import.meta.url),'utf8');
+await mkdir(new URL('en/',dir),{recursive:true});
+await writeFile(new URL('en/index.html',dir),en.replaceAll(githubPromoOrigin+'social-preview-v2.jpg',origin+'social-preview-v2.jpg').replaceAll('content="'+githubPromoOrigin+'en/"','content="'+origin+'en/"').replaceAll('href="'+githubPromoOrigin+'en/"','href="'+origin+'en/"').replaceAll('href="'+githubPromoOrigin+'"','href="'+origin+'"'));
 // Draft artwork uses the exact approved logo master. No fabricated screenshot; final artwork needs owner review.
 for(const [file,w,h,size,left,top] of [['banner-v1.jpg',1200,628,300,840,164],['story-v1.jpg',1080,1920,440,320,350]]){
  const vertical=h>w,mark=await sharp(brand).resize(size,size).png().toBuffer();

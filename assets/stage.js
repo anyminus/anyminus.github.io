@@ -76,9 +76,9 @@ $('.deck').onpointerup=e=>{
 const dialog=$('dialog'),film=$('dialog video');
 for(const button of all('[data-lesson]'))button.onclick=()=>{
   stopSound();
-  $('#demoTitle').textContent={'01':text('Микшер','Mixer'),'03':text('Создание караоке','Create karaoke'),'07':text('Запись видео','Record video'),'10':text('Сохранение клипа','Save video')}[button.dataset.lesson];
+  $('#demoTitle').textContent={'01':text('Микшер','Mixer'),'03':text('Создание караоке','Song demo'),'07':text('Запись видео','Record video'),'10':text('Сохранение клипа','Save video')}[button.dataset.lesson];
   $('#error').hidden=true;film.hidden=false;film.removeAttribute('style');
-  dialog.showModal();film.src='/assets/media/'+(english?'live/en/'+(['01','03'].includes(button.dataset.lesson)?'player':'camera'):button.dataset.lesson)+'.mp4';film.load();
+  dialog.showModal();film.src='/assets/media/'+(english?'live/en/'+(['01','03'].includes(button.dataset.lesson)?'player':button.dataset.lesson==='10'?'share':'camera'):button.dataset.lesson)+'.mp4';film.load();
   film.play().catch(()=>{});
 };
 film.onerror=()=>{if(dialog.open&&film.hasAttribute('src')){film.style.display='none';$('#error').hidden=false}};

@@ -11,7 +11,7 @@ try{
    p.on('pageerror',e=>errors.push(e.message));
    const response=await p.goto(origin,{waitUntil:'networkidle',timeout:45000});
    assert.equal(response.status(),200,origin+' HTTP '+response.status());
-   assert.ok(await p.locator('script[src="/assets/stage.js?v=show6"]').count(),'waiting for hero sound removal');
+   assert.ok(await p.locator('script[src="/assets/stage.js?v=show7"]').count(),'waiting for hero sound removal');
    assert.equal(await p.locator('#ambience').count(),0);
    assert.equal(await p.locator('.hero .actions button').count(),0);
    assert.equal(await p.locator('.hero .actions a.primary').count(),1);
@@ -49,6 +49,22 @@ try{
    assert.ok(await p.locator('a[href="mailto:support@anyminus.ru"]').count());
    assert.deepEqual(errors,[]);
    console.log('LIVE PASS',origin,viewport.width,'moving video, audio toggle, offscreen pause, no JS errors');
+   await p.goto(origin+'en/',{waitUntil:'networkidle',timeout:45000});
+   assert.equal(await p.locator('html').getAttribute('lang'),'en');
+   assert.equal(await p.locator('#ambience').count(),0);
+   assert.equal(await p.locator('video[data-live*="/live/ru/"]').count(),0);
+   assert.equal(await p.locator('video[data-live="/assets/media/live/en/camera.mp4"]').count(),2);
+   await p.locator('.chapters button').nth(1).click();
+   await p.waitForFunction(()=>{const v=document.querySelector('.device video[data-live]');return !v.paused&&v.currentTime>.1},{},{timeout:20000});
+   await p.locator('.chapters button').nth(2).click();
+   await p.waitForFunction(()=>{const v=document.querySelectorAll('.device video[data-live]')[1];return !v.paused&&v.currentTime>.1},{},{timeout:20000});
+   await p.locator('.switcher button').nth(2).click();
+   await p.waitForFunction(()=>{const v=document.querySelector('.deck-item[aria-pressed=true] video');return v&&!v.paused&&v.currentTime>.1},{},{timeout:20000});
+   assert.ok((await p.locator('.deck-item[aria-pressed=true] video').evaluate(v=>v.currentSrc)).endsWith('/assets/media/live/en/share.mp4'));
+   await p.locator('.copy [data-lesson="10"]').click();
+   await p.waitForFunction(()=>document.querySelector('dialog video').currentSrc.endsWith('/assets/media/live/en/share.mp4'));
+   assert.deepEqual(errors,[]);
+   console.log('LIVE PASS English chorus clips',origin,viewport.width);
    await context.close();
   }
   const p=await browser.newPage();
