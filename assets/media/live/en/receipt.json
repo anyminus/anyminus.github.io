@@ -1,0 +1,18 @@
+{
+  "lang": "en",
+  "track": "89484",
+  "title": "Jingle Bell Rock — Bobby Helms",
+  "chorusStartSeconds": 8.2,
+  "cameraStartSeconds": 8.5,
+  "captureUrl": "https://anyminus.github.io/app/",
+  "cameraSource": "previously_approved_photorealistic_demo_crop",
+  "physicalDeviceVerified": false,
+  "lipSyncVerified": false,
+  "shareAudioSource": "actual_local_recording_file",
+  "hashes": {
+    "player": "607453e0204a08e0ae341e0ccbc1db4b1aea98e8dc606482b79c1d297a2bc59d",
+    "camera": "f42b18993afad0adc05aa649755635d9a80a875a524eedae04820b468774a67c",
+    "share": "5c60cb10be7cd50358ae711f7b53076b551eab78862f336e31925c62289381f0"
+  },
+  "recordedAt": "2026-12-16T03:29:14.581Z"
+}
