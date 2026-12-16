@@ -41,7 +41,7 @@ async function capture(lang,id,title){
   await p.evaluate(()=>{
    if(!window.__taps?.length)throw Error('No actual audio graph observed');
    let stream;
-   if(window.__appRecordingStream){
+   if(window.__resultStream){stream=window.__resultStream;}else if(window.__appRecordingStream){
     stream=new MediaStream(window.__appRecordingStream.getAudioTracks());
    }else{
     const mix=new AudioContext(),dest=mix.createMediaStreamDestination();
@@ -80,15 +80,20 @@ async function capture(lang,id,title){
  if(await rec.isVisible())await rec.click();
  const no=b(lang==='ru'?'Нет':'No');if(await no.isVisible())await no.click();
  await p.getByLabel(lang==='ru'?'Предпросмотр камеры':'Camera preview').waitFor({timeout:20000});
+ const settings=b(lang==='ru'?'Настройки звука':'Sound settings');
+ if(await settings.isVisible()){await settings.click();await p.screenshot({path:dir+'/effects.jpg',type:'jpeg',quality:94});await b(lang==='ru'?'Закрыть настройки звука':'Close sound settings').click()}
  await b(lang==='ru'?'Начать запись':'Start recording').click();
  await p.getByRole('timer').filter({hasText:/REC/}).waitFor({timeout:25000});
  await clip('camera');
  await b(lang==='ru'?'Остановить':'Stop').click();
  await p.getByRole('heading',{name:lang==='ru'?'Видео готово!':'Video ready!',exact:true}).waitFor({timeout:30000});
  await p.screenshot({path:dir+'/share.jpg',type:'jpeg',quality:94});
- await b(lang==='ru'?'Закрыть просмотр видео':'Close video preview').click();
- const settings=b(lang==='ru'?'Настройки звука':'Sound settings');
- if(await settings.isVisible()){await settings.click();await p.screenshot({path:dir+'/effects.jpg',type:'jpeg',quality:94});await b(lang==='ru'?'Закрыть настройки звука':'Close sound settings').click()}
+
+
+ if(lang==='en'){
+  await p.locator('video').filter({visible:true}).last().evaluate(async v=>{await v.play();window.__resultStream=v.captureStream()});
+  await clip('share',8);
+ }
  await writeFile(dir+'/receipt.json',JSON.stringify({lang,track:id,title,captureUrl:'https://anyminus.github.io/app/',cameraSource:'prerecorded_original_animated_footage',physicalDeviceVerified:false,recordedAt:new Date().toISOString()},null,2));
  await context.close();
 }

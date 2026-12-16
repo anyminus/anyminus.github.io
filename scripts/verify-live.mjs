@@ -1,5 +1,7 @@
 import {chromium} from 'playwright';
+import {mkdir} from 'node:fs/promises';
 import assert from 'node:assert/strict';
+await mkdir('promo-live-proof',{recursive:true});
 const browser=await chromium.launch();
 try{
  for(const origin of ['https://anyminus.github.io/','https://anyminus.ru/']){
@@ -18,6 +20,7 @@ try{
    await p.waitForTimeout(1000);
    const after=await clip.evaluate(v=>v.currentTime);assert.ok(after>before+.3,'video is frozen');
    assert.equal(await clip.evaluate(v=>v.muted),true);
+   await p.screenshot({path:'promo-live-proof/'+new URL(origin).hostname+'-'+viewport.width+'.png'});
    await p.locator('.pin [data-live-sound]').click();
    assert.equal(await clip.evaluate(v=>v.muted),false);
    await p.locator('.pin [data-live-sound]').click();

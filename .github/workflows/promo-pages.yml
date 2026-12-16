@@ -114,6 +114,10 @@ jobs:
           curl --fail --silent --show-error https://anyminus.github.io/lessons/ -o /tmp/lessons.html
           test "$(grep -o 'data-id="[0-9][0-9]"' /tmp/lessons.html | wc -l)" -eq 12
 
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
       - name: Verify both domains in a browser
         run: |
           npm install --no-save playwright@1.58.2
