@@ -72,9 +72,13 @@ async function capture(lang,id,title){
  await p.goto('https://anyminus.github.io/app/#/track/'+id,{waitUntil:'domcontentloaded'});
  await p.waitForFunction(()=>document.body.innerText.includes('Bobby Helms'),{},{timeout:45000});
  await p.screenshot({path:dir+'/track.jpg',type:'jpeg',quality:94});
- const play=b(lang==='ru'?'Воспроизвести':'Play');
- await play.waitFor({timeout:45000});await play.click();
- await b(lang==='ru'?'Пауза':'Pause').waitFor({timeout:45000});
+ const play=b('Play'),pause=b('Pause');
+ try{
+  await play.or(pause).first().waitFor({timeout:60000});
+  if(await play.isVisible())await play.click();
+  await pause.waitFor({timeout:45000});
+ }catch(e){console.log('PLAYER STATE', (await p.locator('body').innerText()).slice(0,1500),await p.locator('button').evaluateAll(es=>es.map(e=>({label:e.getAttribute('aria-label'),text:e.innerText,disabled:e.disabled})).slice(0,40)));await p.screenshot({path:dir+'/player-error.jpg'});throw e}
+
  const timeline=p.locator('.karaoke-timeline input');
  const chorus=p.locator('button.lyric').filter({hasText:/jingle bell.*jingle bell/i}).first();
  await chorus.waitFor({state:'attached',timeout:45000});
@@ -128,6 +132,7 @@ async function capture(lang,id,title){
  const settings=b(lang==='ru'?'Настройки звука':'Sound settings');
  if(await settings.isVisible()){await settings.click();await p.screenshot({path:dir+'/effects.jpg',type:'jpeg',quality:94});await b(lang==='ru'?'Закрыть настройки звука':'Close sound settings').click()}
  await chorus.click({force:true});
+ await p.waitForFunction(()=>document.querySelector('button.lyric[data-active="true"]')?.textContent?.toLowerCase().includes('jingle bell'),{},{timeout:10000});
  await b(lang==='ru'?'Начать запись':'Start recording').click();
  await p.getByRole('timer').filter({hasText:/REC/}).waitFor({timeout:25000});
  const cameraAt=Number(await timeline.inputValue());
