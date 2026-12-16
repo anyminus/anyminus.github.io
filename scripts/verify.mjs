@@ -35,10 +35,16 @@ const qa=JSON.parse(await readFile(new URL('../lessons/quality.json',import.meta
  const assets=new URL('assets/',dir);
  const page=html;
  const stage=await readFile(new URL('stage.js',assets),'utf8');
- assert.ok(page.includes('controls playsinline') && stage.includes("film.src='/assets/media/'") && page.includes('/assets/media/camera.jpg') && stage.includes('getByteFrequencyData'));
+ assert.ok(page.includes('controls playsinline') && stage.includes("film.src='/assets/media/'") && page.includes('/assets/media/live/ru/camera.jpg') && stage.includes('getByteFrequencyData'));
  assert.ok(!page.includes('autoplay') && !stage.includes('getUserMedia'));
  assert.ok(stage.includes('AudioContext') && stage.includes('prefers-reduced-motion'));
  for(const link of page.matchAll(/href="#([^"]+)"/g))assert.ok(page.includes('id="'+link[1]+'"'));
+ const live=await readFile(new URL('live.js',assets),'utf8');
+ assert.ok(live.includes('IntersectionObserver') && live.includes('visibilitychange'));
+ for(const name of ['player','camera']){
+  const file=await readFile(new URL('media/live/ru/'+name+'.mp4',assets));
+  assert.equal(file.toString('ascii',4,8),'ftyp');assert.ok(file.length>10000);
+ }
  const demos=[...new Set(Array.from(page.matchAll(/data-lesson="([0-9]+)"/g),m=>m[1]))].sort();
  assert.deepEqual(demos,['01','03','07','10']);
  for(const id of demos){

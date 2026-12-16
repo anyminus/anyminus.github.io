@@ -267,3 +267,13 @@ h2{font-size:clamp(2.6rem,10vw,4.8rem)}
 @media(max-height:760px) and (max-width:740px){.product{height:39svh}.page p{font-size:.94rem;margin-top:14px}.page h2{font-size:1.78rem}.chapters button{padding-block:7px}.page .watch{margin-top:6px}}
 @media(prefers-reduced-motion:reduce),(max-height:620px){.story{height:auto;min-height:0}.pin{position:relative;height:auto;padding-block:75px}.product{min-height:280px}.story{scroll-margin:0}.inner{padding-top:0}.device{transform:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.language{font-size:.8rem;border:1px solid #ffffff50;border-radius:20px;padding:7px 10px}
+.live-screen{object-fit:cover;background:#100e18;display:block}
+.device .live-screen{pointer-events:none}
+.deck-video{width:100%;border-radius:11% / 5.1%;box-shadow:0 25px 48px #38071c42;pointer-events:none;aspect-ratio:.46}
+.live-sound{pointer-events:auto;position:relative;z-index:5;display:block;margin:20px auto 0;padding:10px 18px;font-size:.85rem;border:1px solid #ffffff50;border-radius:30px;color:inherit;background:#160c2080;backdrop-filter:blur(16px)}
+.product>.live-sound{align-self:end;margin-bottom:32px}
+.pin[data-step="0"] .product>.live-sound{visibility:hidden}
+.studio .live-sound{background:#1d1020;color:white}
+@media(max-width:740px){.product>.live-sound{position:absolute;bottom:2px;right:5px;margin:0;font-size:.7rem;padding:8px 11px}.language{padding:5px 8px}nav .language{margin-top:5px}}
