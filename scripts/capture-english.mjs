@@ -18,17 +18,28 @@ async function findTrack(){
   await p.getByRole('button',{name:'Search',exact:true}).click();
   const response=p.waitForResponse(r=>r.ok()&&new URL(r.url()).pathname==='/demo/search'&&new URL(r.url()).searchParams.get('q')==='Jingle Bell Rock',{timeout:45000});
   await p.locator('input').filter({visible:true}).first().fill('Jingle Bell Rock');
-  const res=await response, payload=await res.json();
-  const items=payload.items.filter(t=>/^jingle bells? rock$/i.test(t.title)&&/^Bobby Helms$/i.test(t.artist)&&/^\d+$/.test(t.providerTrackId));
-  assert.ok(items.length,'No exact Bobby Helms result');
+  const res=await response, origin=new URL(res.url()).origin, payload=await res.json();
+  const lookup=async(path,query)=>p.evaluate(async ({origin,path,query})=>{const u=new URL(path,origin);for(const [k,v] of Object.entries(query))u.searchParams.set(k,v);const r=await fetch(u);return {http:r.status,data:r.ok?await r.json():null}},{origin,path,query});
+  const all=new Map(payload.items.map(t=>[t.providerTrackId,t]));
+  for(const q of ['Bobby Helms Jingle Bell Rock','Jingle Bells']){
+   await p.waitForTimeout(3200);
+   const more=await lookup('/demo/search',{q,limit:'15'});
+   console.log('SEARCH',q,more.http);
+   for(const t of more.data?.items??[])all.set(t.providerTrackId,t);
+  }
+  const items=[...all.values()].filter(t=>/^jingle bells?( rock)?$/i.test(t.title)&&/^\d+$/.test(t.providerTrackId));
   const ready=[];
   for(const t of items){
-   const status=await p.evaluate(async ({origin,id})=>{const r=await fetch(origin+'/demo/karaoke/status?providerTrackId='+encodeURIComponent(id));return r.ok?await r.json():null},{origin:new URL(res.url()).origin,id:t.providerTrackId});
-   if(status?.state==='ready'&&status.karaokeAvailable!==false&&status.lyricsFormat!=='NONE'&&status.lyricsFormat!=='TEXT')ready.push(t);
+   const bobby=/^Bobby Helms$/i.test(t.artist), reported=t.karaokeStatus?.state==='ready';
+   if(!bobby&&!reported)continue;
+   const cat=await lookup('/demo/catalog',{providerTrackId:t.providerTrackId});
+   const row=cat.data?.items?.find(x=>x.providerTrackId===t.providerTrackId);
+   console.log('CANDIDATE',JSON.stringify({id:t.providerTrackId,title:t.title,artist:t.artist,searchState:t.karaokeStatus?.state,searchLyrics:t.karaokeStatus?.lyricsFormat,catalogHttp:cat.http,catalogReady:!!row?.pairOperationId,catalogLyrics:row?.lyricsFormat,catalogAvailable:row?.karaokeAvailable}));
+   if(bobby&&row?.pairOperationId&&row.karaokeAvailable!==false&&row.lyricsFormat!=='NONE'&&row.lyricsFormat!=='TEXT')ready.push(t);
   }
   const exact=ready.filter(t=>/^jingle bell rock$/i.test(t.title));
   const candidates=exact.length?exact:ready;
-  assert.equal(candidates.length,1,'Expected one ready matching recording; no substitute track');
+  assert.equal(candidates.length,1,'Expected one ready matching recording with timed lyrics; no substitute track');
   console.log('READY TRACK',candidates[0].providerTrackId,candidates[0].title,candidates[0].artist);
   return candidates[0];
  }finally{await context.close()}
@@ -61,9 +72,13 @@ async function capture(lang,id,title){
  await p.goto('https://anyminus.github.io/app/#/track/'+id,{waitUntil:'domcontentloaded'});
  await p.waitForFunction(()=>document.body.innerText.includes('Bobby Helms'),{},{timeout:45000});
  await p.screenshot({path:dir+'/track.jpg',type:'jpeg',quality:94});
- const play=b(lang==='ru'?'Воспроизвести':'Play');
- await play.waitFor({timeout:45000});await play.click();
- await b(lang==='ru'?'Пауза':'Pause').waitFor({timeout:45000});
+ const play=b('Play'),pause=b('Pause');
+ try{
+  await play.or(pause).first().waitFor({timeout:60000});
+  if(await play.isVisible())await play.click();
+  await pause.waitFor({timeout:45000});
+ }catch(e){console.log('PLAYER STATE', (await p.locator('body').innerText()).slice(0,1500),await p.locator('button').evaluateAll(es=>es.map(e=>({label:e.getAttribute('aria-label'),text:e.innerText,disabled:e.disabled})).slice(0,40)));await p.screenshot({path:dir+'/player-error.jpg'});throw e}
+
  const timeline=p.locator('.karaoke-timeline input');
  const chorus=p.locator('button.lyric').filter({hasText:/jingle bell.*jingle bell/i}).first();
  await chorus.waitFor({state:'attached',timeout:45000});
@@ -77,7 +92,7 @@ async function capture(lang,id,title){
  async function clip(name,seconds=12){
   const frames=dir+'/'+name+'-frames';await mkdir(frames,{recursive:true});
   await p.evaluate(()=>{
-   if(!window.__taps?.length)throw Error('No actual audio graph observed');
+   if(!window.__resultStream&&!window.__taps?.length&&!window.__appRecordingStream)throw Error('No actual audio graph observed');
    let stream;
    if(window.__resultStream){stream=window.__resultStream;}else if(window.__appRecordingStream){
     stream=new MediaStream(window.__appRecordingStream.getAudioTracks());
@@ -114,10 +129,17 @@ async function capture(lang,id,title){
  await rec.waitFor({timeout:20000});await rec.click();
  const no=b(lang==='ru'?'Нет':'No');if(await no.isVisible())await no.click();
  await p.getByLabel(lang==='ru'?'Предпросмотр камеры':'Camera preview').waitFor({timeout:20000});
- const settings=b(lang==='ru'?'Настройки звука':'Sound settings');
- if(await settings.isVisible()){await settings.click();await p.screenshot({path:dir+'/effects.jpg',type:'jpeg',quality:94});await b(lang==='ru'?'Закрыть настройки звука':'Close sound settings').click()}
- await chorus.click({force:true});
- await b(lang==='ru'?'Начать запись':'Start recording').click();
+ const settings=b('Sound settings');
+ await settings.waitFor({timeout:25000});await settings.click();await p.screenshot({path:dir+'/effects.jpg',type:'jpeg',quality:94});await b('Close sound settings').click();
+ const startRecord=b('Start recording');
+ await startRecord.waitFor({timeout:25000});
+ await p.waitForFunction(()=>{const e=document.querySelector('.karaoke-timeline input');return e&&!e.disabled},{},{timeout:15000});
+ // The lyric buttons are hidden behind the camera canvas. The range input is
+ // the same real seek control, enabled only when camera transport is ready.
+ await timeline.fill(String(Math.round(chorusStart*10)/10));
+ await p.waitForFunction(at=>Math.abs(Number(document.querySelector('.karaoke-timeline input')?.value)-at)<.4,chorusStart,{timeout:10000});
+ console.log('CAMERA SEEK',Number(await timeline.inputValue()),'expected',chorusStart);
+ await startRecord.click();
  await p.getByRole('timer').filter({hasText:/REC/}).waitFor({timeout:25000});
  const cameraAt=Number(await timeline.inputValue());
  assert.ok(Number.isFinite(cameraAt)&&Math.abs(cameraAt-chorusStart)<5,'Recording did not begin near chorus');
@@ -128,11 +150,38 @@ async function capture(lang,id,title){
 
 
  if(lang==='en'){
-  await p.locator('video').filter({visible:true}).last().evaluate(async v=>{v.currentTime=0;await v.play();window.__resultStream=v.captureStream()});
-  await clip('share',8);
+  const result=p.getByLabel('Recorded video',{exact:true}).or(p.locator('.recording-result-screen video')).first();
+  await result.waitFor({timeout:15000});
+  // Export the exact local recording, without a second MediaRecorder or a
+  // second captureStream. The preview pixels and audio come from that file.
+  const source=await result.evaluate(async v=>{
+   if(v.readyState<2)await new Promise((ok,fail)=>{v.addEventListener('loadeddata',ok,{once:true});v.addEventListener('error',fail,{once:true})});
+   const url=v.currentSrc||v.src;
+   if(!url.startsWith('blob:'))throw Error('Expected local app recording');
+   const r=await fetch(url);if(!r.ok)throw Error('Cannot read local recording');
+   return Array.from(new Uint8Array(await r.arrayBuffer()));
+  });
+  const raw=dir+'/recording-source.bin';
+  await writeFile(raw,Buffer.from(source));
+  const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_format','-show_streams','-of','json',raw]));
+  assert.ok(probe.streams.some(x=>x.codec_type==='audio')&&probe.streams.some(x=>x.codec_type==='video'),'App result needs audio and video');
+  const duration=Number(probe.format.duration);
+  const seconds=Math.min(8,Number.isFinite(duration)?duration-.3:8);
+  assert.ok(seconds>=6,'App recording is too short');
+  const frames=dir+'/share-frames';await mkdir(frames,{recursive:true});
+  await result.evaluate(async v=>{v.pause();v.currentTime=0;if(v.seeking)await new Promise(ok=>v.addEventListener('seeked',ok,{once:true}));});
+  // Seek exact frame times in the real result view; no live recording clock drift.
+  const fps=15, count=Math.floor(seconds*fps);
+  for(let i=0;i<count;i++){
+   await result.evaluate(async(v,t)=>{if(Math.abs(v.currentTime-t)<.001)return;await new Promise((ok,fail)=>{v.addEventListener('seeked',ok,{once:true});v.addEventListener('error',fail,{once:true});v.currentTime=t})},i/fps);
+   await p.screenshot({path:frames+'/'+String(i).padStart(5,'0')+'.jpg',type:'jpeg',quality:91});
+  }
+  execFileSync('ffmpeg',['-y','-loglevel','error','-framerate',String(fps),'-i',frames+'/%05d.jpg','-i',raw,'-map','0:v:0','-map','1:a:0','-t',String(count/fps),'-vf','fps=30,scale=390:844','-c:v','libx264','-preset','veryfast','-crf','22','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart',dir+'/share.mp4']);
+  execFileSync('ffmpeg',['-y','-loglevel','error','-ss','0.3','-i',dir+'/share.mp4','-frames:v','1','-q:v','2',dir+'/share.jpg']);
+  console.log('CAPTURED en share',count/fps,'direct app recording audio');
  }
  const hashes={};for(const name of ['player','camera','share'])hashes[name]=createHash('sha256').update(await readFile(dir+'/'+name+'.mp4')).digest('hex');
- await writeFile(dir+'/receipt.json',JSON.stringify({lang,track:id,title,chorusStartSeconds:chorusStart,cameraStartSeconds:cameraAt,captureUrl:'https://anyminus.github.io/app/',cameraSource:'previously_approved_photorealistic_demo_crop',physicalDeviceVerified:false,lipSyncVerified:false,hashes,recordedAt:new Date().toISOString()},null,2));
+ await writeFile(dir+'/receipt.json',JSON.stringify({lang,track:id,title,chorusStartSeconds:chorusStart,cameraStartSeconds:cameraAt,captureUrl:'https://anyminus.github.io/app/',cameraSource:'previously_approved_photorealistic_demo_crop',physicalDeviceVerified:false,lipSyncVerified:false,shareAudioSource:'actual_local_recording_file',hashes,recordedAt:new Date().toISOString()},null,2));
  await context.close();
 }
 try{
