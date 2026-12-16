@@ -1,0 +1,70 @@
+name: Integrate verified English promo once
+on:
+  push:
+    branches: [promo/english-publish-once]
+    paths: ['.github/workflows/promo-english-publish-once.yml']
+permissions:
+  contents: read
+jobs:
+  integrate:
+    if: github.repository == 'anyminus/anyminus.github.io' && github.ref == 'refs/heads/promo/english-publish-once'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CAPTURE_RUN: '49710112969'
+      CAPTURE_SHA: '7b13df0603b2b8800828d2967436860eee2eec3e'
+      SITE_SHA: '6deb6a57c5fc56330f838eae0bb938629312f020'
+      BASE_SHA: '283b1c15df1c9bd86c6ffbe170f9c84b230116c5'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '6deb6a57c5fc56330f838eae0bb938629312f020'
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Require exact successful capture
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run view "$CAPTURE_RUN" --json headSha,headBranch --jq '.headSha + " " + .headBranch' | grep -Fx "$CAPTURE_SHA promo/english-chorus"
+          gh run watch "$CAPTURE_RUN" --exit-status --interval 5
+          test "$(gh run view "$CAPTURE_RUN" --json conclusion --jq .conclusion)" = success
+          git fetch origin main promo/english-chorus
+          test "$(git rev-parse origin/main)" = "$BASE_SHA"
+          test "$(git rev-parse HEAD)" = "$SITE_SHA"
+          capture_head="$(git rev-parse origin/promo/english-chorus)"
+          git merge-base --is-ancestor "$CAPTURE_SHA" "$capture_head"
+          test "$(git rev-parse "$capture_head^")" = "$CAPTURE_SHA"
+          test "$(git diff --name-only "$CAPTURE_SHA" "$capture_head" | wc -l)" -eq 9
+          test -z "$(git diff --name-only "$CAPTURE_SHA" "$capture_head" | grep -v '^assets/media/live/en/' || true)"
+          git checkout "$capture_head" -- assets/media/live/en scripts/capture-english.mjs
+          git checkout "$CAPTURE_SHA" -- .github/workflows/promo-english-capture.yml
+          test -s assets/media/live/en/receipt.json
+          git diff --cached --stat
+      - name: Verify the exact staged site before promotion
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --prefer-offline --no-audit --no-fund
+          if ! command -v ffprobe >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          node scripts/media-check.mjs
+          ANYMINUS_PROMO_TARGET=cloudflare-pages npm run build
+          ANYMINUS_PROMO_TARGET=cloudflare-pages npm test
+      - name: Promote the verified integration and dispatch ordinary Pages pipeline
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --cached --quiet && exit 1
+          git commit -m "Publish English homepage with verified Bobby Helms chorus clips"
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$BASE_SHA"
+          git push origin HEAD:main
+          gh workflow run promo-pages.yml --ref main -f publish=true
+          echo "Published source revision $(git rev-parse HEAD); ordinary deployment dispatched"
