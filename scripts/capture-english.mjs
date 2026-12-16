@@ -92,7 +92,7 @@ async function capture(lang,id,title){
  async function clip(name,seconds=12){
   const frames=dir+'/'+name+'-frames';await mkdir(frames,{recursive:true});
   await p.evaluate(()=>{
-   if(!window.__taps?.length)throw Error('No actual audio graph observed');
+   if(!window.__resultStream&&!window.__taps?.length&&!window.__appRecordingStream)throw Error('No actual audio graph observed');
    let stream;
    if(window.__resultStream){stream=window.__resultStream;}else if(window.__appRecordingStream){
     stream=new MediaStream(window.__appRecordingStream.getAudioTracks());
@@ -129,11 +129,17 @@ async function capture(lang,id,title){
  await rec.waitFor({timeout:20000});await rec.click();
  const no=b(lang==='ru'?'Нет':'No');if(await no.isVisible())await no.click();
  await p.getByLabel(lang==='ru'?'Предпросмотр камеры':'Camera preview').waitFor({timeout:20000});
- const settings=b(lang==='ru'?'Настройки звука':'Sound settings');
- if(await settings.isVisible()){await settings.click();await p.screenshot({path:dir+'/effects.jpg',type:'jpeg',quality:94});await b(lang==='ru'?'Закрыть настройки звука':'Close sound settings').click()}
- await chorus.click({force:true});
- await p.waitForFunction(()=>document.querySelector('button.lyric[data-active="true"]')?.textContent?.toLowerCase().includes('jingle bell'),{},{timeout:10000});
- await b(lang==='ru'?'Начать запись':'Start recording').click();
+ const settings=b('Sound settings');
+ await settings.waitFor({timeout:25000});await settings.click();await p.screenshot({path:dir+'/effects.jpg',type:'jpeg',quality:94});await b('Close sound settings').click();
+ const startRecord=b('Start recording');
+ await startRecord.waitFor({timeout:25000});
+ await p.waitForFunction(()=>{const e=document.querySelector('.karaoke-timeline input');return e&&!e.disabled},{},{timeout:15000});
+ // The lyric buttons are hidden behind the camera canvas. The range input is
+ // the same real seek control, enabled only when camera transport is ready.
+ await timeline.fill(String(Math.round(chorusStart*10)/10));
+ await p.waitForFunction(at=>Math.abs(Number(document.querySelector('.karaoke-timeline input')?.value)-at)<.4,chorusStart,{timeout:10000});
+ console.log('CAMERA SEEK',Number(await timeline.inputValue()),'expected',chorusStart);
+ await startRecord.click();
  await p.getByRole('timer').filter({hasText:/REC/}).waitFor({timeout:25000});
  const cameraAt=Number(await timeline.inputValue());
  assert.ok(Number.isFinite(cameraAt)&&Math.abs(cameraAt-chorusStart)<5,'Recording did not begin near chorus');
@@ -144,7 +150,9 @@ async function capture(lang,id,title){
 
 
  if(lang==='en'){
-  await p.locator('video').filter({visible:true}).last().evaluate(async v=>{v.currentTime=0;await v.play();window.__resultStream=v.captureStream()});
+  const result=p.getByLabel('Recorded video',{exact:true}).or(p.locator('.recording-result-screen video')).first();
+  await result.waitFor({timeout:15000});
+  await result.evaluate(async v=>{if(v.readyState<2)await new Promise((ok,fail)=>{v.addEventListener('loadeddata',ok,{once:true});v.addEventListener('error',fail,{once:true})});v.currentTime=0;await v.play();window.__resultStream=v.captureStream()});
   await clip('share',8);
  }
  const hashes={};for(const name of ['player','camera','share'])hashes[name]=createHash('sha256').update(await readFile(dir+'/'+name+'.mp4')).digest('hex');
