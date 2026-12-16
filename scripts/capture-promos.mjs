@@ -59,6 +59,11 @@ async function capture(lang,id,title){
   await p.screenshot({path:dir+'/'+name+'.jpg',type:'jpeg',quality:94});
   console.log('CAPTURED',lang,name,Number(data.format.duration),data.streams.map(s=>s.codec_type+':'+s.codec_name).join(','));
  }
+ if(lang==='en'){
+  const chorus=p.locator('.lyric').filter({hasText:/jingle bell.*jingle bell/i}).first();
+  if(await chorus.count())await chorus.click();
+  await p.waitForTimeout(500);
+ }
  await clip('player');
  const rec=b(/^(?:Записать видео|Record video)/);
  if(await rec.isVisible())await rec.click();
@@ -66,8 +71,19 @@ async function capture(lang,id,title){
  await p.getByLabel(lang==='ru'?'Предпросмотр камеры':'Camera preview').waitFor({timeout:20000});
  await clip('camera');
  const settings=b(lang==='ru'?'Настройки звука':'Sound settings');
- if(await settings.isVisible()){await settings.click();await p.screenshot({path:dir+'/effects.jpg',type:'jpeg',quality:94});await settings.click().catch(()=>{})}
+ if(await settings.isVisible()){await settings.click();await p.screenshot({path:dir+'/effects.jpg',type:'jpeg',quality:94});await b(lang==='ru'?'Закрыть настройки звука':'Close sound settings').click()}
+ if(lang==='en'){
+  await b('Start recording').click();
+  await p.getByRole('timer').filter({hasText:/REC/}).waitFor({timeout:25000});
+  await p.waitForTimeout(7000);
+  await b('Stop').click();
+  await p.getByRole('heading',{name:'Video ready!',exact:true}).waitFor({timeout:30000});
+  await p.screenshot({path:dir+'/share.jpg',type:'jpeg',quality:94});
+ }
  await writeFile(dir+'/receipt.json',JSON.stringify({lang,track:id,title,captureUrl:'https://anyminus.github.io/app/',cameraSource:'prerecorded_original_animated_footage',physicalDeviceVerified:false,recordedAt:new Date().toISOString()},null,2));
  await context.close();
 }
-try{await capture('ru','108591168','Матушка')}finally{await browser.close()}
+try{
+ if(process.env.EN_TRACK)await capture('en',process.env.EN_TRACK,'Jingle Bell Rock — Bobby Helms');
+ else await capture('ru','108591168','Матушка')
+}finally{await browser.close()}
