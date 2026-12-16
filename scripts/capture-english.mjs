@@ -18,17 +18,28 @@ async function findTrack(){
   await p.getByRole('button',{name:'Search',exact:true}).click();
   const response=p.waitForResponse(r=>r.ok()&&new URL(r.url()).pathname==='/demo/search'&&new URL(r.url()).searchParams.get('q')==='Jingle Bell Rock',{timeout:45000});
   await p.locator('input').filter({visible:true}).first().fill('Jingle Bell Rock');
-  const res=await response, payload=await res.json();
-  const items=payload.items.filter(t=>/^jingle bells? rock$/i.test(t.title)&&/^Bobby Helms$/i.test(t.artist)&&/^\d+$/.test(t.providerTrackId));
-  assert.ok(items.length,'No exact Bobby Helms result');
+  const res=await response, origin=new URL(res.url()).origin, payload=await res.json();
+  const lookup=async(path,query)=>p.evaluate(async ({origin,path,query})=>{const u=new URL(path,origin);for(const [k,v] of Object.entries(query))u.searchParams.set(k,v);const r=await fetch(u);return {http:r.status,data:r.ok?await r.json():null}},{origin,path,query});
+  const all=new Map(payload.items.map(t=>[t.providerTrackId,t]));
+  for(const q of ['Bobby Helms Jingle Bell Rock','Jingle Bells']){
+   await p.waitForTimeout(3200);
+   const more=await lookup('/demo/search',{q,limit:'15'});
+   console.log('SEARCH',q,more.http);
+   for(const t of more.data?.items??[])all.set(t.providerTrackId,t);
+  }
+  const items=[...all.values()].filter(t=>/^jingle bells?( rock)?$/i.test(t.title)&&/^\d+$/.test(t.providerTrackId));
   const ready=[];
   for(const t of items){
-   const status=await p.evaluate(async ({origin,id})=>{const r=await fetch(origin+'/demo/karaoke/status?providerTrackId='+encodeURIComponent(id));return r.ok?await r.json():null},{origin:new URL(res.url()).origin,id:t.providerTrackId});
-   if(status?.state==='ready'&&status.karaokeAvailable!==false&&status.lyricsFormat!=='NONE'&&status.lyricsFormat!=='TEXT')ready.push(t);
+   const bobby=/^Bobby Helms$/i.test(t.artist), reported=t.karaokeStatus?.state==='ready';
+   if(!bobby&&!reported)continue;
+   const cat=await lookup('/demo/catalog',{providerTrackId:t.providerTrackId});
+   const row=cat.data?.items?.find(x=>x.providerTrackId===t.providerTrackId);
+   console.log('CANDIDATE',JSON.stringify({id:t.providerTrackId,title:t.title,artist:t.artist,searchState:t.karaokeStatus?.state,searchLyrics:t.karaokeStatus?.lyricsFormat,catalogHttp:cat.http,catalogReady:!!row?.pairOperationId,catalogLyrics:row?.lyricsFormat,catalogAvailable:row?.karaokeAvailable}));
+   if(bobby&&row?.pairOperationId&&row.karaokeAvailable!==false&&row.lyricsFormat!=='NONE'&&row.lyricsFormat!=='TEXT')ready.push(t);
   }
   const exact=ready.filter(t=>/^jingle bell rock$/i.test(t.title));
   const candidates=exact.length?exact:ready;
-  assert.equal(candidates.length,1,'Expected one ready matching recording; no substitute track');
+  assert.equal(candidates.length,1,'Expected one ready matching recording with timed lyrics; no substitute track');
   console.log('READY TRACK',candidates[0].providerTrackId,candidates[0].title,candidates[0].artist);
   return candidates[0];
  }finally{await context.close()}
