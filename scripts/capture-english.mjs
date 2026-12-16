@@ -8,7 +8,10 @@ const root='live-media';await mkdir(root,{recursive:true});
 // Reuse the already approved photorealistic camera demo, not the illustrated performer.
 // Crop only the face region of the previous public camera example. No claim of live or synchronized human singing.
 execFileSync('ffmpeg',['-y','-loglevel','error','-i','lessons/media/07.mp4','-t','5','-an','-vf','crop=170:230:95:150,scale=360:488,fps=30,format=yuv420p','-f','yuv4mpegpipe','live-media/performer.y4m']);
-const browser=await chromium.launch({headless:true,args:['--autoplay-policy=no-user-gesture-required','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-video-capture='+resolve('live-media/performer.y4m')]});
+// Chromium's default fake microphone emits a periodic test pulse. Supply
+// a looping PCM silence file instead; the actual karaoke music is recorded by the app.
+execFileSync('ffmpeg',['-y','-loglevel','error','-f','lavfi','-i','anullsrc=r=48000:cl=mono','-t','60','-c:a','pcm_s16le','live-media/silent-mic.wav']);
+const browser=await chromium.launch({headless:true,args:['--autoplay-policy=no-user-gesture-required','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-video-capture='+resolve('live-media/performer.y4m'),'--use-file-for-fake-audio-capture='+resolve('live-media/silent-mic.wav')]});
 async function findTrack(){
  const context=await browser.newContext({viewport:{width:390,height:844},locale:'en'});
  const p=await context.newPage();
@@ -123,7 +126,11 @@ async function capture(lang,id,title){
   execFileSync('ffmpeg',['-y','-loglevel','error','-ss','0.3','-i',dir+'/'+name+'.mp4','-frames:v','1','-q:v','2',dir+'/'+name+'.jpg']);
   console.log('CAPTURED',lang,name,Number(data.format.duration),data.streams.map(s=>s.codec_type+':'+s.codec_name).join(','));
  }
- await clip('player');
+ // The published player passed the click audit. Preserve its exact bytes and poster.
+ const previous=JSON.parse(await readFile('assets/media/live/en/receipt.json','utf8'));
+ assert.equal(previous.track,id);
+ for(const ext of ['mp4','jpg'])await writeFile(dir+'/player.'+ext,await readFile('assets/media/live/en/player.'+ext));
+ assert.equal(createHash('sha256').update(await readFile(dir+'/player.mp4')).digest('hex'),previous.hashes.player);
  await seekChorus();
  const rec=b(/^(?:Записать видео|Record video)/);
  await rec.waitFor({timeout:20000});await rec.click();
@@ -181,7 +188,7 @@ async function capture(lang,id,title){
   console.log('CAPTURED en share',count/fps,'direct app recording audio');
  }
  const hashes={};for(const name of ['player','camera','share'])hashes[name]=createHash('sha256').update(await readFile(dir+'/'+name+'.mp4')).digest('hex');
- await writeFile(dir+'/receipt.json',JSON.stringify({lang,track:id,title,chorusStartSeconds:chorusStart,cameraStartSeconds:cameraAt,captureUrl:'https://anyminus.github.io/app/',cameraSource:'previously_approved_photorealistic_demo_crop',physicalDeviceVerified:false,lipSyncVerified:false,shareAudioSource:'actual_local_recording_file',hashes,recordedAt:new Date().toISOString()},null,2));
+ await writeFile(dir+'/receipt.json',JSON.stringify({lang,track:id,title,chorusStartSeconds:chorusStart,cameraStartSeconds:cameraAt,captureUrl:'https://anyminus.github.io/app/',cameraSource:'previously_approved_photorealistic_demo_crop',physicalDeviceVerified:false,lipSyncVerified:false,shareAudioSource:'actual_local_recording_file',microphoneSource:'silent_pcm_wav',hashes,recordedAt:new Date().toISOString()},null,2));
  await context.close();
 }
 try{

@@ -34,13 +34,14 @@ const english=await readFile(new URL('en/index.html',dir),'utf8');
 verifyLaunchLinks(english,3);
 assert.ok(english.includes('<html lang="en">')&&english.includes('rel="canonical" href="'+origin+'en/"')&&english.includes('href="/" lang="ru"')&&html.includes('href="/en/" lang="en"'));
 assert.ok(!english.includes('id="ambience"')&&!english.includes('/media/live/ru/')&&!english.includes('Матушка'));
-assert.ok(english.includes('data-live="/assets/media/live/en/share.mp4"'));
+assert.ok(english.includes('data-live="/assets/media/live/en/share.mp4?v=clean1"'));
 const enAssets=new URL('assets/media/live/en/',dir);
 const enReceipt=JSON.parse(await readFile(new URL('receipt.json',enAssets),'utf8'));
 assert.ok(enReceipt.lang==='en'&&/^\d+$/.test(enReceipt.track)&&/^Jingle Bells? Rock — Bobby Helms$/i.test(enReceipt.title));
 assert.ok(Number.isFinite(enReceipt.chorusStartSeconds)&&Math.abs(enReceipt.cameraStartSeconds-enReceipt.chorusStartSeconds)<5);
 assert.equal(enReceipt.cameraSource,'previously_approved_photorealistic_demo_crop');
 assert.equal(enReceipt.shareAudioSource,'actual_local_recording_file');
+assert.equal(enReceipt.microphoneSource,'silent_pcm_wav');
 for(const name of ['player','camera','share']){
  const b=await readFile(new URL(name+'.mp4',enAssets));
  assert.equal(b.toString('ascii',4,8),'ftyp');

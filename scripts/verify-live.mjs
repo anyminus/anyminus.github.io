@@ -1,5 +1,6 @@
 import {chromium} from 'playwright';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 await mkdir('promo-live-proof',{recursive:true});
 const browser=await chromium.launch();
@@ -9,7 +10,7 @@ try{
   // new asset marker before opening browser contexts; never accept old HTML.
   let current=false;
   for(let i=0;i<24;i++){
-   try{const r=await fetch(origin,{cache:'no-store',signal:AbortSignal.timeout(8000)});current=r.ok&&(await r.text()).includes('/assets/stage.js?v=show7')}catch{}
+   try{const r=await fetch(origin,{cache:'no-store',signal:AbortSignal.timeout(8000)});current=r.ok&&(await r.text()).includes('/assets/stage.js?v=show8')}catch{}
    if(current)break;
    await new Promise(resolve=>setTimeout(resolve,5000));
   }
@@ -20,7 +21,7 @@ try{
    p.on('pageerror',e=>errors.push(e.message));
    const response=await p.goto(origin,{waitUntil:'networkidle',timeout:45000});
    assert.equal(response.status(),200,origin+' HTTP '+response.status());
-   assert.ok(await p.locator('script[src="/assets/stage.js?v=show7"]').count(),'waiting for hero sound removal');
+   assert.ok(await p.locator('script[src="/assets/stage.js?v=show8"]').count(),'waiting for hero sound removal');
    assert.equal(await p.locator('#ambience').count(),0);
    assert.equal(await p.locator('.hero .actions button').count(),0);
    assert.equal(await p.locator('.hero .actions a.primary').count(),1);
@@ -64,7 +65,7 @@ try{
    assert.equal(await p.locator('html').getAttribute('lang'),'en');
    assert.equal(await p.locator('#ambience').count(),0);
    assert.equal(await p.locator('video[data-live*="/live/ru/"]').count(),0);
-   assert.equal(await p.locator('video[data-live="/assets/media/live/en/camera.mp4"]').count(),2);
+   assert.equal(await p.locator('video[data-live="/assets/media/live/en/camera.mp4?v=clean1"]').count(),2);
    await p.locator('.chapters button').nth(1).click();
    await p.waitForFunction(()=>{const v=document.querySelector('.device video[data-live]');return !v.paused&&v.currentTime>.1},{},{timeout:20000});
    await p.locator('.chapters button').nth(2).click();
@@ -72,12 +73,19 @@ try{
    await p.locator('.switcher button').nth(2).scrollIntoViewIfNeeded();
    await p.locator('.switcher button').nth(2).click();
    await p.waitForFunction(()=>{const v=document.querySelector('.deck-item[aria-pressed=true] video');return v&&!v.paused&&v.currentTime>.1},{},{timeout:20000});
-   assert.ok((await p.locator('.deck-item[aria-pressed=true] video').evaluate(v=>v.currentSrc)).endsWith('/assets/media/live/en/share.mp4'));
+   assert.ok((await p.locator('.deck-item[aria-pressed=true] video').evaluate(v=>v.currentSrc)).endsWith('/assets/media/live/en/share.mp4?v=clean1'));
    await p.locator('.studio .copy [data-lesson="10"]').click();
-   await p.waitForFunction(()=>{const v=document.querySelector('dialog video');return v.currentSrc.endsWith('/assets/media/live/en/share.mp4')&&!v.paused&&v.currentTime>.1},{},{timeout:20000});
+   await p.waitForFunction(()=>{const v=document.querySelector('dialog video');return v.currentSrc.endsWith('/assets/media/live/en/share.mp4?v=clean1')&&!v.paused&&v.currentTime>.1},{},{timeout:20000});
    await p.locator('#close').click();
    assert.deepEqual(errors,[]);
-   console.log('LIVE PASS English chorus clips',origin,viewport.width);
+   // Verify the served audio repair bytes, not just DOM/version markers.
+   for(const name of ['camera','share']){
+     const expected=await readFile('assets/media/live/en/'+name+'.mp4');
+     const r=await fetch(origin+'assets/media/live/en/'+name+'.mp4?v=clean1',{cache:'no-store',signal:AbortSignal.timeout(20000)});
+     assert.ok(r.ok);
+     assert.equal(createHash('sha256').update(Buffer.from(await r.arrayBuffer())).digest('hex'),createHash('sha256').update(expected).digest('hex'));
+   }
+   console.log('LIVE PASS English clean audio hashes and chorus clips',origin,viewport.width);
    await context.close();
   }
   const p=await browser.newPage();
