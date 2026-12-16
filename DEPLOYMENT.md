@@ -43,4 +43,6 @@ The main product phone and recording gallery use authentic captured app playback
 
 Owner correction (2026-12-16): the Russian homepage recording phone and gallery both reuse the existing approved lesson 07 footage and poster (the earlier photorealistic fictional performer), cropped to the original phone frame. Do not select the illustrated camera recording on the homepage. The original lesson audio and media hashes are unchanged; this is prerecorded demo footage, not a verified recording of a physical person or a live camera. The earlier animated camera asset remains historical and unused by the Russian homepage.
 
+Owner correction (2026-12-16): the first screen has only the primary Telegram launch action in its action row; remove the synthetic ambience toggle on all viewport sizes. Keep the mixer demo and product-video sound controls independent of the hero.
+
 English homepage source is prepared on promo/live-bilingual. Publish /en/ and enable language links only after an approved Jingle Bell Rock by Bobby Helms recording is separated, ready in the live app, and captured with the English UI. Never reuse Russian song media on the English route or substitute a title over an unrelated recording.

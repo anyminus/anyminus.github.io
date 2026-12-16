@@ -143,8 +143,6 @@ function tick(){
   }
 }
 function status(){
-  $('#ambience').setAttribute('aria-pressed',!!mode);
-  $('#ambience span:last-child').textContent=mode?text('Выключить звук','Sound off'):text('Включить звук','Sound on');
   $('#listen').setAttribute('aria-pressed',!!mode);
   $('#listen').setAttribute('aria-label',mode?text('Приостановить пример','Pause demo'):text('Включить пример','Play demo'));
 }
@@ -163,9 +161,9 @@ async function toggleSound(){
     mode='music';master=ac.createGain();master.gain.value=.64;analyser=ac.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=.72;levels=new Uint8Array(analyser.frequencyBinCount);master.connect(analyser).connect(ac.destination);
     band=ac.createGain();singer=ac.createGain();band.connect(master);singer.connect(master);
     settings();status();beat=0;next=ac.currentTime+.03;tick();clock=setInterval(tick,42);
-  }catch{stopSound();$('#ambience span:last-child').textContent=text('Звук недоступен','Sound unavailable');$('.transport small').textContent=text('Звук недоступен в этом браузере','Sound unavailable in this browser')}
+  }catch{stopSound();$('.transport small').textContent=text('Звук недоступен в этом браузере','Sound unavailable in this browser')}
 }
-$('#listen').onclick=$('#ambience').onclick=toggleSound;
+$('#listen').onclick=toggleSound;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSound()});
 
 

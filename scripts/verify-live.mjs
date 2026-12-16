@@ -11,6 +11,11 @@ try{
    p.on('pageerror',e=>errors.push(e.message));
    const response=await p.goto(origin,{waitUntil:'networkidle',timeout:45000});
    assert.equal(response.status(),200,origin+' HTTP '+response.status());
+   assert.ok(await p.locator('script[src="/assets/stage.js?v=show6"]').count(),'waiting for hero sound removal');
+   assert.equal(await p.locator('#ambience').count(),0);
+   assert.equal(await p.locator('.hero .actions button').count(),0);
+   assert.equal(await p.locator('.hero .actions a.primary').count(),1);
+   assert.equal(await p.locator('#listen').count(),1);
    assert.ok(await p.locator('script[src="/assets/live.js?v=2"]').count(),'waiting for restored camera build');
    assert.equal(await p.locator('video[data-live="/assets/media/07.mp4?v=4"]').count(),2);
    assert.equal(await p.locator('video[data-live*="/live/ru/camera"]').count(),0);

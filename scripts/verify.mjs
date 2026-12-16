@@ -35,6 +35,8 @@ const qa=JSON.parse(await readFile(new URL('../lessons/quality.json',import.meta
  const assets=new URL('assets/',dir);
  const page=html;
  const stage=await readFile(new URL('stage.js',assets),'utf8');
+ assert.ok(!page.includes('id="ambience"') && !stage.includes('#ambience'));
+ assert.ok(page.includes('id="listen"') && stage.includes("$('#listen').onclick=toggleSound") && page.includes('data-live-sound'));
  assert.ok(page.includes('controls playsinline') && stage.includes("film.src='/assets/media/'") && page.includes('/assets/media/07-poster.jpg?v=4') && stage.includes('getByteFrequencyData'));
  assert.ok(!page.includes('autoplay') && !stage.includes('getUserMedia'));
  assert.ok(stage.includes('AudioContext') && stage.includes('prefers-reduced-motion'));
