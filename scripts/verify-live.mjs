@@ -25,6 +25,10 @@ try{
    assert.equal(await clip.evaluate(v=>v.muted),false);
    await p.locator('.pin [data-live-sound]').click();
    assert.equal(await clip.evaluate(v=>v.muted),true);
+   await p.locator('.chapters button').nth(2).click();
+   await p.waitForFunction(()=>document.querySelector('.pin').dataset.step==='2');
+   await p.waitForFunction(()=>{const v=document.querySelectorAll('.device video[data-live]')[1];return !v.paused&&v.currentTime>.1},{},{timeout:20000});
+   assert.equal(await clip.evaluate(v=>v.paused),true);
    await p.locator('footer').scrollIntoViewIfNeeded();
    await p.waitForTimeout(800);assert.equal(await clip.evaluate(v=>v.paused),true);
    assert.ok(await p.locator('a[href="mailto:support@anyminus.ru"]').count());
