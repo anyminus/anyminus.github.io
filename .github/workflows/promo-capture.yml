@@ -2,7 +2,7 @@ name: Capture live promo screens
 on:
   push:
     branches: [promo/live-bilingual]
-    paths: ['scripts/capture-promos.mjs', '.github/workflows/promo-capture.yml']
+    paths: ['scripts/capture-promos.mjs', 'scripts/find-english-track.mjs', '.github/workflows/promo-capture.yml']
 permissions:
   contents: write
 jobs:
@@ -17,6 +17,7 @@ jobs:
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: node scripts/find-english-track.mjs
       - run: node scripts/capture-promos.mjs
       - name: Save verified captures on the working branch
         run: |
@@ -25,6 +26,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- assets/media/live/ru/player.mp4 assets/media/live/ru/player.jpg assets/media/live/ru/camera.mp4 assets/media/live/ru/camera.jpg assets/media/live/ru/track.jpg assets/media/live/ru/receipt.json
+          git diff --cached --quiet && exit 0
           git commit -m "Add verified live Russian app capture with original playback audio"
           git push origin HEAD:promo/live-bilingual
       - uses: actions/upload-artifact@v4
