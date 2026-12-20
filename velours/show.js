@@ -1,3 +1,4 @@
+import carol from './carol.js'
 import notes from './phrases.js'
 import * as T from './three.module.min.js'
 export function show({scene,r,hall,beams,box,mats,red,gold,cam}){
@@ -64,15 +65,21 @@ let clouds=Array.from({length:48},(_,i)=>{let o=new T.Sprite(new T.SpriteMateria
 let audio,fft,bins,url,burst=-20,start=0
 const track=new Audio(),music=document.querySelector('#music'),file=document.querySelector('#track'),fog=document.querySelector('#fog')
 fog.onclick=()=>{burst=performance.now()/1000}
-track.loop=true;track.preload='metadata';track.src='./velours.mp3'
+const next=document.querySelector('#next'),caption=document.querySelector('#caption')
+let holiday=true
+const label=()=>url?'▶ Трек':holiday?'▶ Jingle Bells':'▶ Velours'
+const program=()=>{track.src=holiday?'./jingle.mp3':'./velours.mp3';music.textContent=label()}
+track.loop=true;track.preload='metadata';program()
+next.onclick=async()=>{let playing=!track.paused;track.pause();if(url){URL.revokeObjectURL(url);url=null;document.querySelector('#local').textContent='Мой трек'}holiday=!holiday;program();if(playing){connect();await track.play()}}
+
 function connect(){
 if(!audio){audio=new AudioContext();fft=audio.createAnalyser();fft.fftSize=2048;fft.smoothingTimeConstant=.65;bins=new Uint8Array(fft.frequencyBinCount);audio.createMediaElementSource(track).connect(fft).connect(audio.destination)}
 audio.resume()}
 music.onclick=async()=>{if(track.paused){connect();await track.play()}else track.pause()}
-document.querySelector('#local').onclick=()=>{if(url){track.pause();URL.revokeObjectURL(url);url=null;track.src='./velours.mp3';music.textContent='▶ Шоу';document.querySelector('#local').textContent='Мой трек'}else file.click()}
+document.querySelector('#local').onclick=()=>{if(url){track.pause();URL.revokeObjectURL(url);url=null;program();document.querySelector('#local').textContent='Мой трек'}else file.click()}
 music.oncontextmenu=e=>{e.preventDefault();file.click()}
 track.onplay=()=>music.textContent='Ⅱ Пауза'
-track.onpause=()=>music.textContent=url?'▶ Трек':'▶ Шоу'
+track.onpause=()=>music.textContent=label()
 track.onerror=()=>{if(url)URL.revokeObjectURL(url);url=null;music.textContent='Другой файл'}
 file.onchange=async()=>{if(!file.files.length)return
 connect();document.querySelector('#local').textContent='Вернуть шоу';if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file.files[0]);track.src=url;await track.play()}
@@ -99,6 +106,13 @@ o.scale.setScalar(.23+Math.sqrt(dt)*1.12);o.material.rotation=i+dt*.24*s;o.mater
 o.material.color.set([0xffdbc3,0xff91ab,0x98caff][tone])
 })
 let open=0
-if(active){if(url)open=Math.min(1,high*2);else for(let [a,d] of notes)if(clock>=a&&clock<a+d)open=Math.min(1,(clock-a)*15,(a+d-clock)*10)}
+if(active){if(url)open=Math.min(1,high*2);else for(let [a,d] of (holiday?carol:notes))if(clock>=a&&clock<a+d)open=Math.min(1,(clock-a)*15,(a+d-clock)*10)}
+let line=''
+if(holiday&&active&&!url){
+const lines=['Jingle bells, jingle bells','Jingle all the way','Oh, what fun it is to ride','In a one-horse open sleigh!']
+line=lines[Math.floor(clock/3.75)%4]
+if(clock>=14.06&&clock<15)line='Hey!'
+}
+if(caption.textContent!==line)caption.textContent=line
 return {clouds,puff,bass,open}
 }}
