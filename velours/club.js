@@ -1,3 +1,4 @@
+import {show} from './show.js'
 import * as T from './three.module.min.js'
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(48,1,.045,90),pi=Math.PI,{sin,cos}=Math,V=T.Vector3
 let r
@@ -8,13 +9,13 @@ const gold=0xdc9348,red=0x980521,black=0x141020,white=0xffecd0,shine='#ffbc63',c
 function put(p,o,x,y,z){p.add(o);o.position.set(x,y,z);return o}
 function group(p,x,y,z){return put(p,new T.Group(),x,y,z)}
 const hall=group(scene,0,0,0)
-function mesh(p,g,c,x,y,z,w,h,d){let m=mats[c]??=typeof c=='string'?new T.MeshBasicMaterial({color:c}):new T.MeshPhongMaterial({color:c,shininess:c==gold?75:24,specular:c==gold?0xffda8a:0x251724});let o=put(p,new T.Mesh(g,m),x,y,z);o.scale.set(w,h,d);return o}
+function mesh(p,g,c,x,y,z,w,h,d){let m=mats[c]??=typeof c=='string'?new T.MeshBasicMaterial({color:c}):new T.MeshStandardMaterial({color:c,metalness:c==gold?.87:.04,roughness:c==gold?.23:c==black?.34:.69});let o=put(p,new T.Mesh(g,m),x,y,z);o.scale.set(w,h,d);return o}
 const B=new T.BoxGeometry(),S=new T.SphereGeometry(1,16,12)
 function box(p,c,x,y,z,w,h,d){return mesh(p,B,c,x,y,z,w,h,d)}
 function ball(p,c,x,y,z,w,h=w,d=w){return mesh(p,S,c,x,y,z,w,h,d)}
 function cyl(p,c,x,y,z,a,h,b=a,n=24){let k=b/a+':'+n;return mesh(p,geos[k]??=new T.CylinderGeometry(1,b/a,1,n),c,x,y,z,a,h,a)}
 function rod(p,c,a,b,w){let v=new V(...a),u=new V(...b),o=cyl(p,c,...v.clone().lerp(u,.5).toArray(),w,v.distanceTo(u),w,10);o.quaternion.setFromUnitVectors(new V(0,1,0),u.sub(v).normalize());return o}
-function lamp(p,x,y,z,c,power,range){return put(p,new T.PointLight(c,power,range,1.65),x,y,z)}
+function lamp(p,x,y,z,c,power,range){return put(p,new T.PointLight(c,power,range,2),x,y,z)}
 function texture(w,h,fn){let a=document.createElement('canvas');a.width=w;a.height=h;fn(a.getContext('2d'));let t=new T.CanvasTexture(a);t.colorSpace=T.SRGBColorSpace;return t}
 let aura=texture(128,128,c=>{let g=c.createRadialGradient(64,64,0,64,64,64);['#fff','#ffffff77','#ffffff25','#ffffff00'].forEach((s,i)=>g.addColorStop([0,.07,.32,1][i],s));c.fillStyle=g;c.fillRect(0,0,128,128)})
 function glow(p,x,y,z,size,col=shine){let o=put(p,new T.Sprite(new T.SpriteMaterial({map:aura,color:col,blending:T.AdditiveBlending,depthWrite:false})),x,y,z);o.scale.setScalar(size);return o}
@@ -141,6 +142,8 @@ hall.updateMatrixWorld(true)
 let all=[]
 hall.traverse(o=>{if(o.isMesh)all.push(o)})
 for(let o of all){let p=o.parent;while(p!=hall&&!moving.has(p))p=p.parent;if(p!=o.parent)p.attach(o)}
+const updateShow=show({scene,r,hall,beams,box,mats,red,gold,cam})
+let fx
 batch(hall)
 let mode=0,dx=0,dy=0,zoom=1,drag,tone=0
 let buttons=document.querySelectorAll('nav button')
@@ -163,10 +166,10 @@ let [x,y,z,a,b,c]=[[0,2.65,11,0,2.37,-1],[.35,1.91,5,0,2.26,-1],[-6.2,2.03,5.3,-
 cam.position.lerp(new V(x,y,z),.065);target.lerp(new V(a,b,c),.065);cam.lookAt(target);cam.rotateY(dx);cam.rotateX(dy)
 cam.fov=Math.min(91,49/Math.min(1,cam.aspect**.68));cam.zoom=zoom;cam.updateProjectionMatrix()
 actors.forEach(({q,p,wait,z},i)=>{q.rotation.z=.051*sin(3*t+i);q.rotation.x=.045*sin(t*4+i);if(wait){p.position.z=z+4.2*sin(t*.34+i);p.rotation.y=pi*(.5-.5*Math.tanh(9*cos(t*.34+i)))}})
-beams.forEach(({o,flare,s,j})=>{o.rotation.z=-s*(.27+.29*sin(t*.66+j));o.rotation.x=-.23+.19*cos(t*.61+j);o.material.color.set([shine,'#ff2255','#669aff'][tone]);flare.material.color.copy(o.material.color)})
+fx=updateShow(t,tone)
 r.render(scene,cam);if(!r.soft)requestAnimationFrame(frame)}
 frame(0)
-if(r.soft){let refresh=()=>{cam.position.copy(new V(...[[0,2.65,11],[.35,1.91,5],[-6.2,2.03,5.3],[.1,2.4,-1.8],[4,4,9]][mode]));target.set(0,2,mode==3?7:-1);frame(performance.now())};window.addEventListener('click',refresh);window.addEventListener('pointerup',refresh);window.addEventListener('resize',refresh);window.addEventListener('wheel',refresh);setInterval(()=>{if(mode==4){cam.position.set(4.7*sin(performance.now()*.00023),3.7,8+3*cos(performance.now()*.00023));frame(performance.now())}},650)}
+if(r.soft){let refresh=()=>{cam.position.copy(new V(...[[0,2.65,11],[.35,1.91,5],[-6.2,2.03,5.3],[.1,2.4,-1.8],[4,4,9]][mode]));target.set(0,2,mode==3?7:-1);frame(performance.now())};window.addEventListener('click',refresh);window.addEventListener('pointerup',refresh);window.addEventListener('resize',refresh);window.addEventListener('wheel',refresh);setInterval(()=>{if(mode==4){cam.position.set(4.7*sin(performance.now()*.00023),3.7,8+3*cos(performance.now()*.00023));}if(!document.hidden)frame(performance.now())},125)}
 function software(){
 let domElement=document.createElement('canvas'),ctx=domElement.getContext('2d'),w,h
 return {domElement,soft:true,setPixelRatio(){},setSize(x,y){domElement.width=w=x;domElement.height=h=y},render(root,camera){
@@ -209,6 +212,7 @@ if(k==3)ctx.drawImage(col,x[0],x[1],y[0]-x[0],a[1]-x[1])
 }
 ctx.globalCompositeOperation='lighter'
 for(let [x,y,r,c] of dots){let g=ctx.createRadialGradient(x,y,0,x,y,r*.35);g.addColorStop(0,c);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.globalAlpha=.42;ctx.fillRect(x-r,y-r,2*r,2*r)}
-if(mode!=3){ctx.globalAlpha=.105;ctx.fillStyle=[shine,"#ff0055","#507aff"][tone];for(let {o} of beams){let point=new V().copy(o.position).project(camera),end=new V(0,-7,0).applyMatrix4(o.matrixWorld).project(camera);let X=(end.x+1)*w/2,Y=(1-end.y)*h/2;ctx.beginPath();ctx.moveTo((point.x+1)*w/2,(1-point.y)*h/2);ctx.lineTo(X-h*.11,Y);ctx.lineTo(X+h*.11,Y);ctx.fill()}}ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'
+if(mode!=3){ctx.globalAlpha=.07+.14*fx.bass;ctx.fillStyle=[shine,"#ff0055","#507aff"][tone];for(let {o} of beams){let point=new V().copy(o.position).project(camera),end=new V(0,-7,0).applyMatrix4(o.matrixWorld).project(camera);let X=(end.x+1)*w/2,Y=(1-end.y)*h/2;ctx.beginPath();ctx.moveTo((point.x+1)*w/2,(1-point.y)*h/2);ctx.lineTo(X-h*.11,Y);ctx.lineTo(X+h*.11,Y);ctx.fill()}}if(mode!==3)for(let o of fx.clouds){if(!o.visible)continue;let p=o.position.clone().project(camera),sz=o.scale.x*h/Math.max(1,camera.position.distanceTo(o.position));ctx.globalAlpha=o.material.opacity;ctx.drawImage(fx.puff,(1+p.x)*w/2-sz/2,(1-p.y)*h/2-sz/2,sz,sz)}
+ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'
 }}
 }
