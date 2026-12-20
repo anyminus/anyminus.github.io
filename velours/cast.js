@@ -1,3 +1,4 @@
+import {jaw} from './motion.js'
 // Adapted CC0 MakeHuman base mesh and macro targets, https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data
 import A from './caucasian-female.js'
 import B from './african-female.js'
@@ -43,8 +44,9 @@ if(!heads.has(data)){
  }
  g.setAttribute('color',new T.Float32BufferAttribute(cols,3));heads.set(data,g)}
 let mat=new T.MeshStandardMaterial({color:skin,vertexColors:true,roughness:.57})
-h.add(new T.Mesh(heads.get(data),mat))
+
 let lip=data==B?-.069:data==C?-.064:-.059
+let jawRig=star?jaw(heads.get(data),lip):null;h.add(new T.Mesh(jawRig?.g||heads.get(data),mat))
 let mouth=ball(h,0x310810,0,lip,data==B?.135:data==D?.121:.126,.017,.002,.003)
 for(let s of [-1,1]){
  ball(h,0xffeee0,s*eye,0,.0886,.013,.012,.013)
@@ -73,7 +75,7 @@ for(let s of [-1,1])for(let i=0;i<(star?22:5);i++){
  let pts=[[s*.008,.126,-.011],[s*.076,.087,z*.83],[s*(.093+.01*sin(i)),.008,z],[s*.098,-.067,z+.018],[s*(.094+.019*cos(i)),-.142,z+.026],[s*.13,-len*.8,z+.027],[s*(.112+.032*cos(i)),-len,z+.109]]
  thread(h,i%5?hair:0x492416,pts,star?.009:.019,star?27:12)
 }}
-return {h,mouth}
+return {h,mouth,lip,jawRig}
 }
 function limb(p,c,start,end,w1,w2){
 let a=new T.Vector3(...start),b=new T.Vector3(...end),mid=a.clone().lerp(b,.5)
@@ -84,14 +86,20 @@ let id=actors.length,p=group(hall,x,y,z);p.rotation.y=angle
 let sit=role=='guest'||role=='drums',mic=role=='sing',wait=role=='wait',lead=!id
 let skin=[0xf1ba98,0xcf865e,0x8c4c33,0xe9a889,0xcb926f][id%5],hair=[0x1c0c09,0x422111,0x150909,0x211212,0x825027][id%5]
 let q=group(p,0,sit?.51:.91,0),head=face(q,id,f,skin,hair,role)
-actors.push({q,p,wait,z,role,...head})
+let arms=[],legs=[]
+actors.push({q,p,wait,z,role,arms,legs,...head})
+function jointFor(parent,start,point,s,list){
+ let pieces=parent.children.slice(start),joint=group(parent,...point)
+ for(let obj of pieces)joint.attach(obj)
+ list.push({joint,s})
+}
 let cloth=new T.MeshPhysicalMaterial({color:c,side:T.DoubleSide,roughness:mic?.32:.65,metalness:mic?.27:.03,sheen:.64,sheenColor:c})
 if(f&&!sit){
  form(q,cloth,[[-.905,lead?.46:.275,lead?.61:.307,-.16],[-.87,.36,.33,-.073],[-.67,.208,.22,-.02],[-.43,.144,.139],[-.21,.161,.14],[-.09,.183,.143],[.02,.18,.138],[.14,.136,.105],[.2,.131,.099],[.23,.14,.103]],72,.082)
 }else for(let s of [-1,1]){
- let a=[s*.092,sit?.465:.46,sit?.397:.032],b=[s*.105,.078,a[2]-.022]
+ let legStart=p.children.length;let a=[s*.092,sit?.465:.46,sit?.397:.032],b=[s*.105,.078,a[2]-.022]
  limb(p,black,[s*.083,sit?.46:.88,0],a,.086,.061);limb(p,black,a,b,.065,.044)
- ball(p,0x100b0b,b[0],.053,b[2]+.048,.056,.052,.132)}
+ ball(p,0x100b0b,b[0],.053,b[2]+.048,.056,.052,.132);if(wait)jointFor(p,legStart,[s*.083,.88,0],s,legs)}
 cyl(q,skin,0,.589,.006,.049,.18,.071)
 if(f){
  form(q,matSkin(skin),[[.327,.146,.11],[.416,.165,.099],[.461,.191,.087],[.478,.177,.081],[.51,.114,.071],[.543,.06,.062]])
@@ -114,8 +122,9 @@ for(let s of [-1,1]){
  if(mic&&s>0){b=[.293,.204,.062];e=lead?[.545,.309,.139]:[.223,.232,.207]}
  if(wait&&s==1)e=[.42,.44,.37]
  if(role=='guitar')e=s==1?[.43,.385,.31]:[-.17,.12,.32]
+ if(role==='drums'){b=[s*.235,.205,.117];e=[s*.238,.38,.42]}
  if(lead)arm=c
- limb(q,arm,a,b,f?.047:.068,f?.032:.049);limb(q,arm,b,e,f?.036:.053,f?.022:.033)
+ limb(q,arm,a,b,f?.047:.068,f?.032:.049);let armStart=q.children.length;limb(q,arm,b,e,f?.036:.053,f?.022:.033)
  let hand=group(q,...e);hand.rotation.z=mic&&s<0?-.32:mic&&s>0?-1.31:sit?-.2:PI
  ball(hand,lead?c:skin,0,.034,0,.034,.054,.022)
  if(mic&&s<0){
@@ -124,7 +133,8 @@ let u=k*.014+.006
 thread(hand,lead?c:skin,[[-.016,u,.006],[.004,u,.029],[.03,u,.02],[.029,u,-.008]],.007)}
 limb(hand,lead?c:skin,[-.018,.02,-.01],[.012,.052,-.026],.011,.008)
 }else if(!soft||mic)for(let k=0;k<4;k++)limb(hand,lead?c:skin,[(k-1.5)*.014,.055,.003],[(k-1.5)*.014,.102-.006*Math.abs(k-1),mic&&s<0?-.029:.012],.008,.006)
- if(role=='drums')rod(q,white,e,[s*.39,.51,.73],.008)
+ if(role=='drums')rod(q,white,e,[s*.346,.635,.929],.007)
+ if(role==='drums'||(role==='guitar'&&s<0)||(mic&&s>0)||(wait&&s<0))jointFor(q,armStart,b,s,arms)
 }
 if(mic){rod(q,black,[-.065,.47,.328],[0,.666,.177],.017);ball(q,0x383036,0,.666,.177,.024);ball(q,gold,0,.646,.192,.017)}
 if(wait){cyl(q,gold,.42,.52,.37,.267,.024);for(let i of [-1,1])glass(q,.42+i*.09,.54,.37)}

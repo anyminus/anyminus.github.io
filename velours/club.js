@@ -1,3 +1,4 @@
+import {animate,concert} from './motion.js'
 import {cast} from './cast.js'
 import {show} from './show.js'
 import * as T from './three.module.min.js'
@@ -22,8 +23,8 @@ let aura=texture(128,128,c=>{let g=c.createRadialGradient(64,64,0,64,64,64);['#f
 function glow(p,x,y,z,size,col=shine){let o=put(p,new T.Sprite(new T.SpriteMaterial({map:aura,color:col,blending:T.AdditiveBlending,depthWrite:false})),x,y,z);o.scale.setScalar(size);return o}
 scene.add(new T.HemisphereLight(0xffd4d9,0x814060,1.1))
 put(scene,new T.DirectionalLight(0xffdcc0,1.35),3,6,5)
-box(hall,0x21101b,0,-.12,4,20,.24,26);box(hall,black,0,8,4,20,.2,26)
-box(hall,0x48051a,0,.005,8,3,.01,16)
+box(hall,0x120e11,0,-.12,4,20,.24,26);box(hall,black,0,8,4,20,.2,26)
+box(hall,0x23151b,0,.005,8,3,.01,16)
 for(let s of [-1,1]){
 box(hall,gold,s*1.42,.015,8,.024,.01,16)
 box(hall,0x330f21,s*9,4,4,.2,8,26)
@@ -37,7 +38,7 @@ box(hall,black,0,4,-6.6,20,8,.3)
 if(r.soft)for(let i=-65;i<=65;i++)cyl(hall,i%2?0x850318:0xb50926,i*.14,4,-6+.1*cos(i),.156,8,.21,12)
 for(let i=0;i<3;i++){let z=-2.6+i*.32;box(hall,black,0,.45-i*.18,z,14-i*.75,.3,6.8);box(hall,shine,0,.55-i*.18,z+3.41,14-i*.75,.032,.03)}
 for(let j=0;j<3;j++){
-let a=3.98+j*.33
+let a=4.64+j*.3
 put(hall,new T.Mesh(new T.TorusGeometry(a,.021,8,100,pi),mats[shine]),0,.85,-5.32)
 for(let s of [-1,1])cyl(hall,gold,s*a,.43,-5.32,.022,.86)
 }
@@ -60,7 +61,7 @@ let o=put(scene,new T.Mesh(g,new T.MeshBasicMaterial({color:shine,transparent:tr
 }
 lights.push(lamp(scene,s*3,3,-2,0xff3159,14,7))
 }
-lamp(scene,0,4,1,0xffcc8b,26,7)
+lamp(scene,0,4,1,0xffcc8b,10,7)
 for(let z of [4,10,15])for(let s of [-1,1]){
 let x=s*4.75
 for(let j=0;j<3;j++){let a=1.45-j*.38,y=5.1-j*.36
@@ -79,7 +80,17 @@ cyl(hall,gold,x,1.26,-3,.018,1.32);cyl(hall,gold,x,1.93,-3,.12,.059,.37)
 cyl(hall,red,1.52+s*.35,1.46,-2.78,.27,.36);cyl(hall,white,1.52+s*.35,1.65,-2.78,.28,.027)
 }
 cyl(hall,black,1.52,1.04,-2.59,.45,.6).rotation.x=pi/2
-cyl(hall,gold,1.52,1.04,-2.28,.427,.018).rotation.x=pi/2
+cyl(hall,0x211c22,1.52,1.04,-2.28,.427,.018).rotation.x=pi/2
+for(let i=0;i<12;i++){
+ let a=i*pi/6
+ ball(hall,gold,1.52+.405*cos(a),1.04+.405*sin(a),-2.263,.014)
+ for(let s of [-1,1])rod(hall,gold,[1.52+.35*s+.266*cos(a),1.29,-2.78+.266*sin(a)],[1.52+.35*s+.266*cos(a),1.628,-2.78+.266*sin(a)],.009)
+}
+for(let s of [-1,1]){
+ let x=1.52+s*.74
+ for(let k=0;k<3;k++)rod(hall,gold,[x,.97,-3],[x+.33*sin(k*2*pi/3),.605,-3+.33*cos(k*2*pi/3)],.012)
+ for(let i=0;i<2;i++)cyl(hall,gold,1.52+.35*s,1.28+.343*i,-2.78,.278,.027)
+}
 function table(x,z){
 let p=group(hall,x,0,z)
 cyl(p,gold,0,.38,0,.085,.76,.19);cyl(p,gold,0,.05,0,.39,.08)
@@ -94,7 +105,7 @@ for(let j=-4;j<=4;j++)cyl(seat,red,.35*sin(j*.32),.59,.35*cos(j*.32),.083,.76)
 person(x+u*1.15,0,z+v*1.15,pi+a*.83,[0x115056,black,0x801a42,gold,0x382143][actors.length%5],actors.length%2==0,'guest')
 }}
 for(let s of [-1,1]){
-for(let z of [3.35,7.2,11.1,14.7]){table(s*3.18,z);table(s*7,z-.5)}
+for(let z of [3.35,7.2,11.1,14.7]){table(s*(z===7.2?2.45:3.18),z===7.2?6.65:z);table(s*7,z-.5)}
 person(s*5.1,0,7,s>0?pi:0,white,false,'wait')
 }
 box(hall,0x411421,0,4,16.7,18,8,.3)
@@ -106,11 +117,12 @@ for(let o of p.children.slice())if(o.isMesh&&o.geometry!=B&&o.geometry!=S&&o.geo
 let k=o.geometry.id+'-'+o.material.id;(buckets[k]??=[]).push(o)}
 for(let a of Object.values(buckets))if(a.length>1){let m=new T.InstancedMesh(a[0].geometry,a[0].material,a.length);a.forEach((o,i)=>{o.updateMatrix();m.setMatrixAt(i,o.matrix);p.remove(o)});m.castShadow=!m.material.isMeshBasicMaterial;m.receiveShadow=true;p.add(m)}
 }
-let moving=new Set(actors.flatMap(a=>[a.q,a.p,a.h]))
+let moving=new Set(actors.flatMap(a=>[a.q,a.p,a.h,...a.arms.map(v=>v.joint),...a.legs.map(v=>v.joint)]))
 hall.updateMatrixWorld(true)
 let all=[]
 hall.traverse(o=>{if(o.isMesh)all.push(o)})
 for(let o of all){let p=o.parent;while(p!=hall&&!moving.has(p))p=p.parent;if(p!=o.parent)p.attach(o)}
+for(let m of [mats[0x120e11],mats[0x281626],mats[0x23151b]]){m.roughness=.17;m.metalness=.38}
 const updateShow=show({scene,r,hall,beams,box,mats,red,gold,cam})
 let fx
 batch(hall)
@@ -128,17 +140,17 @@ onresize=()=>{cam.aspect=innerWidth/innerHeight;r.setPixelRatio(Math.min(2,devic
 onresize()
 tip.textContent='Потяните, чтобы осмотреться'
 setTimeout(()=>tip.textContent='',6500)
-let target=new V(0,2,-1);cam.position.set(0,1.61,10.3)
+let target=new V(0,2,-1);cam.position.set(0,1.67,10.55)
 function frame(ms){
 let t=ms/1000
-let [x,y,z,a,b,c]=[[0,1.61,10.3,0,2.04,-1],[.19,2.08,2.25,0,2.02,-.24],[-6.2,2.03,5.3,-.5,2,-1],[.1,2.4,-1.8,0,1.9,7],[4.7*sin(t*.23),3.25+.83*cos(t*.23),8+3*cos(t*.23),0,2,-1]][mode]
-cam.position.lerp(new V(x,y,z),.065);target.lerp(new V(a,b,c),.065);cam.lookAt(target);cam.rotateY(dx);cam.rotateX(dy)
-cam.fov=Math.min(91,(mode===0?36:mode===1?32:48)/Math.min(1,cam.aspect**.68));cam.zoom=zoom;cam.updateProjectionMatrix()
 fx=updateShow(t,tone)
-actors.forEach(({q,p,wait,z,h,mouth,role},i)=>{h.rotation.y=.126*sin(t*1.76+i);h.rotation.x=.055*cos(t*2+i);mouth.scale.y=.0018+(role=="sing"?fx.open*.009:0);q.rotation.z=.051*sin(3*t+i);q.rotation.x=.045*sin(t*4+i);if(wait){p.position.z=z+4.2*sin(t*.34+i);p.rotation.y=pi*(.5-.5*Math.tanh(9*cos(t*.34+i)))}})
+let [x,y,z,a,b,c,fov]=mode===5?concert(fx.beat):[[0,1.67,10.55,0,2.14,-1],[.19,2.08,2.25,0,2.02,-.24],[-6.2,2.03,5.3,-.5,2,-1],[.1,2.4,-1.8,0,1.9,7],[4.7*sin(t*.23),3.25+.83*cos(t*.23),8+3*cos(t*.23),0,2,-1]][mode]
+cam.position.lerp(new V(x,y,z),mode===5?1:.065);target.lerp(new V(a,b,c),mode===5?1:.065);cam.lookAt(target);cam.rotateY(dx);cam.rotateX(dy)
+cam.fov=Math.min(91,(fov??(mode===0?36:mode===1?32:48))/Math.min(1,cam.aspect**.68));cam.zoom=zoom;cam.updateProjectionMatrix()
+animate(actors,t,fx)
 r.render(scene,cam);if(!r.soft)requestAnimationFrame(frame)}
 frame(0)
-if(r.soft){let refresh=()=>{cam.position.copy(new V(...[[0,1.61,10.3],[.19,2.08,2.25],[-6.2,2.03,5.3],[.1,2.4,-1.8],[4,4,9]][mode]));target.set(0,2,mode==3?7:-1);frame(performance.now())};window.addEventListener('click',refresh);window.addEventListener('pointerup',refresh);window.addEventListener('resize',refresh);window.addEventListener('wheel',refresh);setInterval(()=>{if(mode==4){cam.position.set(4.7*sin(performance.now()*.00023),3.7,8+3*cos(performance.now()*.00023));}if(!document.hidden)frame(performance.now())},220)}
+if(r.soft){let refresh=()=>{cam.position.copy(new V(...[[0,1.67,10.55],[.19,2.08,2.25],[-6.2,2.03,5.3],[.1,2.4,-1.8],[4,4,9],[0,1.67,10.55]][mode]));target.set(0,2,mode==3?7:-1);frame(performance.now())};window.addEventListener('click',refresh);window.addEventListener('pointerup',refresh);window.addEventListener('resize',refresh);window.addEventListener('wheel',refresh);setInterval(()=>{if(mode==4){cam.position.set(4.7*sin(performance.now()*.00023),3.7,8+3*cos(performance.now()*.00023));}if(!document.hidden)frame(performance.now())},220)}
 function software(){
 let domElement=document.createElement('canvas'),ctx=domElement.getContext('2d'),w,h
 return {domElement,soft:true,setPixelRatio(){},setSize(x,y){domElement.width=w=x;domElement.height=h=y},render(root,camera){

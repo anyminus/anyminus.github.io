@@ -84,7 +84,7 @@ track.onerror=()=>{if(url)URL.revokeObjectURL(url);url=null;music.textContent='�
 file.onchange=async()=>{if(!file.files.length)return
 connect();document.querySelector('#local').textContent='Вернуть шоу';if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file.files[0]);track.src=url;await track.play()}
 return function update(t,tone){
-let active=fft&&!track.paused,clock=active?track.currentTime:t
+let active=fft&&!track.paused,clock=active||track.currentTime>0?track.currentTime:t
 let bass=.15+.22*Math.pow(Math.max(0,Math.cos(clock*Math.PI*3.2)),6),high=.27
 if(active){fft.getByteFrequencyData(bins);let band=(a,b)=>{let total=0,n=0;for(let i=Math.ceil(a*2048/audio.sampleRate);i<=b*2048/audio.sampleRate;i++){total+=bins[i];n++}return total/(255*n)};bass=band(45,155)**2;high=band(2300,8500)}
 for(let {o,flare,j,s} of beams){
@@ -94,7 +94,7 @@ u.axis.value.set(0,-1,0).applyQuaternion(o.quaternion)
 o.scale.y=6.12/(-u.axis.value.y*7.5)
 spot.target.position.copy(o.position).addScaledVector(u.axis.value,6)
 spot.color.set([['#ffb867','#fff0cd','#829fff'],['#ff3856','#ffa56e','#b62665'],['#80adff','#e1eaff','#885bff']][tone][j])
-spot.intensity=55+165*bass+55*high
+spot.intensity=60+165*bass+55*high
 flare.material.color.copy(spot.color);u.tint.value.copy(spot.color);u.level.value=.42+bass*.67+high*.18
 }
 if(!start)start=t||.001;let age=Math.min((t-start+18)%20,t-burst)
@@ -114,5 +114,6 @@ line=lines[Math.floor(clock/3.75)%4]
 if(clock>=14.06&&clock<15)line='Hey!'
 }
 if(caption.textContent!==line)caption.textContent=line
-return {clouds,puff,bass,open}
+let beat=clock*(holiday&&!url?128:96)/60
+return {clouds,puff,bass,open,beat,active:!!active,harmony:url||clock>=(holiday?15:10)}
 }}
