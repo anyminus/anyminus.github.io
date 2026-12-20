@@ -1,3 +1,4 @@
+import {cast} from './cast.js'
 import {show} from './show.js'
 import * as T from './three.module.min.js'
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(48,1,.045,90),pi=Math.PI,{sin,cos}=Math,V=T.Vector3
@@ -33,22 +34,23 @@ glow(hall,s*8.45,3.2,z,2)
 for(let j=0;j<3;j++)box(hall,j==1?shine:gold,s*(8.5-j*.24),6.5+j*.28,z,.18,.12,3)
 }}
 box(hall,black,0,4,-6.6,20,8,.3)
-for(let i=-65;i<=65;i++)cyl(hall,i%2?0x850318:0xb50926,i*.14,4,-6+.1*cos(i),.156,8,.21,12)
+if(r.soft)for(let i=-65;i<=65;i++)cyl(hall,i%2?0x850318:0xb50926,i*.14,4,-6+.1*cos(i),.156,8,.21,12)
 for(let i=0;i<3;i++){let z=-2.6+i*.32;box(hall,black,0,.45-i*.18,z,14-i*.75,.3,6.8);box(hall,shine,0,.55-i*.18,z+3.41,14-i*.75,.032,.03)}
-for(let j=0;j<4;j++){
-let a=4.2+j*.25
-put(hall,new T.Mesh(new T.TorusGeometry(a,.044,8,100,pi),mats[j%2?shine:gold]),0,2,-5.42)
-for(let s of [-1,1])cyl(hall,gold,s*a,1,-5.42,.042,2)
+for(let j=0;j<3;j++){
+let a=3.98+j*.33
+put(hall,new T.Mesh(new T.TorusGeometry(a,.021,8,100,pi),mats[shine]),0,.85,-5.32)
+for(let s of [-1,1])cyl(hall,gold,s*a,.43,-5.32,.022,.86)
 }
-for(let i=0;i<55;i++){let a=pi*i/54;ball(hall,cream,5.17*cos(a),2+5.17*sin(a),-5.34,.057)}
-function screen(x,y,z,w,h,txt,sub){
-let map=texture(1024,512,c=>{let g=c.createRadialGradient(512,256,0,512,256,530);g.addColorStop(0,'#76132d');g.addColorStop(1,'#120514');c.fillStyle=g;c.fillRect(0,0,1024,512);c.fillStyle='#ffdc98';for(let i=0;i<450;i++)c.fillRect(Math.random()*1024,Math.random()*512,2,2);c.textAlign='center';c.font='148px Georgia';c.shadowColor='#ff713c';c.shadowBlur=25;c.fillText(txt,512,283,950);c.font='32px Arial';c.fillText(sub,512,368);c.fillText('✦',512,115)})
-box(hall,gold,x,y,z,w+.09,h+.09,.12);put(hall,new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map})),x,y,z+.065)}
-screen(0,3.86,-5.25,6.25,2.93,'VELOURS','L I V E    •    K A R A O K E')
+let logo=texture(2048,384,c=>{c.font='233px Georgia';c.fillStyle='#ffcf91';c.textAlign='center';c.shadowColor='#ff915d';c.shadowBlur=18;c.fillText('V E L O U R S',1024,274)})
+put(hall,new T.Mesh(new T.PlaneGeometry(5.4,1.01),new T.MeshBasicMaterial({map:logo,transparent:true,alphaTest:.02})),0,3.54,-5.22)
 for(let s of [-1,1]){
-screen(s*6.37,3.95,-4.7,2.9,1.65,'♪  01','A N Y M I N U S')
-for(let j=0;j<2;j++){box(hall,black,s*5.98,1.29+j*1.4,-.55,.94,1.37,.84)
-for(let k of [-.29,.29]){cyl(hall,0x453748,s*5.98,1.29+j*1.4+k,-.11,.265,.05).rotation.x=pi/2;ball(hall,black,s*5.98,1.29+j*1.4+k,-.075,.21,.21,.06)}}
+for(let j=0;j<6;j++){
+let unit=group(hall,s*5.57,5.63-.33*j,-1.23-.019*j*j)
+unit.rotation.x=j*.067;unit.rotation.y=-s*.18
+box(unit,black,0,0,0,.93,.319,.62);box(unit,0x08070b,0,0,.312,.865,.276,.014)
+for(let d of [-1,1])box(unit,0x403b39,d*.436,0,.327,.023,.24,.022)}
+for(let j=0;j<4;j++){let x=s*(.76+1.24*j)
+let up=new T.SpotLight(0xff391e,9,6,.45,.82,2);up.position.set(x,.71,-4.75);up.target.position.set(x,3,-5.9);scene.add(up,up.target)}
 box(hall,black,s*1.8,.82,.35,.96,.45,.65).rotation.x=-.38
 for(let j=0;j<3;j++){
 let x=s*(2+j*1.9),y=6.7,z=-1.8
@@ -60,45 +62,12 @@ lights.push(lamp(scene,s*3,3,-2,0xff3159,14,7))
 }
 lamp(scene,0,4,1,0xffcc8b,26,7)
 for(let z of [4,10,15])for(let s of [-1,1]){
-let x=s*4.9
-for(let j=0;j<3;j++){let a=1.45-j*.38,y=6.65-j*.42
+let x=s*4.75
+for(let j=0;j<3;j++){let a=1.45-j*.38,y=5.1-j*.36
 cyl(hall,gold,x,y,z,a,.12,a,60)
-for(let k=0;k<54;k++){let t=2*pi*k/54;cyl(hall,k%3?shine:cream,x+a*cos(t),y-.25,z+a*sin(t),.026,.42+.17*cos(t*9),.037,6)}}
-glow(hall,x,6,z,4);lamp(scene,x,4,z,0xff8844,18,7)}
-function person(x,y,z,angle,c,f,role){
-let p=group(hall,x,y,z);p.rotation.y=angle
-let sit=role=='guest'||role=='drums',mic=role=='sing',wait=role=='wait',skin=[0xe4a07b,0xab6041,0xffbc94][actors.length%3],hair=[0x1b0d12,0x491b16,0xcd8741,0x150d13][actors.length%4]
-let q=group(p,0,sit?.53:.91,0)
-actors.push({q,p,wait,z})
-for(let s of [-1,1]){
-let a=[s*.107,sit?.44:.47,sit?.38:.04]
-if(!f||sit){rod(p,f?skin:black,[s*.1,sit?.53:.9,0],a,.089);rod(p,f?skin:black,a,[s*.12,.08,a[2]-.03],.065);ball(p,black,s*.12,.058,a[2]+.05,.075,.055,.14)}
-}
-if(f&&!sit){cyl(p,c,0,.54,0,.176,.98,.34);cyl(p,gold,0,.07,0,.34,.018)}
-cyl(q,c,0,.254,0,f?.19:.244,.53,.16);ball(q,c,0,.465,0,f?.218:.263,.104,.148)
-cyl(q,gold,0,.04,0,.17,.035)
-cyl(q,skin,0,.59,0,.073,.2)
-ball(q,skin,0,.78,.025,.148,.195,.155)
-ball(q,hair,0,.863,-.02,.165,.146,.177)
-if(f){ball(q,hair,0,.68,-.109,.184,.278,.123);ball(q,hair,.034,1,-.08,.106);ball(q,0x890627,0,.716,.173,.038,.019,.011)}
-else {box(q,white,0,.422,.19,.11,.194,.02);box(q,black,0,.51,.21,.118,.046,.03)}
-for(let s of [-1,1]){
-ball(q,black,s*.06,.791,.17,.014,.009,.009)
-if(f)ball(q,shine,s*.153,.693,.04,.018,.05,.018)
-let a=[s*.29,.19,.14],b=[s*.27,.01,.36]
-if(mic&&s==1)b=[.053,.64,.313]
-if(mic&&s==-1)b=[-.53,.4,.32]
-if(wait&&s==1)b=[.42,.44,.37]
-if(sit)b=[s*.17,.29,.49]
-if(role=='guitar')b=s==1?[.48,.41,.31]:[-.17,.12,.32]
-rod(q,f?skin:c,[s*.19,.48,0],a,.065);rod(q,f?skin:c,a,b,.049);ball(q,skin,...b,.064)
-if(role=='drums')rod(q,white,b,[s*.37,.47,.75],.012)
-}
-if(mic){rod(q,black,[.08,.57,.38],[0,.713,.225],.028);ball(q,gold,0,.713,.225,.057)}
-if(wait){cyl(q,gold,.42,.52,.37,.267,.024);for(let i of [-1,1])glass(q,.42+i*.09,.54,.37)}
-if(role=='guitar'){
-ball(q,red,-.19,.12,.245,.245,.244,.065);ball(q,red,.04,.185,.245,.176,.183,.062);rod(q,gold,[0,.18,.25],[.79,.56,.25],.055);ball(q,black,-.12,.17,.31,.088,.088,.01)}
-}
+for(let k=0;k<54;k++){let t=2*pi*k/54;cyl(hall,k%3?gold:cream,x+a*cos(t),y-.25,z+a*sin(t),.026,.42+.17*cos(t*9),.037,6)}}
+glow(hall,x,4.6,z,3);lamp(scene,x,4,z,0xff8844,18,7)}
+const person=cast({hall,group,actors,ball,rod,cyl,box,gold,white,black,glass,soft:r.soft})
 function glass(p,x,y,z){cyl(p,gold,x,y+.08,z,.009,.16);cyl(p,cream,x,y+.175,z,.047,.11,.024);cyl(p,red,x,y+.18,z,.046,.068,.037)}
 person(0,.6,-.21,0,0xde102a,true,'sing')
 for(let x of [-2.25,-3.28])person(x,.6,-1.58,.25,gold,true,'sing')
@@ -115,7 +84,7 @@ function table(x,z){
 let p=group(hall,x,0,z)
 cyl(p,gold,0,.38,0,.085,.76,.19);cyl(p,gold,0,.05,0,.39,.08)
 cyl(p,gold,0,.765,0,.862,.078);cyl(p,0x281626,0,.82,0,.86,.06)
-cyl(p,gold,0,1,0,.024,.33);cyl(p,cream,0,1.21,0,.107,.2,.177);glow(p,0,1.23,0,1.45)
+cyl(p,gold,0,1,0,.024,.33);ball(p,gold,0,1.21,0,.175,.094,.175);cyl(p,cream,0,1.177,0,.17,.025);for(let i=0;i<12;i++){let a=i*2.4;ball(p,0x93021d,.29+.103*sin(a),1.01+.034*cos(4*a),.16+.084*cos(a),.048)};cyl(p,gold,.29,.918,.16,.093,.132);glow(p,0,1.23,0,1.45)
 for(let i=0;i<3;i++){
 let a=(i-1)*1.23-x*.047,u=sin(a),v=cos(a)
 glass(p,.55*u,.86,.55*v);cyl(p,white,.697*u,.86,.697*v,.127,.014)
@@ -135,9 +104,9 @@ function batch(p){
 let buckets={}
 for(let o of p.children.slice())if(o.isMesh&&o.geometry!=B&&o.geometry!=S&&o.geometry.type!='CylinderGeometry')continue;else if(o.isMesh){
 let k=o.geometry.id+'-'+o.material.id;(buckets[k]??=[]).push(o)}
-for(let a of Object.values(buckets))if(a.length>1){let m=new T.InstancedMesh(a[0].geometry,a[0].material,a.length);a.forEach((o,i)=>{o.updateMatrix();m.setMatrixAt(i,o.matrix);p.remove(o)});p.add(m)}
+for(let a of Object.values(buckets))if(a.length>1){let m=new T.InstancedMesh(a[0].geometry,a[0].material,a.length);a.forEach((o,i)=>{o.updateMatrix();m.setMatrixAt(i,o.matrix);p.remove(o)});m.castShadow=!m.material.isMeshBasicMaterial;m.receiveShadow=true;p.add(m)}
 }
-let moving=new Set(actors.flatMap(a=>[a.q,a.p]))
+let moving=new Set(actors.flatMap(a=>[a.q,a.p,a.h]))
 hall.updateMatrixWorld(true)
 let all=[]
 hall.traverse(o=>{if(o.isMesh)all.push(o)})
@@ -155,21 +124,21 @@ el.onpointerdown=e=>{drag=e;el.setPointerCapture(e.pointerId)}
 el.onpointermove=e=>{if(drag){dx+=(drag.clientX-e.clientX)*.004;dy=T.MathUtils.clamp(dy+(e.clientY-drag.clientY)*.003,-.68,.68);drag=e}}
 el.onpointerup=el.onpointercancel=()=>drag=null
 el.onwheel=e=>zoom=T.MathUtils.clamp(zoom-e.deltaY*.001,.8,2)
-onresize=()=>{cam.aspect=innerWidth/innerHeight;r.setPixelRatio(Math.min(1.6,devicePixelRatio));r.setSize(innerWidth,innerHeight)}
+onresize=()=>{cam.aspect=innerWidth/innerHeight;r.setPixelRatio(Math.min(2,devicePixelRatio));r.setSize(innerWidth,innerHeight)}
 onresize()
 tip.textContent='Потяните, чтобы осмотреться'
 setTimeout(()=>tip.textContent='',6500)
-let target=new V(0,2,-1);cam.position.set(0,2.65,11)
+let target=new V(0,2,-1);cam.position.set(0,1.61,10.3)
 function frame(ms){
 let t=ms/1000
-let [x,y,z,a,b,c]=[[0,2.65,11,0,2.37,-1],[.35,1.91,5,0,2.26,-1],[-6.2,2.03,5.3,-.5,2,-1],[.1,2.4,-1.8,0,1.9,7],[4.7*sin(t*.23),3.25+.83*cos(t*.23),8+3*cos(t*.23),0,2,-1]][mode]
+let [x,y,z,a,b,c]=[[0,1.61,10.3,0,2.04,-1],[.19,2.08,2.25,0,2.02,-.24],[-6.2,2.03,5.3,-.5,2,-1],[.1,2.4,-1.8,0,1.9,7],[4.7*sin(t*.23),3.25+.83*cos(t*.23),8+3*cos(t*.23),0,2,-1]][mode]
 cam.position.lerp(new V(x,y,z),.065);target.lerp(new V(a,b,c),.065);cam.lookAt(target);cam.rotateY(dx);cam.rotateX(dy)
-cam.fov=Math.min(91,49/Math.min(1,cam.aspect**.68));cam.zoom=zoom;cam.updateProjectionMatrix()
-actors.forEach(({q,p,wait,z},i)=>{q.rotation.z=.051*sin(3*t+i);q.rotation.x=.045*sin(t*4+i);if(wait){p.position.z=z+4.2*sin(t*.34+i);p.rotation.y=pi*(.5-.5*Math.tanh(9*cos(t*.34+i)))}})
+cam.fov=Math.min(91,(mode===0?36:mode===1?32:48)/Math.min(1,cam.aspect**.68));cam.zoom=zoom;cam.updateProjectionMatrix()
 fx=updateShow(t,tone)
+actors.forEach(({q,p,wait,z,h,mouth,role},i)=>{h.rotation.y=.126*sin(t*1.76+i);h.rotation.x=.055*cos(t*2+i);mouth.scale.y=.0018+(role=="sing"?fx.open*.009:0);q.rotation.z=.051*sin(3*t+i);q.rotation.x=.045*sin(t*4+i);if(wait){p.position.z=z+4.2*sin(t*.34+i);p.rotation.y=pi*(.5-.5*Math.tanh(9*cos(t*.34+i)))}})
 r.render(scene,cam);if(!r.soft)requestAnimationFrame(frame)}
 frame(0)
-if(r.soft){let refresh=()=>{cam.position.copy(new V(...[[0,2.65,11],[.35,1.91,5],[-6.2,2.03,5.3],[.1,2.4,-1.8],[4,4,9]][mode]));target.set(0,2,mode==3?7:-1);frame(performance.now())};window.addEventListener('click',refresh);window.addEventListener('pointerup',refresh);window.addEventListener('resize',refresh);window.addEventListener('wheel',refresh);setInterval(()=>{if(mode==4){cam.position.set(4.7*sin(performance.now()*.00023),3.7,8+3*cos(performance.now()*.00023));}if(!document.hidden)frame(performance.now())},125)}
+if(r.soft){let refresh=()=>{cam.position.copy(new V(...[[0,1.61,10.3],[.19,2.08,2.25],[-6.2,2.03,5.3],[.1,2.4,-1.8],[4,4,9]][mode]));target.set(0,2,mode==3?7:-1);frame(performance.now())};window.addEventListener('click',refresh);window.addEventListener('pointerup',refresh);window.addEventListener('resize',refresh);window.addEventListener('wheel',refresh);setInterval(()=>{if(mode==4){cam.position.set(4.7*sin(performance.now()*.00023),3.7,8+3*cos(performance.now()*.00023));}if(!document.hidden)frame(performance.now())},220)}
 function software(){
 let domElement=document.createElement('canvas'),ctx=domElement.getContext('2d'),w,h
 return {domElement,soft:true,setPixelRatio(){},setSize(x,y){domElement.width=w=x;domElement.height=h=y},render(root,camera){
@@ -186,6 +155,8 @@ if(Z< -10)return
 let X=w*(1+e[12]/Z)/2,Y=h*(1-e[13]/Z)/2
 if(obj.isSprite){if(Z>0)dots.push([X,Y,h*matrix.elements[0]/Z,mat.color.getStyle()]);return}
 let pos=g.attributes.position,idx=g.index.array
+if(g.type=='TubeGeometry')return
+if(g.attributes.color){if(Z>.1){let R=h*camera.projectionMatrix.elements[5]*.05/Z;list.push([Z,1,mat.color.getStyle(),X,Y,R*.86,R*1.14])}return}
 if(g==S||g.type=='CylinderGeometry'){
 if(Z<.05)return
 let a=matrix.elements,rad=h*camera.projectionMatrix.elements[5]*.5/Z,R=rad*Math.hypot(a[0],a[1],a[2]),H=rad*Math.hypot(a[4],a[5],a[6])

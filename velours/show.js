@@ -1,6 +1,7 @@
+import notes from './phrases.js'
 import * as T from './three.module.min.js'
 export function show({scene,r,hall,beams,box,mats,red,gold,cam}){
-const V=T.Vector3,low=innerWidth<750
+const V=T.Vector3,low=false
 if(!r.soft){
 r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.18
 r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap
@@ -26,7 +27,7 @@ box(hall,0x151219,s*4.85,.735,-.34,.57,.27,.54)
 box(hall,0x060607,s*4.85,.75,-.058,.29,.105,.04)
 let key=new T.SpotLight(0xffdfbe,s<0?129:68,14,.48,.68,2)
 key.position.set(s*3.6,6.6,3.55);key.target.position.set(0,1.56,-.44)
-key.castShadow=s<0||!low;key.shadow.mapSize.setScalar(low?512:1024);key.shadow.normalBias=.018;key.shadow.bias=-.00015
+key.castShadow=s<0||!low;key.shadow.mapSize.setScalar(low?1024:2048);key.shadow.normalBias=.018;key.shadow.bias=-.00015
 scene.add(key,key.target)
 let rim=new T.SpotLight(0xff984c,118,11,.59,.65,2)
 rim.position.set(s*2.9,5.6,-4.55);rim.target.position.set(s*1.25,1,-1);scene.add(rim,rim.target)
@@ -63,14 +64,18 @@ let clouds=Array.from({length:48},(_,i)=>{let o=new T.Sprite(new T.SpriteMateria
 let audio,fft,bins,url,burst=-20,start=0
 const track=new Audio(),music=document.querySelector('#music'),file=document.querySelector('#track'),fog=document.querySelector('#fog')
 fog.onclick=()=>{burst=performance.now()/1000}
-music.onclick=async()=>{if(!url){file.click();return}if(track.paused){await audio.resume();await track.play()}else track.pause()}
+track.loop=true;track.preload='metadata';track.src='./velours.mp3'
+function connect(){
+if(!audio){audio=new AudioContext();fft=audio.createAnalyser();fft.fftSize=2048;fft.smoothingTimeConstant=.65;bins=new Uint8Array(fft.frequencyBinCount);audio.createMediaElementSource(track).connect(fft).connect(audio.destination)}
+audio.resume()}
+music.onclick=async()=>{if(track.paused){connect();await track.play()}else track.pause()}
+document.querySelector('#local').onclick=()=>{if(url){track.pause();URL.revokeObjectURL(url);url=null;track.src='./velours.mp3';music.textContent='▶ Шоу';document.querySelector('#local').textContent='Мой трек'}else file.click()}
 music.oncontextmenu=e=>{e.preventDefault();file.click()}
 track.onplay=()=>music.textContent='Ⅱ Пауза'
-track.onpause=()=>music.textContent='▶ Трек'
+track.onpause=()=>music.textContent=url?'▶ Трек':'▶ Шоу'
 track.onerror=()=>{if(url)URL.revokeObjectURL(url);url=null;music.textContent='Другой файл'}
 file.onchange=async()=>{if(!file.files.length)return
-if(!audio){audio=new AudioContext();fft=audio.createAnalyser();fft.fftSize=2048;fft.smoothingTimeConstant=.65;bins=new Uint8Array(fft.frequencyBinCount);audio.createMediaElementSource(track).connect(fft).connect(audio.destination)}
-await audio.resume();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file.files[0]);track.src=url;await track.play()}
+connect();document.querySelector('#local').textContent='Вернуть шоу';if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file.files[0]);track.src=url;await track.play()}
 return function update(t,tone){
 let active=fft&&!track.paused,clock=active?track.currentTime:t
 let bass=.15+.22*Math.pow(Math.max(0,Math.cos(clock*Math.PI*3.2)),6),high=.27
@@ -93,5 +98,7 @@ o.position.set(s*(4.85-3.1*(1-Math.exp(-dt*.52))+.27*Math.sin(i+dt)),.8+.16*dt+.
 o.scale.setScalar(.23+Math.sqrt(dt)*1.12);o.material.rotation=i+dt*.24*s;o.material.opacity=.145*Math.sin(Math.PI*Math.pow(dt/8,.58))*(1-dt/8)
 o.material.color.set([0xffdbc3,0xff91ab,0x98caff][tone])
 })
-return {clouds,puff,bass}
+let open=0
+if(active){if(url)open=Math.min(1,high*2);else for(let [a,d] of notes)if(clock>=a&&clock<a+d)open=Math.min(1,(clock-a)*15,(a+d-clock)*10)}
+return {clouds,puff,bass,open}
 }}
