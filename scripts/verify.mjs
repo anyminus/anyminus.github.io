@@ -32,6 +32,9 @@ for(const locale of ['','en/']){
 }
 const english=await readFile(new URL('en/index.html',dir),'utf8');
 verifyLaunchLinks(english,3);
+for(const page of [html,english]){assert.ok(page.includes('id="landingAnalyticsConsent" type="checkbox"')&&page.includes('/assets/landing-analytics.js?v=1'));assert.ok(!/id="landingAnalyticsConsent"[^>]*checked/.test(page));}
+const telemetry=await readFile(new URL('assets/landing-analytics.js',dir),'utf8');
+assert.ok(telemetry.includes("if(!control.checked)return")&&telemetry.includes("credentials:'omit'")&&telemetry.includes("JSON.stringify({kind})")&&telemetry.includes("https://anyminus.ru"));
 assert.ok(english.includes('<html lang="en">')&&english.includes('rel="canonical" href="'+origin+'en/"')&&english.includes('href="/" lang="ru"')&&html.includes('href="/en/" lang="en"'));
 assert.ok(!english.includes('id="ambience"')&&!english.includes('/media/live/ru/')&&!english.includes('Матушка'));
 assert.ok(english.includes('data-live="/assets/media/live/en/share.mp4?v=clean1"'));
