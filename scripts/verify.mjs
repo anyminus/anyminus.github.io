@@ -28,10 +28,19 @@ assert.ok(!html.includes('/sing/'));
 for(const locale of ['','en/']){
  const legal=await readFile(new URL('terms/'+locale+'index.html',dir),'utf8');
  assert.ok(legal.includes('mailto:support@anyminus.ru?subject=') && !legal.includes('{{') && !legal.includes('<script'));
- for(const id of ['terms','rights','privacy','cookies','consent'])assert.ok(legal.includes('id="'+id+'"'));
+ for(const id of ['terms','rights','licensing','privacy','cookies','consent'])assert.ok(legal.includes('id="'+id+'"'));
 }
 const english=await readFile(new URL('en/index.html',dir),'utf8');
 verifyLaunchLinks(english,3);
+for (const [page, locale] of [[html, ''], [english, 'en/']]) {
+ const legal = await readFile(new URL('terms/'+locale+'index.html',dir),'utf8');
+ for (const id of ['rights','licensing']) {
+  assert.ok(page.includes('href="/terms/'+locale+'#'+id+'"'));
+  const section = legal.split('<section id="'+id+'">')[1].split('</section>')[0];
+  assert.ok(section.includes('mailto:support@anyminus.ru?subject='));
+  assert.ok(section.includes('href="#'+(id==='rights'?'licensing':'rights')+'"'));
+ }
+}
 for(const page of [html,english]){assert.ok(page.includes('id="landingAnalyticsConsent" type="checkbox"')&&page.includes('/assets/landing-analytics.js?v=1'));assert.ok(!/id="landingAnalyticsConsent"[^>]*checked/.test(page));}
 const telemetry=await readFile(new URL('assets/landing-analytics.js',dir),'utf8');
 assert.ok(telemetry.includes("if(!control.checked)return")&&telemetry.includes("credentials:'omit'")&&telemetry.includes("JSON.stringify({kind})")&&telemetry.includes("https://anyminus.ru"));
