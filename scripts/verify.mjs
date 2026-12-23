@@ -163,7 +163,7 @@ assert.equal(await readFile(new URL('brand.svg',dir),'utf8'),await readFile(new 
 console.log('Root Pages package verified: exact logo, assets, canonical metadata, website launch links and inline videos.');
 
 for(const page of [html,english]){
- assert.equal(page.split('id="metrikaConsent" type="checkbox">').length,origin===cloudflareOrigin?2:1);
- assert.equal(page.includes('/assets/metrika.js'),origin===cloudflareOrigin);
+ assert.ok(!page.includes('metrikaConsent'));
+ assert.equal(page.split('/assets/metrika.js?v=115422549').length,origin===cloudflareOrigin?2:1);
  assert.ok(!page.includes('mc.yandex.ru'));
 }

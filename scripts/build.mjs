@@ -39,9 +39,10 @@ await writeFile(new URL('en/index.html',dir),en.replaceAll(githubPromoOrigin+'so
 if(origin==='https://anyminus.ru/'){
  for(const locale of ['', 'en/']){
   const page=new URL(locale+'index.html',dir);
-  const label=locale?'Allow Yandex Metrica cookies and session replay (optional)':'Разрешить cookies Яндекс Метрики и запись сеанса Вебвизором (необязательно)';
-  const markup='<p><label><input id="metrikaConsent" type="checkbox"> '+label+'</label></p></footer><script defer src="/assets/metrika.js"></script>';
-  await writeFile(page,(await readFile(page,'utf8')).replace('</footer>',markup));
+  const notice=locale?'Yandex Metrica uses cookies and records sessions.':'Яндекс Метрика использует cookies и записывает сеансы Вебвизором.';
+  const footer='<p><a href="/terms/'+locale+'#cookies">'+notice+'</a></p></footer>';
+  const tag='<script defer src="/assets/metrika.js?v=115422549"></script>';
+  await writeFile(page,(await readFile(page,'utf8')).replace('</head>',tag+'</head>').replace('</footer>',footer));
  }
 }
 // Draft artwork uses the exact approved logo master. No fabricated screenshot; final artwork needs owner review.
