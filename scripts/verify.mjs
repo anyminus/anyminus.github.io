@@ -161,3 +161,9 @@ assert.ok(html.includes(`rel="canonical" href="${origin}"`));
 for(const [name,width,height] of [['banner-v1.jpg',1200,628],['story-v1.jpg',1080,1920]]){const m=await sharp(new URL(name,dir).pathname).metadata();assert.equal(m.format,'jpeg');assert.equal(m.width,width);assert.equal(m.height,height);assert.ok((await stat(new URL(name,dir))).size<1500000);}
 assert.equal(await readFile(new URL('brand.svg',dir),'utf8'),await readFile(new URL('../brand.svg',import.meta.url),'utf8'));
 console.log('Root Pages package verified: exact logo, assets, canonical metadata, website launch links and inline videos.');
+
+for(const page of [html,english]){
+ assert.equal(page.split('id="metrikaConsent" type="checkbox">').length,origin===cloudflareOrigin?2:1);
+ assert.equal(page.includes('/assets/metrika.js'),origin===cloudflareOrigin);
+ assert.ok(!page.includes('mc.yandex.ru'));
+}

@@ -36,6 +36,14 @@ await writeFile(new URL('index.html',dir),html);
 const en=await readFile(new URL('../en/index.html',import.meta.url),'utf8');
 await mkdir(new URL('en/',dir),{recursive:true});
 await writeFile(new URL('en/index.html',dir),en.replaceAll(githubPromoOrigin+'social-preview-v2.jpg',origin+'social-preview-v2.jpg').replaceAll('content="'+githubPromoOrigin+'en/"','content="'+origin+'en/"').replaceAll('href="'+githubPromoOrigin+'en/"','href="'+origin+'en/"').replaceAll('href="'+githubPromoOrigin+'"','href="'+origin+'"'));
+if(origin==='https://anyminus.ru/'){
+ for(const locale of ['', 'en/']){
+  const page=new URL(locale+'index.html',dir);
+  const label=locale?'Allow Yandex Metrica cookies and session replay (optional)':'Разрешить cookies Яндекс Метрики и запись сеанса Вебвизором (необязательно)';
+  const markup='<p><label><input id="metrikaConsent" type="checkbox"> '+label+'</label></p></footer><script defer src="/assets/metrika.js"></script>';
+  await writeFile(page,(await readFile(page,'utf8')).replace('</footer>',markup));
+ }
+}
 // Draft artwork uses the exact approved logo master. No fabricated screenshot; final artwork needs owner review.
 for(const [file,w,h,size,left,top] of [['banner-v1.jpg',1200,628,300,840,164],['story-v1.jpg',1080,1920,440,320,350]]){
  const vertical=h>w,mark=await sharp(brand).resize(size,size).png().toBuffer();
