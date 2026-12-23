@@ -27,15 +27,15 @@ for(const id of ['01','03','07','10']){
  await copyFile(new URL('../lessons/media/'+id+'.mp4',import.meta.url),new URL('media/'+id+'.mp4',assets));
 }
 await copyFile(new URL('../lessons/posters/07.jpg',import.meta.url),new URL('media/07-poster.jpg',assets));
+await publishLessons(dir);
 if(origin===githubPromoOrigin){
- await publishLessons(dir);
  await publishTutorials(dir);
 }
-html=html.replaceAll('href="'+githubPromoOrigin+'"','href="'+origin+'"').replaceAll('href="'+githubPromoOrigin+'en/"','href="'+origin+'en/"');
+html=html.replaceAll(githubPromoOrigin,origin);
 await writeFile(new URL('index.html',dir),html);
 const en=await readFile(new URL('../en/index.html',import.meta.url),'utf8');
 await mkdir(new URL('en/',dir),{recursive:true});
-await writeFile(new URL('en/index.html',dir),en.replaceAll(githubPromoOrigin+'social-preview-v2.jpg',origin+'social-preview-v2.jpg').replaceAll('content="'+githubPromoOrigin+'en/"','content="'+origin+'en/"').replaceAll('href="'+githubPromoOrigin+'en/"','href="'+origin+'en/"').replaceAll('href="'+githubPromoOrigin+'"','href="'+origin+'"'));
+await writeFile(new URL('en/index.html',dir),en.replaceAll(githubPromoOrigin,origin));
 if(origin==='https://anyminus.ru/'){
  for(const locale of ['', 'en/']){
   const page=new URL(locale+'index.html',dir);

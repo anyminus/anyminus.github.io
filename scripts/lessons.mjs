@@ -1,3 +1,4 @@
+import {getPromoOrigin,githubPromoOrigin} from './promo-origin.mjs';
 import {readFile,mkdir,copyFile,writeFile,stat} from 'node:fs/promises';
 const source=new URL('../lessons/',import.meta.url);
 const read=name=>readFile(new URL(name,source),'utf8');
@@ -19,7 +20,7 @@ export async function publishLessons(dir){
   }
   items.push('<li class="lesson"><a href="./'+media+tail+'" data-id="'+x.id+'" data-title="'+escape(x.title)+'" data-seconds="'+x.seconds+'" data-detail="'+escape(x.description)+'" data-category="'+x.category+'" data-poster="./'+poster+tail+'" data-keywords="'+escape(x.keywords||'')+'"><span class="lesson-no">'+x.id+'</span><span class="lesson-name">'+escape(x.title)+'</span><span class="lesson-category">'+topics[x.category]+'</span><span class="lesson-length">'+x.seconds+' с</span><span class="play-sign" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 3.5v9l7-4.5-7-4.5Z"/></svg></span></a></li>');
  }
- const html=(await read('template.html')).replace('@@LESSONS@@',items.join('\n'));
+ const html=(await read('template.html')).replaceAll(githubPromoOrigin,getPromoOrigin()).replace('@@LESSONS@@',items.join('\n'));
  await writeFile(new URL('index.html',dest),html);
  for(const filename of ['lessons.css','lessons.js'])await copyFile(new URL(filename,source),new URL(filename,dest));
 }

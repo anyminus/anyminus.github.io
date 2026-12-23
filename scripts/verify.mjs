@@ -98,12 +98,12 @@ const qa=JSON.parse(await readFile(new URL('../lessons/quality.json',import.meta
  }
  for(const file of ['style.css','legal.css','media/ink.ttf','media/Caveat-OFL.txt','media/Inter-LICENSE.txt','media/inter.woff2'])assert.ok((await stat(new URL(file,assets))).size>1000);
 }
-if(origin===githubPromoOrigin){
- expected.push('lessons','tutorials');
+{
+ expected.push('lessons');
  const path=new URL('lessons/',dir), text=await readFile(new URL('index.html',path),'utf8');
  assert.equal((text.match(/data-id="[0-9]{2}"/g)||[]).length,12);
  assert.ok(text.includes('id="lesson-video"')&&text.includes('playsinline preload="metadata"')&&!/\bautoplay(?:\s|=|>)/.test(text));
- assert.ok(text.includes('id="catalog-tools"')&&text.includes('id="find"')&&text.includes('<dialog')&&text.includes('data-edition="3"')&&text.includes('data-media-edition="4"')&&text.includes('id="start"')&&text.includes('https://anyminus.github.io/lessons/'));
+ assert.ok(text.includes('id="catalog-tools"')&&text.includes('id="find"')&&text.includes('<dialog')&&text.includes('data-edition="3"')&&text.includes('data-media-edition="4"')&&text.includes('id="start"')&&text.includes(origin+'lessons/') && text.includes(origin+'social-preview-v2.jpg'));
  assert.ok(text.includes('data-palette="anyminus"')&&text.includes('lessons.css?v=5'));
  const palette=await readFile(new URL('lessons.css',path),'utf8');
  for(const token of ['#FFB34D','#FF467D','#E92BE7','#8837F8','#251078','#090710','#101019'])assert.ok(palette.includes(token),token);
@@ -126,6 +126,9 @@ if(origin===githubPromoOrigin){
   assert.equal(poster.width,360);
   assert.equal(poster.height,640);
  }
+}
+if(origin===githubPromoOrigin){
+ expected.push("tutorials");
  const tutorials=new URL('tutorials/',dir), tutorialHtml=await readFile(new URL('index.html',tutorials),'utf8');
  verifyLaunchLinks(tutorialHtml,1);
  const catalogue=JSON.parse(await readFile(new URL('catalog.json',tutorials),'utf8'));
@@ -154,7 +157,12 @@ for(const [attr,url] of [
   ['property="og:image:secure_url"',origin+'social-preview-v2.jpg'],
   ['name="twitter:image"',origin+'social-preview-v2.jpg'],
 ])assert.ok(html.includes(`${attr} content="${url}"`),attr);
-if(origin!==githubPromoOrigin)assert.ok(!html.replaceAll(githubPromoOrigin+'lessons/','').includes(githubPromoOrigin));
+for(const page of [html,english]){
+ if(origin!==githubPromoOrigin)assert.ok(!page.includes(githubPromoOrigin));
+ for(const field of ['property="og:image"','property="og:image:secure_url"','name="twitter:image"']){
+  assert.ok(page.includes(field+' content="'+origin+'social-preview-v2.jpg"'));
+ }
+}
 for(const [k,v] of [['type','image/jpeg'],['width','1200'],['height','628']])assert.ok(html.includes(`property="og:image:${k}" content="${v}"`));
 assert.deepEqual(await readFile(new URL('social-preview-v2.jpg',dir)),await readFile(new URL('banner-v1.jpg',dir)));
 assert.ok(html.includes(`rel="canonical" href="${origin}"`));
