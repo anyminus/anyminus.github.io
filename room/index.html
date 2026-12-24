@@ -1,0 +1,127 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>AnyMinus · Ночная сессия</title>
+<style>
+body{margin:0;background:#160e24;color:white;font:15px system-ui;overflow:hidden}canvas{display:block;touch-action:none;cursor:grab}header,footer{position:fixed;left:5%;right:5%;display:flex;align-items:center;gap:10px}header{top:5%;font-weight:800;font-size:21px;letter-spacing:-1px;pointer-events:none}span{color:#ff81be}small{margin-left:auto;font:11px system-ui;letter-spacing:2px}footer{bottom:6%;justify-content:center}button,label{border:1px solid #fff4;color:white;background:#21182ddd;backdrop-filter:blur(16px);border-radius:28px;padding:13px 17px;font:600 14px system-ui;cursor:pointer}label{background:#fff;color:#26152e}button:hover,label:hover{border-color:#ff87ce}#msg{position:fixed;bottom:15%;width:100%;text-align:center;text-shadow:0 1px 5px black;pointer-events:none}
+</style>
+<header><span>〽</span> AnyMinus <small>●　NIGHT SESSION</small></header>
+<div id="msg">Поверните комнату пальцем</div>
+<footer><button id="pause" aria-label="Пауза">Ⅱ</button><label>Своя песня<input hidden id="file" type=file accept="audio/*,video/mp4"></label><button id="view">Вся комната</button></footer>
+<audio id="song" loop></audio>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const T=THREE,{sin,cos,PI}=Math,scene=new T.Scene,cam=new T.PerspectiveCamera(39,1,.05,60),canvas=document.createElement('canvas'),context=canvas.getContext('webgl2',{antialias:true})
+if(!context){msg.textContent='Для сцены нужен WebGL 2';throw Error('WebGL2')}
+const r=new T.WebGLRenderer({canvas,context})
+document.body.append(canvas)
+onresize=()=>{r.setPixelRatio(Math.min(devicePixelRatio,1.5));r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+onresize()
+scene.background=new T.Color(0x22132c)
+const skin=0xd98b69,hair=0x211526,black=0x151221,silver=0xbeb9cd,gold=0xffbc62,teal=0x087a86
+function put(p,o,x,y,z){p.add(o);o.position.set(x,y,z);return o}
+const group=(p,x,y,z)=>put(p,new T.Group,x,y,z)
+function mesh(p,g,c,x,y,z){return put(p,new T.Mesh(g,c.isMaterial?c:new T.MeshStandardMaterial({color:c,roughness:c===silver?.29:.67,metalness:c===silver?.46:.03})),x,y,z)}
+const sphere=new T.SphereGeometry(1,28,20),cube=new T.BoxGeometry
+function shape(g,p,c,x,y,z,a,b=a,d=a){let o=mesh(p,g,c,x,y,z);o.scale.set(a,b,d);return o}
+const ball=(...a)=>shape(sphere,...a),box=(...a)=>shape(cube,...a),lit=color=>new T.MeshBasicMaterial({color})
+function line(p,c,w,...pts){return mesh(p,new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(a=>new T.Vector3(...a))),28,w,10),c,0,0,0)}
+function light(c,i,x,y,z){return put(scene,new T.PointLight(c,i),x,y,z)}
+scene.add(new T.HemisphereLight(0xffdfef,0xcb99ff,1.25))
+light(0xffd6b1,16,-2,4,3);light(0x87afff,21,2,3,-1);light(0xff468e,15,-2,3,-1)
+box(scene,0x483046,0,2,-3.3,18,9,.2)
+box(scene,0x392136,0,-.11,0,20,.2,16)
+for(let i=-21;i<=21;i++)ball(scene,0x624264,i*.265,2.4,-3,.19,4,.23)
+for(let s of [-1,1]){
+box(scene,0x331f39,s*4.8,2,0,.2,8,12)
+box(scene,lit(s<0?0xff94aa:0x84eaff),s*2.15,2.4,-2.61,.045,5,.05)
+light(s<0?0xff5566:0x483cff,9,s*2.15,2.7,-2.4)
+let speaker=group(scene,s*3.35,1,-1.7)
+box(speaker,black,0,0,0,1.25,2,.8)
+for(let y of [-.32,.53]){
+let a=y<0?.46:.26
+ball(speaker,0x443650,0,y,.41,a,a,.07)
+ball(speaker,black,0,y,.47,a*.53,a*.53,.09)
+mesh(speaker,new T.TorusGeometry(a,.012,8,64),lit(0xf997cf),0,y,.49)}
+}
+const neon=lit(0xffcaba)
+for(let i=0;i<67;i++){
+let x=(i-33)*.13,y=3.56+.38*cos(x*1.6)
+ball(scene,neon,x,y,-2.42,.032)
+if(i%9===0)light(0xff9944,.68,x,y,-2.27)}
+box(scene,0x5c3047,0,.39,-.27,5,.76,1.92)
+for(let i=-2;i<=2;i++){
+ball(scene,0x873f61,i,.74,-.2,.73,.19,1)
+ball(scene,0x743257,i,1.15,-1,.76,.76,.31)}
+for(let s of [-1,1]){
+ball(scene,0x71304e,s*2.4,.95,-.2,.32,.38,1)
+ball(scene,s<0?0xd0794c:0x386483,s*1.82,1.26,-.46,.54,.49,.21).rotation.z=s*.48}
+box(scene,gold,-1.59,1.4,-1.65,.04,2.8,.04)
+mesh(scene,new T.CylinderGeometry(.28,.49,.58,48),lit(0xffd298),-1.59,2.45,-1.65)
+light(0xff9137,6,-1.59,2.25,-1.58)
+for(let i=1;i<=16;i++)ball(scene,new T.MeshBasicMaterial({color:0x100718,transparent:true,opacity:.075,depthWrite:false}),0,.003*i,0,2.4+i*.06,.001,1+i*.047)
+const body=group(scene,0,1,0),head=group(body,0,1.25,.04)
+ball(body,black,0,.34,0,.43,.65,.3)
+ball(body,skin,0,.69,0,.49,.19,.26)
+ball(body,skin,0,.91,0,.17,.35,.17)
+line(body,gold,.013,[-.27,.82,.1],[0,.58,.3],[.27,.82,.1])
+ball(body,gold,0,.58,.31,.045)
+ball(head,hair,0,0,-.18,.655,.746,.53)
+ball(head,skin,0,-.015,.035,.532,.613,.493)
+const eyes=[]
+for(let s of [-1,1]){
+ball(body,black,s*.29,-.01,.36,.25,.24,.63)
+ball(scene,black,s*.29,.54,.86,.206,.49,.21)
+ball(scene,0xe8cddf,s*.29,.15,1,.23,.15,.38)
+ball(head,skin,s*.51,-.1,.03,.095,.15,.08)
+mesh(head,new T.TorusGeometry(.117,.015,10,40),gold,s*.535,-.28,.19).rotation.y=s*.48
+let eye=group(head,s*.211,.008,.495)
+eyes.push(eye);eye.rotation.y=s*.38
+ball(eye,0xffeee0,0,0,0,.118,.074,.035)
+ball(eye,0x553229,0,0,.026,.067,.072,.028)
+ball(eye,black,0,0,.047,.046,.054,.014)
+ball(eye,lit(0xffffff),-.02,.031,.062,.015)
+line(eye,black,.012,[-s*.108,.008,.01],[0,.078,.013],[s*.109,.038,.009],[s*.131,.057,0])
+line(head,hair,.022,[s*.105,.192,.491],[s*.23,.208,.444],[s*.345,.148,.39])
+for(let i=0;i<6;i++){
+let x=s*(.555+i*.022),z=.26-i*.084
+line(head,i===1&&s<0?teal:hair,.092+i*.008,[s*.02,.58,.26-i*.06],[s*.32,.52,.345-i*.073],[x,.18,z],[x*.96,-.24,z],[x*1.14,-.58,z+.03],[x*.92,-.98,z+.13])}
+}
+ball(head,skin,0,-.12,.52,.052,.04,.045)
+let lips=group(head,0,-.26,.482)
+lips.rotation.x=.37
+ball(lips,0xad304d,0,0,0,.134,.078,.029)
+ball(lips,0x420f2a,0,0,.019,.106,.064,.023)
+ball(lips,0xffecdf,0,.035,.036,.082,.017,.007)
+ball(lips,0xf25a74,0,-.033,.037,.062,.019,.007)
+line(body,silver,.185,[-.46,.58,0],[-.65,.1,.1],[-.56,.04,.38],[-.2,.235,.65])
+let phone=group(body,-.115,.36,.72)
+phone.rotation.set(-.3,.25,-.16)
+box(phone,black,0,0,0,.29,.51,.051)
+for(let [x,y] of [[-.08,.19],[0,.14],[-.08,.1]])ball(phone,0x504760,x,y,.031,.034,.034,.016)
+for(let i=0;i<4;i++)ball(phone,skin,-.11,.006-i*.046,.034,.093,.027,.032).rotation.z=.21
+line(body,silver,.18,[.46,.56,0],[.81,.22,.11],[.92,.34,.28],[.77,.86,.35])
+ball(body,skin,.71,.99,.33,.1,.19,.09)
+for(let i=0;i<4;i++)ball(body,skin,.646+i*.045,1.125,.32,.026,.128,.03).rotation.z=.26
+for(let i=0;i<4;i++)mesh(body,new T.TorusGeometry(.15,.021,8,36),i===2?gold:silver,.78+i*.011,.83-i*.04,.35).rotation.x=1.56
+let angle=0,start,wide=0,zoom=0,playing=true,time=0,last=0,an,data
+canvas.onpointerdown=e=>{start=e.clientX;canvas.setPointerCapture(e.pointerId)}
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){angle=T.MathUtils.clamp(angle+(start-e.clientX)*.004,-.82,.82);start=e.clientX}}
+view.onclick=()=>{wide=1-wide;angle=0;view.textContent=wide?'Крупный план':'Вся комната'}
+setTimeout(()=>msg.textContent='',3600)
+function play(b){playing=b;pause.textContent=b?'Ⅱ':'▶';pause.ariaLabel=b?'Пауза':'Играть';if(song.src){if(b)song.play().catch(()=>msg.textContent='Не удалось открыть трек');else song.pause()}}
+pause.onclick=()=>play(!playing)
+file.onchange=()=>{if(!file.files.length)return
+if(!an){let ac=new AudioContext;an=ac.createAnalyser();an.fftSize=1024;data=new Uint8Array(an.frequencyBinCount);ac.createMediaElementSource(song).connect(an).connect(ac.destination);ac.resume()}
+if(song.src)URL.revokeObjectURL(song.src)
+song.src=URL.createObjectURL(file.files[0]);play(true)}
+function draw(now){
+let dt=Math.min(.06,(now-last)/1000);last=now;if(playing)time+=dt
+let t=time,v=Math.max(0,.39+.28*sin(14*t)+.25*sin(23*t)+.16*cos(7*t))
+if(an){an.getByteFrequencyData(data);v=0;for(let i=7;i<70;i++)v+=data[i]/9500}
+lips.scale.y=.25+1.12*v;lips.scale.x=.94+.09*sin(t*9)
+for(let eye of eyes)eye.scale.y=.04+.96*Math.min(1,12*(1-cos(t*1.88+1)))
+body.rotation.z=.063*sin(t*3);head.rotation.set(.095+.12*sin(t*2),.15*sin(t*1.6),.11*cos(t*3))
+zoom+=(wide-zoom)*(1-Math.exp(-dt*6))
+let d=Math.max(3.35+zoom*3.6,(2.39+zoom*5.25)/cam.aspect),y=1.92-.39*zoom,a=angle+.082*sin(t*.68)
+cam.position.set(d*sin(a),y+.24+.68*zoom,d*cos(a));cam.lookAt(0,y,0)
+r.render(scene,cam);requestAnimationFrame(draw)}
+draw(0)
+</script></html>
