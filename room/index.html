@@ -1,10 +1,21 @@
 <!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>AnyMinus · Ночная сессия</title>
 <style>
 body{margin:0;background:#160e24;color:white;font:15px system-ui;overflow:hidden}canvas{display:block;touch-action:none;cursor:grab}header,footer{position:fixed;left:5%;right:5%;display:flex;align-items:center;gap:10px}header{top:5%;font-weight:800;font-size:21px;letter-spacing:-1px;pointer-events:none}span{color:#ff81be}small{margin-left:auto;font:11px system-ui;letter-spacing:2px}footer{bottom:6%;justify-content:center}button,label{border:1px solid #fff4;color:white;background:#21182ddd;backdrop-filter:blur(16px);border-radius:28px;padding:13px 17px;font:600 14px system-ui;cursor:pointer}label{background:#fff;color:#26152e}button:hover,label:hover{border-color:#ff87ce}#msg{position:fixed;bottom:15%;width:100%;text-align:center;text-shadow:0 1px 5px black;pointer-events:none}
+
+header{top:max(22px,env(safe-area-inset-top))}footer{bottom:max(24px,env(safe-area-inset-bottom));gap:6px}
+#words{position:fixed;bottom:19%;left:5%;right:5%;font:bold clamp(20px,3vw,34px) system-ui;text-align:center;text-shadow:0 2px 9px black;pointer-events:none}
+#nextLine{font-size:.64em;opacity:.76;margin-top:6px}
+#seek{position:fixed;width:min(78%,470px);left:50%;transform:translateX(-50%);bottom:calc(max(24px,env(safe-area-inset-bottom)) + 53px);accent-color:#ff8dc5}
+#lrc{position:fixed;right:5%;top:11%;font-size:12px;padding:9px 14px;background:#1a102bbd;color:white}
+@media(max-width:480px){button,label{padding:13px 10px;font-size:12px}small{font-size:9px}}
+@media(max-height:500px){footer{bottom:6px}#seek{bottom:50px}header{top:8px}#words{bottom:22%}}
 </style>
 <header><span>〽</span> AnyMinus <small>●　NIGHT SESSION</small></header>
 <div id="msg">Поверните комнату пальцем</div>
-<footer><button id="pause" aria-label="Пауза">Ⅱ</button><label>Своя песня<input hidden id="file" type=file accept="audio/*,video/mp4"></label><button id="view">Вся комната</button></footer>
+<label id="lrc" hidden>＋ Текст LRC<input hidden type=file id="lyrics" accept=".lrc,text/plain"></label>
+<div id="words"><div id="currentLine"></div><div id="nextLine"></div></div>
+<input type=range id=seek hidden min=0 step=.05 aria-label="Позиция песни">
+<footer><button id="cinema">Кино</button><button id="pause" aria-label="Пауза">Ⅱ</button><label>Своя песня<input hidden id="file" type=file accept="audio/*,video/mp4"></label><button id="view">Вся комната</button></footer>
 <audio id="song" loop></audio>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
@@ -57,6 +68,18 @@ box(scene,gold,-1.59,1.4,-1.65,.04,2.8,.04)
 mesh(scene,new T.CylinderGeometry(.28,.49,.58,48),lit(0xffd298),-1.59,2.45,-1.65)
 light(0xff9137,6,-1.59,2.25,-1.58)
 for(let i=1;i<=16;i++)ball(scene,new T.MeshBasicMaterial({color:0x100718,transparent:true,opacity:.075,depthWrite:false}),0,.003*i,0,2.4+i*.06,.001,1+i*.047)
+// Stage microphone on a boom
+const mic=group(scene,-.42,1.76,.76)
+mic.rotation.z=.82;mic.rotation.x=-.44
+mesh(mic,new T.CylinderGeometry(.076,.056,.47,32),black,0,-.28,0)
+ball(mic,0x514b63,0,0,0,.108,.13,.108)
+for(let i=-9;i<=9;i++)mesh(mic,new T.TorusGeometry(.108*Math.sqrt(1-i*i/100),.003,5,28),silver,0,i*.013,0).rotation.x=PI/2
+for(let y of [-.11,-.15,-.44])mesh(mic,new T.CylinderGeometry(.078,.078,.017,28),y===-.15?lit(0x65ffff):gold,0,y,0)
+line(scene,black,.026,[-.98,0,1.24],[-.98,1.14,1.24],[-.9,1.29,1.15],[-.67,1.55,.89])
+ball(scene,black,-.67,1.55,.89,.075)
+const rim=light(0xff398d,4,-1.2,2.4,-.54),blue=light(0x22aaff,5,1.4,1.6,-.64)
+let bars=[]
+for(let i=-16;i<=16;i++)bars.push(box(scene,lit(i<0?0xff8ad1:0x84eaff),i*.097,2.51,-2.61,.045,.2,.04))
 const body=group(scene,0,1,0),head=group(body,0,1.25,.04)
 ball(body,black,0,.34,0,.43,.65,.3)
 ball(body,skin,0,.69,0,.49,.19,.26)
@@ -101,26 +124,50 @@ line(body,silver,.18,[.46,.56,0],[.81,.22,.11],[.92,.34,.28],[.77,.86,.35])
 ball(body,skin,.71,.99,.33,.1,.19,.09)
 for(let i=0;i<4;i++)ball(body,skin,.646+i*.045,1.125,.32,.026,.128,.03).rotation.z=.26
 for(let i=0;i<4;i++)mesh(body,new T.TorusGeometry(.15,.021,8,36),i===2?gold:silver,.78+i*.011,.83-i*.04,.35).rotation.x=1.56
+let auto=false,lines=[],active=-2
+function movie(b){auto=b;cinema.style.background=b?'#a02f75':'';cinema.setAttribute('aria-pressed',b)}
+cinema.onclick=()=>movie(!auto)
+song.onloadedmetadata=()=>{seek.hidden=lrc.hidden=false;seek.max=song.duration}
+seek.oninput=()=>song.currentTime=+seek.value
+lyrics.onchange=async()=>{
+ if(!lyrics.files.length)return
+ lines=[]
+ for(let row of (await lyrics.files[0].text()).split(/\r?\n/)){
+  let words=row.replace(/\[[^\]]+\]/g,'').trim()
+  for(let m of row.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g))lines.push([60*m[1]+Number(m[2]),words])
+ }
+ lines.sort((a,b)=>a[0]-b[0]);active=-2
+ msg.textContent=lines.length?'':'В файле нет таймкодов LRC'
+}
 let angle=0,start,wide=0,zoom=0,playing=true,time=0,last=0,an,data
-canvas.onpointerdown=e=>{start=e.clientX;canvas.setPointerCapture(e.pointerId)}
+canvas.onpointerdown=e=>{movie(false);start=e.clientX;canvas.setPointerCapture(e.pointerId)}
 canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){angle=T.MathUtils.clamp(angle+(start-e.clientX)*.004,-.82,.82);start=e.clientX}}
-view.onclick=()=>{wide=1-wide;angle=0;view.textContent=wide?'Крупный план':'Вся комната'}
+view.onclick=()=>{movie(false);wide=wide<.5?1:0;angle=0;view.textContent=wide?'Крупный план':'Вся комната'}
 setTimeout(()=>msg.textContent='',3600)
 function play(b){playing=b;pause.textContent=b?'Ⅱ':'▶';pause.ariaLabel=b?'Пауза':'Играть';if(song.src){if(b)song.play().catch(()=>msg.textContent='Не удалось открыть трек');else song.pause()}}
 pause.onclick=()=>play(!playing)
 file.onchange=()=>{if(!file.files.length)return
 if(!an){let ac=new AudioContext;an=ac.createAnalyser();an.fftSize=1024;data=new Uint8Array(an.frequencyBinCount);ac.createMediaElementSource(song).connect(an).connect(ac.destination);ac.resume()}
-if(song.src)URL.revokeObjectURL(song.src)
+lines=[];active=-2;msg.textContent="";lyrics.value="";if(song.src)URL.revokeObjectURL(song.src)
 song.src=URL.createObjectURL(file.files[0]);play(true)}
 function draw(now){
 let dt=Math.min(.06,(now-last)/1000);last=now;if(playing)time+=dt
 let t=time,v=Math.max(0,.39+.28*sin(14*t)+.25*sin(23*t)+.16*cos(7*t))
 if(an){an.getByteFrequencyData(data);v=0;for(let i=7;i<70;i++)v+=data[i]/9500}
+if(song.src){
+ seek.value=song.currentTime
+ let j=lines.findIndex(x=>x[0]>song.currentTime)
+ j=(j<0?lines.length:j)-1
+ if(active!==j){active=j;currentLine.textContent=lines[j]?.[1]||'';nextLine.textContent=lines[j+1]?.[1]||''}
+}
+rim.intensity=2+v*9;blue.intensity=3+v*6
+bars.forEach((bar,i)=>bar.scale.y=.035+.49*(an?data[3+i*2]/255:v*(.5+.5*cos(t*5+i*.67))))
+if(auto){angle=.53*sin(t*.4);wide=.5-.5*cos(t*.46);view.textContent='Ракурс'}
 lips.scale.y=.25+1.12*v;lips.scale.x=.94+.09*sin(t*9)
 for(let eye of eyes)eye.scale.y=.04+.96*Math.min(1,12*(1-cos(t*1.88+1)))
 body.rotation.z=.063*sin(t*3);head.rotation.set(.095+.12*sin(t*2),.15*sin(t*1.6),.11*cos(t*3))
 zoom+=(wide-zoom)*(1-Math.exp(-dt*6))
-let d=Math.max(3.35+zoom*3.6,(2.39+zoom*5.25)/cam.aspect),y=1.92-.39*zoom,a=angle+.082*sin(t*.68)
+let d=Math.max(3.65+zoom*3.6,(2.39+zoom*5.25)/cam.aspect),y=1.92-.39*zoom,a=angle+.082*sin(t*.68)
 cam.position.set(d*sin(a),y+.24+.68*zoom,d*cos(a));cam.lookAt(0,y,0)
 r.render(scene,cam);requestAnimationFrame(draw)}
 draw(0)
