@@ -70,7 +70,7 @@ light(0xff9137,6,-1.59,2.25,-1.58)
 for(let i=1;i<=16;i++)ball(scene,new T.MeshBasicMaterial({color:0x100718,transparent:true,opacity:.075,depthWrite:false}),0,.003*i,0,2.4+i*.06,.001,1+i*.047)
 // Stage microphone on a boom
 const mic=group(scene,-.42,1.76,.76)
-mic.rotation.z=.82;mic.rotation.x=-.44
+mic.rotation.z=-.82;mic.rotation.x=-.44
 mesh(mic,new T.CylinderGeometry(.076,.056,.47,32),black,0,-.28,0)
 ball(mic,0x514b63,0,0,0,.108,.13,.108)
 for(let i=-9;i<=9;i++)mesh(mic,new T.TorusGeometry(.108*Math.sqrt(1-i*i/100),.003,5,28),silver,0,i*.013,0).rotation.x=PI/2

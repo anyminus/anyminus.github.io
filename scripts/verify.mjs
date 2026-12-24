@@ -9,7 +9,12 @@ assert.equal(getPromoOrigin('github-pages'),githubPromoOrigin);
 assert.equal(getPromoOrigin('cloudflare-pages'),cloudflareOrigin);
 for(const bad of ['', '__proto__', 'https://other.invalid/', 'CLOUDFLARE-PAGES'])assert.throws(()=>getPromoOrigin(bad),/ANYMINUS_PROMO_TARGET/);
 const dir=new URL('../dist/',import.meta.url);
-const expected=['.nojekyll','banner-v1.jpg','brand.svg','index.html','assets','terms','404.html','social-preview-v2.jpg','story-v1.jpg','en'];
+assert.deepEqual(await readdir(new URL('room/',dir)),['index.html']);
+const roomPage=await readFile(new URL('room/index.html',dir),'utf8');
+assert.ok(roomPage.includes("getContext('webgl2'"));
+assert.ok(roomPage.includes('new T.WebGLRenderer'));
+assert.ok(!roomPage.includes('data:audio/'));
+const expected=['room','.nojekyll','banner-v1.jpg','brand.svg','index.html','assets','terms','404.html','social-preview-v2.jpg','story-v1.jpg','en'];
 function verifyLaunchLinks(html,count){
  const links=Array.from(html.matchAll(/href="(https:\/\/t\.me\/anyminusbot[^"]*)"/g),m=>m[1]);
  assert.deepEqual(links.filter(url=>url!=='https://t.me/anyminusbot?start=support'),
