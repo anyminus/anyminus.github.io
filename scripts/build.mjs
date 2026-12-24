@@ -19,6 +19,7 @@ for(const [attr,path] of canonicalFields){
  if(html.split(from).length!==2)throw new Error(`Expected one promo metadata field: ${attr}`);
  html=html.replace(from,`${attr}="${origin}${path}"`);
 }
+await cp(new URL('../room/',import.meta.url),new URL('room/',dir),{recursive:true});
 await cp(new URL('../terms/',import.meta.url),new URL('terms/',dir),{recursive:true});
 const assets=new URL('assets/',dir);
 await cp(new URL('../assets/',import.meta.url),assets,{recursive:true});
