@@ -52,6 +52,14 @@
 .amTour[data-step=tune] .tourPhone {width:83%;top:auto;bottom:2%}
 .amTour[data-step=favourite] .tourPhone {top:2%;width:min(60%,32dvh)}
 .amTourLaunch {color:inherit;background:transparent;border:none;font:inherit;font-size:14px;cursor:pointer;min-height:44px;width:100%;text-align:center}
+
+dialog.amTour {touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;outline:none}
+.amTour .tourStage {cursor:grab}
+.amTour .tourStage:active {cursor:grabbing}
+.amTour .tourStage button {cursor:pointer}
+.amTour[lang=en]:is([data-step=favourite],[data-step=effects]) .tourPhone {top:auto;bottom:6%;width:61%}
+.amTour[lang=en][data-step=effects] .tourPhone {top:5%;bottom:auto}
+.amTour[lang=en][data-step=create] .tourPhone {top:7%;bottom:auto}
 </style><body><script>const steps = [
  ['search','Что споём сегодня?','Введите название песни или имя артиста. Откройте нужную версию трека.',
  'What will you sing?','Search by song or artist, then open the version you want to sing.'],
@@ -64,11 +72,11 @@
  ['tune','Подберите тональность','Кнопкой «−» опустите тональность, а кнопкой «+» поднимите. Снизьте скорость, чтобы разучить сложный куплет.',
  'Find your key','Tap − to lower the key or + to raise it. Slow the song down to practise a tricky verse.'],
  ['favourite','Соберите любимые песни','Нажмите сердечко на карточке трека, чтобы добавить его в «Любимое». Кнопка вверху справа отправит ссылку друзьям.',
- 'Save your favourites','Tap the heart on a song to add it to Favourites. Use the share button at the top right to send a link to friends.'],
+ 'Save your favourites','Tap the heart on a song to add it to Favourites. Use the share button next to the heart to send a link to friends.'],
  ['camera','Запишите выступление','Нажмите «Записать видео» в плеере. Разрешите доступ к камере и микрофону, проверьте кадр и нажмите красную кнопку.',
  'Record a performance','Tap Record video in the player. Allow camera and microphone access, check the framing and tap the red button.'],
  ['effects','Добавьте объём','Откройте настройки звука в режиме записи. Добавьте немного реверберации для объёма или эхо для повтора фраз.',
- 'Shape your sound','Open sound settings in recording mode. Add a little reverb for depth or use echo to repeat the ends of phrases.'],
+ 'Shape your sound','Open sound settings in recording mode. Adjust the volume of your voice and backing track separately, or turn on lyrics for the video.'],
  ['save','Сохраните лучший дубль','Посмотрите запись, сохраните видео на устройство или нажмите «Поделиться», чтобы отправить его друзьям.',
  'Keep your best take','Watch the recording, save the video to your device or tap Share to send it to friends.']
 ]
@@ -89,7 +97,7 @@ function showTour(language, findSong, base) {
  <div class="tourBody">
    <div aria-live="polite" aria-atomic="true"><h2 id="tourTitle"></h2><p></p></div>
    <div class="tourDots"></div>
-   <button class="tourAction"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></svg>${t('Найти песню','Find a song')}</button>
+   <button class="tourAction"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg>${t('Спеть караоке','Sing a song')}</button>
  </div>`
  const get = selector => dialog.querySelector(selector)
  const video = get('video')
@@ -110,7 +118,8 @@ function showTour(language, findSong, base) {
    get('p').textContent = t(body,enBody)
    dots.forEach((dot,j) => dot.setAttribute('aria-current',String(j===index)))
    video.pause()
-   const clip = id==='tune'?'mix':id==='favourite'?'create':id
+   const english = {create:'create',camera:'camera',effects:'effects',save:'share'}
+   const clip = !ru ? 'en/'+(english[id] || 'player') : id==='tune'?'mix':id==='favourite'?'create':id
    video.src = base+'tour/'+clip+'.mp4'
    video.setAttribute('aria-label',t(title,enTitle))
    dialog.dataset.step = id
@@ -127,13 +136,26 @@ function showTour(language, findSong, base) {
    }
  }
  let start
- dialog.ontouchstart = e => { start = e.touches.length===1 ? e.touches[0] : null }
- dialog.ontouchend = e => {
-   if (!start) return
-   const dx = e.changedTouches[0].clientX-start.clientX
-   if (Math.abs(dx)>45 && Math.abs(dx)>1.5*Math.abs(e.changedTouches[0].clientY-start.clientY)) render(index+(dx<0?1:-1))
-   start = null
- }
+ let ignoreClickUntil = 0
+ dialog.addEventListener('pointerdown', e => {
+   start = e.isPrimary && e.button===0 ? {x:e.clientX,y:e.clientY,id:e.pointerId}:null
+   if(start && e.target.setPointerCapture) e.target.setPointerCapture(e.pointerId)
+ })
+ dialog.addEventListener('pointercancel',()=>{start=null})
+ dialog.addEventListener('pointerup',e=>{
+   if(!start || e.pointerId!==start.id) return
+   const dx=e.clientX-start.x, dy=e.clientY-start.y
+   start=null
+   if(Math.abs(dx)<32 || Math.abs(dx)<1.35*Math.abs(dy)) return
+   ignoreClickUntil=performance.now()+320
+   render(index+(dx<0?1:-1))
+ })
+ dialog.addEventListener('click',e=>{
+   if(e.detail && performance.now()<ignoreClickUntil){
+     e.preventDefault()
+     e.stopImmediatePropagation()
+   }
+ },true)
  document.body.append(dialog)
  dialog.showModal()
  dialog.focus({preventScroll:true})
@@ -145,13 +167,13 @@ function showTour(language, findSong, base) {
    lang.textContent = t('EN','RU')
    get('.tourBack').setAttribute('aria-label',t('Назад','Previous'))
    get('.tourNext').setAttribute('aria-label',t('Далее','Next'))
-   get('.tourAction').lastChild.nodeValue = t('Найти песню','Find a song')
+   get('.tourAction').lastChild.nodeValue = t('Спеть караоке','Sing a song')
    dots.forEach((dot,i)=>dot.setAttribute('aria-label',(i+1)+' / '+steps.length+' '+steps[i][ru?1:3]))
    get('h2').textContent = steps[index][ru?1:3]
    get('p').textContent = steps[index][ru?2:4]
    video.setAttribute('aria-label',get('h2').textContent)
  }
- lang.onclick=()=>{ru=!ru;translate()}
+ lang.onclick=()=>{ru=!ru;translate();render(index)}
  translate()
  render(0)
 }
