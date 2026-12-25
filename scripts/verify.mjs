@@ -21,7 +21,9 @@ function verifyLaunchLinks(html,count){
    Array(count).fill('https://t.me/anyminusbot?startapp=website'));
 }
 const html=await readFile(new URL('index.html',dir),'utf8');
-verifyLaunchLinks(html,3);
+verifyLaunchLinks(html,6);
+assert.equal((html.match(/class="am-copy"/g)||[]).length,6);
+assert.equal((html.match(/class="am-frame"/g)||[]).length,6);
 assert.ok(html.includes('href="https://t.me/anyminusbot?start=support"'));
 assert.ok(!html.includes('promo.js') && !html.includes('autoplay'));
 for(const match of html.matchAll(/(?:href|src)="(\/[^"]+)"/g)){
