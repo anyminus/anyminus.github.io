@@ -32,9 +32,6 @@
 .amTour button svg {display:block;flex:none}
 .amTour button:active {transform:scale(.94)}
 @media(hover:hover){.amTour button:hover {filter:brightness(1.13)}}
-.amTour .tourNext,.amTour .tourBack {top:calc(50% - 22px)}
-.amTour .tourNext {right:calc(9% - 22px)}
-.amTour .tourBack {left:calc(9% - 22px)}
 .amTour .tourLang {right:calc(9% - 22px);bottom:10px;font:650 13px/1 system-ui}
 .amTour .tourBody {padding:20px 20px 18px}
 .amTour h2 {margin:0;font:bold 21px/1.22 system-ui;letter-spacing:-.45px;text-wrap:balance}
@@ -91,8 +88,6 @@ function showTour(language, findSong, base) {
  dialog.innerHTML = `
  <div class="tourStage">
    <div class="tourPhone"><video autoplay muted playsinline loop disablepictureinpicture></video></div>
-   <button class="tourBack" aria-label="${t('Назад','Previous')}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-   <button class="tourNext" aria-label="${t('Далее','Next')}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
  </div>
  <div class="tourBody">
    <div aria-live="polite" aria-atomic="true"><h2 id="tourTitle"></h2><p></p></div>
@@ -112,7 +107,11 @@ function showTour(language, findSong, base) {
    return dot
  })
  function render(i) {
-   index = (i+steps.length)%steps.length
+   index = Math.max(0,Math.min(i,steps.length-1))
+   const last = index===steps.length-1
+   const action = get('.tourAction')
+   action.querySelector('svg').style.display = last ? 'block' : 'none'
+   action.lastChild.nodeValue = last ? t('Спеть караоке','Sing a song') : t('Далее','Next')
    const [id,title,body,enTitle,enBody] = steps[index]
    get('h2').textContent = t(title,enTitle)
    get('p').textContent = t(body,enBody)
@@ -125,10 +124,10 @@ function showTour(language, findSong, base) {
    dialog.dataset.step = id
    void video.play().catch(()=>{})
  }
- get('.tourBack').onclick = () => render(index-1)
- get('.tourNext').onclick = () => render(index+1)
  dialog.oncancel = event => event.preventDefault()
- get('.tourAction').onclick = () => { findSong() }
+ get('.tourAction').onclick = () => {
+   if(index < steps.length-1) return render(index+1)
+   findSong() }
  dialog.onkeydown = e => {
    if (e.key==='ArrowRight' || e.key==='ArrowLeft') {
      e.preventDefault()
@@ -165,9 +164,6 @@ function showTour(language, findSong, base) {
  function translate(){
    dialog.lang = ru?'ru':'en'
    lang.textContent = t('EN','RU')
-   get('.tourBack').setAttribute('aria-label',t('Назад','Previous'))
-   get('.tourNext').setAttribute('aria-label',t('Далее','Next'))
-   get('.tourAction').lastChild.nodeValue = t('Спеть караоке','Sing a song')
    dots.forEach((dot,i)=>dot.setAttribute('aria-label',(i+1)+' / '+steps.length+' '+steps[i][ru?1:3]))
    get('h2').textContent = steps[index][ru?1:3]
    get('p').textContent = steps[index][ru?2:4]
