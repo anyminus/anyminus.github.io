@@ -1,6 +1,6 @@
 'use strict';
-const english=document.documentElement.lang==='en';
-const text=(ru,en)=>english?en:ru;
+let english=document.documentElement.lang!=='ru';
+const words=()=>window.amWords();
 const $=q=>document.querySelector(q), all=q=>[...document.querySelectorAll(q)];
 const hero=$('.hero'),header=$('header'),menu=$('#burger'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
 function toggleMenu(on){
@@ -8,7 +8,7 @@ function toggleMenu(on){
   menu.setAttribute('aria-expanded',on);
 }
 menu.onclick=()=>toggleMenu(!header.classList.contains('open'));
-document.addEventListener('click',e=>{if(!menu.contains(e.target))toggleMenu(false)});
+document.addEventListener('click',e=>{if(!menu.contains(e.target)&&!e.target.closest("#languages"))toggleMenu(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&header.classList.contains('open')){toggleMenu(false);menu.focus()}});
 
 const pin=$('.pin'),story=$('.story'),device=$('.device'),short=matchMedia('(max-height:620px)');
@@ -76,7 +76,7 @@ $('.deck').onpointerup=e=>{
 const dialog=$('dialog'),film=$('dialog video');
 for(const button of all('[data-lesson]'))button.onclick=()=>{
   stopSound();
-  $('#demoTitle').textContent={'01':text('Микшер','Mixer'),'03':text('Создание караоке','Song demo'),'07':text('Запись видео','Record video'),'10':text('Сохранение клипа','Save video')}[button.dataset.lesson];
+  $('#demoTitle').textContent={'01':words().mixer,'03':words().create,'07':words().record,'10':words().save}[button.dataset.lesson];
   $('#error').hidden=true;film.hidden=false;film.removeAttribute('style');
   dialog.showModal();film.src='/assets/media/'+(english?'live/en/'+(['01','03'].includes(button.dataset.lesson)?'player':button.dataset.lesson==='10'?'share':'camera'):button.dataset.lesson)+'.mp4'+(english&&!['01','03'].includes(button.dataset.lesson)?'?v=clean1':'');film.load();
   film.play().catch(()=>{});
@@ -93,7 +93,7 @@ function settings(){
   controls.forEach((s,i)=>{
     const pct=(s.value-s.min)/(s.max-s.min)*100;
     s.style.setProperty('--v',pct+'%');
-    const label=i===2?(s.value>0?'+':'')+s.value+' '+(english?(Math.abs(s.value)===1?'semitone':'semitones'):['полутонов','полутон','полутона','полутона','полутона','полутонов'][Math.abs(s.value)]):i===3?(s.value/100).toLocaleString(english?'en':'ru')+'×':s.value+'%';
+    const label=i===2?(s.value>0?'+':'')+s.value+' '+(english?(document.documentElement.lang==='en'&&Math.abs(s.value)===1?'semitone':words().semitone):['полутонов','полутон','полутона','полутона','полутона','полутонов'][Math.abs(s.value)]):i===3?(s.value/100).toLocaleString(document.documentElement.lang)+'×':s.value+'%';
     s.previousElementSibling.querySelector('output').value=label;
     s.setAttribute('aria-valuetext',label);
   });
@@ -144,7 +144,7 @@ function tick(){
 }
 function status(){
   $('#listen').setAttribute('aria-pressed',!!mode);
-  $('#listen').setAttribute('aria-label',mode?text('Приостановить пример','Pause demo'):text('Включить пример','Play demo'));
+  $('#listen').setAttribute('aria-label',mode?words().pause:words().demo);
 }
 function stopSound(){
   if(!mode)return;
@@ -161,7 +161,7 @@ async function toggleSound(){
     mode='music';master=ac.createGain();master.gain.value=.64;analyser=ac.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=.72;levels=new Uint8Array(analyser.frequencyBinCount);master.connect(analyser).connect(ac.destination);
     band=ac.createGain();singer=ac.createGain();band.connect(master);singer.connect(master);
     settings();status();beat=0;next=ac.currentTime+.03;tick();clock=setInterval(tick,42);
-  }catch{stopSound();$('.transport small').textContent=text('Звук недоступен в этом браузере','Sound unavailable in this browser')}
+  }catch{stopSound();$('.transport small').textContent=words().error}
 }
 $('#listen').onclick=toggleSound;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSound()});
@@ -346,3 +346,9 @@ if(!reduce.matches){
  }),{threshold:.12});
  all('.record .copy,.deck,.desk,#more details,.outro h2').forEach(el=>enter.observe(el));
 }
+
+
+document.addEventListener('anyminus-language',()=>{
+ english=document.documentElement.lang!=='ru';
+ toggleMenu(false);settings();status();
+});

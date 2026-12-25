@@ -38,7 +38,18 @@ for(const locale of ['','en/']){
  for(const id of ['terms','rights','licensing','privacy','cookies','consent'])assert.ok(legal.includes('id="'+id+'"'));
 }
 const english=await readFile(new URL('en/index.html',dir),'utf8');
-verifyLaunchLinks(english,3);
+verifyLaunchLinks(english,6);
+for(const code of ['id','ms','th','fil','vi']){
+ expected.push(code);
+ const page=await readFile(new URL(code+'/index.html',dir),'utf8');
+ verifyLaunchLinks(page,6);
+ assert.equal((page.match(/class="am-copy"/g)||[]).length,6);
+ assert.ok(page.includes('<html lang="'+code+'">')&&page.includes('rel="canonical" href="'+origin+code+'/"'));
+ assert.ok(!page.includes('{{')&&!page.includes('/live/ru/'));
+ assert.deepEqual(page.match(/data-live="[^"]+"/g),english.match(/data-live="[^"]+"/g));
+ assert.equal(page.includes('/assets/metrika.js?v=115422549'),origin===cloudflareOrigin);
+}
+assert.equal((english.match(/class="am-copy"/g)||[]).length,6);
 for (const [page, locale] of [[html, ''], [english, 'en/']]) {
  const legal = await readFile(new URL('terms/'+locale+'index.html',dir),'utf8');
  for (const id of ['rights','licensing']) {
@@ -182,3 +193,4 @@ for(const page of [html,english]){
  assert.equal(page.split('/assets/metrika.js?v=115422549').length,origin===cloudflareOrigin?2:1);
  assert.ok(!page.includes('mc.yandex.ru'));
 }
+await import('./test-languages.mjs');

@@ -1,7 +1,7 @@
 // First-party, optional aggregate landing measurement. Never send identifiers or URLs.
 (()=>{
  const origin=location.origin;
- if(!['https://anyminus.github.io','https://anyminus.ru'].includes(origin)||!['/','/en/'].includes(location.pathname))return;
+ if(!['https://anyminus.github.io','https://anyminus.ru'].includes(origin)||!['/','/en/','/vi/','/th/','/id/','/ms/','/fil/'].includes(location.pathname))return;
  const control=document.getElementById('landingAnalyticsConsent');if(!control)return;
  const key='anyminus-promo-analytics-v1';
  let viewed=false;

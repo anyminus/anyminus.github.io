@@ -1,3 +1,4 @@
+import {publishLocales} from './localize.mjs';
 import {cp,readFile,mkdir,copyFile,writeFile} from 'node:fs/promises';
 import sharp from 'sharp';
 import {publishLessons} from './lessons.mjs';
@@ -7,18 +8,6 @@ const origin=getPromoOrigin();
 const dir=new URL('../dist/',import.meta.url);await mkdir(dir,{recursive:true});
 const brand=await readFile(new URL('../brand.svg',import.meta.url));
 for(const name of ['brand.svg','.nojekyll','404.html'])await copyFile(new URL('../'+name,import.meta.url),new URL(name,dir));
-const template=await readFile(new URL('../index.html',import.meta.url),'utf8');
-const canonicalFields=[
- ['property="og:url" content',''],['property="og:image" content','social-preview-v2.jpg'],
- ['property="og:image:secure_url" content','social-preview-v2.jpg'],
- ['name="twitter:image" content','social-preview-v2.jpg'],['rel="canonical" href',''],
-];
-let html=template;
-for(const [attr,path] of canonicalFields){
- const from=`${attr}="${githubPromoOrigin}${path}"`;
- if(html.split(from).length!==2)throw new Error(`Expected one promo metadata field: ${attr}`);
- html=html.replace(from,`${attr}="${origin}${path}"`);
-}
 await cp(new URL('../room/',import.meta.url),new URL('room/',dir),{recursive:true});
 await cp(new URL('../terms/',import.meta.url),new URL('terms/',dir),{recursive:true});
 const assets=new URL('assets/',dir);
@@ -32,20 +21,7 @@ await publishLessons(dir);
 if(origin===githubPromoOrigin){
  await publishTutorials(dir);
 }
-html=html.replaceAll(githubPromoOrigin,origin);
-await writeFile(new URL('index.html',dir),html);
-const en=await readFile(new URL('../en/index.html',import.meta.url),'utf8');
-await mkdir(new URL('en/',dir),{recursive:true});
-await writeFile(new URL('en/index.html',dir),en.replaceAll(githubPromoOrigin,origin));
-if(origin==='https://anyminus.ru/'){
- for(const locale of ['', 'en/']){
-  const page=new URL(locale+'index.html',dir);
-  const notice=locale?'Yandex Metrica uses cookies and records sessions.':'Яндекс Метрика использует cookies и записывает сеансы Вебвизором.';
-  const footer='<p><a href="/terms/'+locale+'#cookies">'+notice+'</a></p></footer>';
-  const tag='<script defer src="/assets/metrika.js?v=115422549"></script>';
-  await writeFile(page,(await readFile(page,'utf8')).replace('</head>',tag+'</head>').replace('</footer>',footer));
- }
-}
+await publishLocales(dir,origin);
 // Draft artwork uses the exact approved logo master. No fabricated screenshot; final artwork needs owner review.
 for(const [file,w,h,size,left,top] of [['banner-v1.jpg',1200,628,300,840,164],['story-v1.jpg',1080,1920,440,320,350]]){
  const vertical=h>w,mark=await sharp(brand).resize(size,size).png().toBuffer();

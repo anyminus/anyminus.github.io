@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           curl --retry 5 --retry-delay 4 --retry-all-errors --fail --silent --show-error https://anyminus.github.io/ -o /tmp/anyminus-landing.html
-          test "$(grep -oF 'href="https://t.me/anyminusbot?startapp=website"' /tmp/anyminus-landing.html | wc -l)" -eq 3
+          test "$(grep -oF 'href="https://t.me/anyminusbot?startapp=website"' /tmp/anyminus-landing.html | wc -l)" -eq 6
           grep -F 'rel="canonical" href="https://anyminus.github.io/"' /tmp/anyminus-landing.html
           for attempt in {1..12}; do
             if grep -Fq '/assets/stage.js?v=show8' /tmp/anyminus-landing.html && test "$(curl -sS -o /dev/null -w '%{http_code}' https://anyminus.github.io/sing/)" = 404; then break; fi
