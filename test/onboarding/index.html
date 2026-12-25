@@ -1,0 +1,144 @@
+<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>AnyMinus � RU / EN</title><meta name="robots" content="noindex,nofollow"><style>body{background:#12111b;color:white;display:grid;place-content:center;height:100dvh;margin:0;font:18px system-ui}body>button{padding:18px;border-radius:20px;margin:6px;border:none;font:inherit}dialog.amTour {
+ --ink:#f8f6ff;
+ margin:auto; padding:0; border:0; width:min(402px,94vw);
+ max-width:94vw; max-height:calc(96dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ background:#191821; color:var(--ink); border-radius:24px;
+ font:16px/1.4 system-ui,sans-serif; text-align:center;
+ box-shadow:0 24px 80px #0008; overscroll-behavior:contain;
+}
+.amTour::backdrop {background:#080712bd;backdrop-filter:blur(8px)}
+.amTour button {display:grid;place-items:center;border:0;cursor:pointer;color:inherit;padding:0;font:inherit;background:transparent}
+.amTour button:focus-visible {outline:3px solid white;outline-offset:-3px}
+.amTour .tourStage {
+ position:relative;overflow:hidden;height:clamp(200px,calc(92dvh - 286px),433px);
+ background:radial-gradient(ellipse at 85% 4%,#e684da,transparent 58%),linear-gradient(140deg,#5444d9,#9176fe 56%,#58cee2);
+}
+.tourStage .tourPhone {
+ position:absolute;left:50%;transform:translateX(-50%);top:8%;width:61%;aspect-ratio:352/768;
+ border:6px solid #100f17;border-radius:15% / 7%;overflow:hidden;background:#101019;
+ box-shadow:0 0 0 2px #dbd3ee,0 16px 38px #23165080;box-sizing:content-box;
+}
+.tourPhone video {display:block;width:100%;height:100%;object-fit:cover}
+.amTour:is([data-step=create],[data-step=mix],[data-step=save]) .tourPhone {top:auto;bottom:7%}
+.amTour[data-step=camera] .tourPhone {top:50%;transform:translate(-50%,-50%);height:89%;width:auto}
+.amTour[data-step=words] .tourPhone {top:50%;transform:translate(-50%,-50%)}
+.amTour .tourStage button {position:absolute;width:44px;height:44px;border-radius:50%;background:#15112f52;font:32px/1 system-ui}
+.amTour .tourStage button:hover {background:#15112f90}
+.tourClose {right:8px;top:8px}
+.tourNext,.tourBack {top:calc(50% - 22px);right:8px}
+.tourBack {left:8px}
+.amTour .tourBody {padding:20px 20px 18px}
+.amTour h2 {margin:0;font:bold 21px/1.22 system-ui;letter-spacing:-.45px;text-wrap:balance}
+.amTour p {font:15px/1.4 system-ui;color:#c5c2d3;margin:8px 0 0;min-height:5.6em;text-wrap:pretty}
+.tourDots {display:flex;justify-content:center;margin:0 auto 6px}
+.tourDots button {width:32px;height:40px}
+.tourDots button:after {content:"";width:7px;height:7px;border-radius:6px;background:#645f77}
+.tourDots button[aria-current=true]:after {width:21px;background:#c6aeff}
+.amTour .tourAction {background:linear-gradient(105deg,#beafff,#e2b9fb);color:#1b1039;font-weight:700;width:100%;min-height:52px;border-radius:15px}
+@media(max-height:620px) and (orientation:landscape){
+ dialog.amTour[open]{display:grid;grid-template-columns:45% 55%;width:min(720px,94vw)}
+ .amTour .tourStage{height:100%}
+ .amTour .tourBody{padding:14px}
+}
+.amTour[data-step=tune] .tourPhone {width:83%;top:auto;bottom:2%}
+.amTour[data-step=favourite] .tourPhone {top:2%;width:min(60%,32dvh)}
+.amTourLaunch {color:inherit;background:transparent;border:none;font:inherit;font-size:14px;cursor:pointer;min-height:44px;width:100%;text-align:center}
+</style><body><button onclick="openGuide('ru')">? ��� ���� � AnyMinus</button><button onclick="openGuide('en')">? How to sing with AnyMinus</button><script>const steps = [
+ ['search','Что споём сегодня?','Введите название песни или имя артиста. Откройте нужную версию трека.',
+ 'What will you sing?','Search by song or artist, then open the version you want to sing.'],
+ ['create','Создайте караоке','Если караоке уже готово, нажмите ▶. Иначе войдите в аккаунт и нажмите «Создать караоке», если кнопка доступна.',
+ 'Create a karaoke track','Tap ▶ to play a ready track. Otherwise, sign in and tap Create karaoke when available.'],
+ ['words','Следите за строкой','В песнях с синхронизацией текущая строка подсвечивается. Нажмите на шкалу, чтобы повторить сложное место.',
+ 'Follow the lyrics','For songs with synced lyrics, the current line lights up. Tap the progress bar to practise a tricky part.'],
+ ['mix','Спойте своим голосом','Убавьте голос артиста в микшере. Оставьте голос для подсказки или уберите до нуля, чтобы петь под минус.',
+ 'Make it your own','Turn down the singer in the mixer. Keep a little of the vocal as a guide or turn it down to zero to sing solo.'],
+ ['tune','Подберите тональность','Кнопкой «−» опустите тональность, а кнопкой «+» поднимите. Снизьте скорость, чтобы разучить сложный куплет.',
+ 'Find your key','Tap − to lower the key or + to raise it. Slow the song down to practise a tricky verse.'],
+ ['favourite','Соберите любимые песни','Нажмите сердечко на карточке трека, чтобы добавить его в «Любимое». Кнопка вверху справа отправит ссылку друзьям.',
+ 'Save your favourites','Tap the heart on a song to add it to Favourites. Use the share button at the top right to send a link to friends.'],
+ ['camera','Запишите выступление','Нажмите «Записать видео» в плеере. Разрешите доступ к камере и микрофону, проверьте кадр и нажмите красную кнопку.',
+ 'Record a performance','Tap Record video in the player. Allow camera and microphone access, check the framing and tap the red button.'],
+ ['effects','Добавьте объём','Откройте настройки звука в режиме записи. Добавьте немного реверберации для объёма или эхо для повтора фраз.',
+ 'Shape your sound','Open sound settings in recording mode. Add a little reverb for depth or use echo to repeat the ends of phrases.'],
+ ['save','Сохраните лучший дубль','Посмотрите запись, сохраните видео на устройство или нажмите «Поделиться», чтобы отправить его друзьям.',
+ 'Keep your best take','Watch the recording, save the video to your device or tap Share to send it to friends.']
+]
+
+function showTour(language, findSong, base) {
+ const ru = language === 'ru'
+ const t = (a,b) => ru ? a : b
+ const dialog = document.createElement('dialog')
+ dialog.className = 'amTour'
+ dialog.lang = ru ? 'ru' : 'en'
+ dialog.setAttribute('aria-labelledby','tourTitle')
+ dialog.innerHTML = `
+ <div class="tourStage">
+   <div class="tourPhone"><video autoplay muted playsinline loop disablepictureinpicture></video></div>
+   <button class="tourClose" aria-label="${t('Закрыть','Close')}">×</button>
+   <button class="tourBack" aria-label="${t('Назад','Previous')}">‹</button>
+   <button class="tourNext" aria-label="${t('Далее','Next')}">›</button>
+ </div>
+ <div class="tourBody">
+   <div aria-live="polite" aria-atomic="true"><h2 id="tourTitle"></h2><p></p></div>
+   <div class="tourDots"></div>
+   <button class="tourAction">${t('Найти песню','Find a song')}</button>
+ </div>`
+ const get = selector => dialog.querySelector(selector)
+ const video = get('video')
+ let index = 0
+ video.muted = true
+ video.addEventListener('click',()=>{if(video.paused) void video.play().catch(()=>{})})
+ const dots = steps.map((step,i) => {
+   const dot = document.createElement('button')
+   dot.setAttribute('aria-label', (i+1)+' / '+steps.length+' '+step[ru?1:3])
+   dot.onclick = () => render(i)
+   get('.tourDots').append(dot)
+   return dot
+ })
+ function render(i) {
+   index = (i+steps.length)%steps.length
+   const [id,title,body,enTitle,enBody] = steps[index]
+   get('h2').textContent = t(title,enTitle)
+   get('p').textContent = t(body,enBody)
+   dots.forEach((dot,j) => dot.setAttribute('aria-current',String(j===index)))
+   video.pause()
+   const clip = id==='tune'?'mix':id==='favourite'?'create':id
+   video.src = base+'tour/'+clip+'.mp4'
+   video.setAttribute('aria-label',t(title,enTitle))
+   dialog.dataset.step = id
+   void video.play().catch(()=>{})
+ }
+ get('.tourBack').onclick = () => render(index-1)
+ get('.tourNext').onclick = () => render(index+1)
+ get('.tourClose').onclick = () => dialog.close()
+ get('.tourAction').onclick = () => { dialog.close(); findSong() }
+ dialog.onkeydown = e => {
+   if (e.key==='ArrowRight' || e.key==='ArrowLeft') {
+     e.preventDefault()
+     render(index+(e.key==='ArrowRight'?1:-1))
+   }
+ }
+ let start
+ dialog.ontouchstart = e => { start = e.touches.length===1 ? e.touches[0] : null }
+ dialog.ontouchend = e => {
+   if (!start) return
+   const dx = e.changedTouches[0].clientX-start.clientX
+   if (Math.abs(dx)>45 && Math.abs(dx)>1.5*Math.abs(e.changedTouches[0].clientY-start.clientY)) render(index+(dx<0?1:-1))
+   start = null
+ }
+ const leave = () => dialog.close()
+ window.addEventListener('hashchange',leave)
+ dialog.onclose = () => {
+   window.removeEventListener('hashchange',leave)
+   video.pause()
+   video.removeAttribute('src')
+   video.load()
+   dialog.remove()
+ }
+ document.body.append(dialog)
+ dialog.showModal()
+ render(0)
+}
+
+function openGuide(lang){showTour(lang,()=>window.open("https://anyminus.github.io/app/#/search","_blank","noopener"),'./');const b=document.createElement("button");b.textContent=lang==='ru'?'EN':'RU';b.style.cssText="right:8px;bottom:8px;font-size:14px";b.onclick=()=>{const d=b.closest("dialog"),i=[...d.querySelectorAll(".tourDots button")].findIndex(x=>x.getAttribute("aria-current")==="true");d.close();openGuide(lang==='ru'?'en':'ru');document.querySelectorAll("dialog[open] .tourDots button")[i].click()};document.querySelector("dialog[open] .tourStage").append(b)}openGuide(navigator.language.startsWith("ru")?"ru":"en")</script>
+
