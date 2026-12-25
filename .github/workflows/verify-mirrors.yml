@@ -1,0 +1,49 @@
+name: Verify Mini App mirrors
+on:
+  push:
+    branches: [app]
+permissions:
+  contents: read
+concurrency:
+  group: verify-app-mirrors
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        site: ['https://anyminus.github.io/app/', 'https://anyminus.pages.dev/']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify published release and entry files
+        env:
+          SITE: ${{ matrix.site }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re, subprocess, time
+          root = pathlib.Path('app')
+          meta = json.loads((root/'version.json').read_bytes())
+          assert meta['channel'] == 'production' and meta['version'] and meta['originBuild']
+          html = (root/'index.html').read_text()
+          assets = sorted(set(re.findall(r'["\x27]\./(assets/[\w.-]+\.(?:js|css))', html)))
+          assert any(x.endswith('.js') for x in assets)
+          files = ['version.json', 'index.html', *assets]
+          digest = lambda data: hashlib.sha256(data).hexdigest()
+          deadline = time.monotonic() + 480
+          for name in files:
+              expected = digest((root/name).read_bytes())
+              while True:
+                  url = os.environ['SITE'] + name + '?verify=' + os.environ['GITHUB_SHA']
+                  r = subprocess.run(['curl','-fsS','--max-time','15',url],stdout=subprocess.PIPE)
+                  if r.returncode == 0 and digest(r.stdout) == expected:
+                      print(name, expected, flush=True)
+                      break
+                  if time.monotonic() >= deadline:
+                      raise SystemExit('Published file unavailable or different: '+name)
+                  time.sleep(12)
+          print('PRODUCTION_VERIFY', os.environ['SITE'], os.environ['GITHUB_SHA'], meta['version'], meta['originBuild'])
+          PY
