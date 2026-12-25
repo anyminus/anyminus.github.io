@@ -31,15 +31,21 @@ jobs:
           html = (root/'index.html').read_text()
           assets = sorted(set(re.findall(r'["\x27]\./(assets/[\w.-]+\.(?:js|css))', html)))
           assert any(x.endswith('.js') for x in assets)
-          files = ['version.json', 'index.html', *assets]
+          panel = (root/'panel/index.html').read_text()
+          bundles = sorted(set(re.findall(r'["\x27]\./(assets/[\w.-]+\.(?:js|css))', panel)))
+          assert len(bundles)==2 and {pathlib.Path(x).suffix for x in bundles}=={'.js','.css'}
+          files = ['panel/index.html', *['panel/'+x for x in bundles], 'version.json', 'index.html', *assets]
           digest = lambda data: hashlib.sha256(data).hexdigest()
           deadline = time.monotonic() + 480
           for name in files:
               expected = digest((root/name).read_bytes())
               while True:
-                  url = os.environ['SITE'] + ('' if name == 'index.html' else name) + '?verify=' + os.environ['GITHUB_SHA']
-                  r = subprocess.run(['curl','-fsS','--max-time','15',url],stdout=subprocess.PIPE)
-                  if r.returncode == 0 and digest(r.stdout) == expected:
+                  url = os.environ['SITE'] + {'index.html':'','panel/index.html':'panel/'}.get(name,name) + '?verify=' + os.environ['GITHUB_SHA']
+                  r = subprocess.run(['curl','-fsS','--max-time','15','-w','\\n%{content_type}',url],stdout=subprocess.PIPE)
+                  data,_,mime = r.stdout.rpartition(b'\n')
+                  media = mime.decode(errors='replace').lower().split(';')[0]
+                  allowed = {'.js':('application/javascript','text/javascript'),'.css':('text/css',),'.html':('text/html',)}
+                  if r.returncode == 0 and digest(data) == expected and media in allowed.get(pathlib.Path(name).suffix,(media,)):
                       print(name, expected, flush=True)
                       break
                   if time.monotonic() >= deadline:
