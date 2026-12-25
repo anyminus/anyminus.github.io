@@ -1,0 +1,48 @@
+name: Stage Mini App
+on:
+  push:
+    branches: [app]
+    paths: [web-release.txt, .github/workflows/stage-app.yml]
+permissions:
+  contents: write
+jobs:
+  stage:
+    if: github.repository == 'anyminus/anyminus.github.io' && github.ref == 'refs/heads/app'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - id: source
+        run: |
+          grep -Ex '[0-9a-f]{40}' web-release.txt
+          echo "sha=$(head -1 web-release.txt)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: anyminus/app-public
+          ref: ${{ steps.source.outputs.sha }}
+          path: release
+          persist-credentials: false
+          sparse-checkout: dist
+      - name: Check and copy only public files
+        working-directory: release
+        run: |
+          test -s dist/index.html
+          test -z "$(find dist -type l -print -quit)"
+          jq -e '.channel == "production" and .version' dist/version.json
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path('dist')
+          assets = re.findall(r'["\x27]\./(assets/[\w.-]+\.(?:js|css))', (root/'index.html').read_text())
+          assert any(a.endswith('.js') for a in assets)
+          for asset in assets:
+              assert (root/asset).stat().st_size
+          PY
+          test -z "$(find dist \( -name .git -o -name .github -o -name '*.map' -o -name '*.swift' -o -name '.env*' \) -print -quit)"
+          mkdir -p ../app
+          rsync -a --delete dist/ ../app/
+      - name: Commit only the Mini App
+        run: |
+          git add -f -- app/
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish web build $(cat web-release.txt)"
+          git push origin HEAD:refs/heads/app
