@@ -37,7 +37,7 @@ jobs:
           for name in files:
               expected = digest((root/name).read_bytes())
               while True:
-                  url = os.environ['SITE'] + name + '?verify=' + os.environ['GITHUB_SHA']
+                  url = os.environ['SITE'] + ('' if name == 'index.html' else name) + '?verify=' + os.environ['GITHUB_SHA']
                   r = subprocess.run(['curl','-fsS','--max-time','15',url],stdout=subprocess.PIPE)
                   if r.returncode == 0 and digest(r.stdout) == expected:
                       print(name, expected, flush=True)
