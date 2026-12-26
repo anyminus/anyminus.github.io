@@ -1,0 +1,203 @@
+import { arrangement, timeAt, tickAt, changeAt } from './score.mjs';
+import { createSound } from './sound.mjs';
+import { createScene, shots } from './scene.mjs';
+import { parseMidi, MAX_MIDI_BYTES } from './midi.mjs';
+import { makeBookmark } from './original.mjs';
+
+const $=id=>document.getElementById(id);
+const score=arrangement(), open=[55,62,69,76], letters='GDAE';
+const name=n=>['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'][n%12]+(Math.floor(n/12)-1);
+const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const pressed=(el,on)=>el.setAttribute('aria-pressed',String(on));
+function report(e){$('error').hidden=false;$('error').textContent=e.message}
+let scene,core,ctx,sound,sequence=score,origin=0,pos=0,rate=1,playing=false,cursor={},manual=null;
+let string=2, pitch=69, lastDemo=-1, auto=false, shot=0, stroke=0, pending=0;
+try{scene=createScene($('gl'))}catch(e){report(e)}
+fetch('./string.wasm').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b)).then(r=>{
+ core=r.instance.exports;$('wasm').textContent='C++ · WebAssembly';
+}).catch(()=>{$('wasm').textContent='Упрощённый режим'});
+const small=matchMedia('(max-width:920px), (max-height:530px)');
+function panel(on){
+ document.body.classList.toggle('wide',!on);$('panel').hidden=!on;
+ $('more').setAttribute('aria-expanded',String(on));
+}
+panel(!small.matches);small.onchange=()=>panel(!small.matches);
+$('more').onclick=()=>panel($('panel').hidden);
+const tabs=[...$('tabs').children],sections=[...document.querySelectorAll('section')];
+function tab(i){
+ tabs.forEach((el,j)=>{pressed(el,j===i);sections[j].hidden=i!==j});
+}
+tabs.forEach((el,i)=>el.onclick=()=>tab(i));tab(3);
+const buttons=shots.map((label,i)=>{
+ const b=document.createElement('button');b.textContent=label;
+ b.onclick=()=>view(i,false);document.querySelector('nav').append(b);return b;
+});
+function view(i,demo){
+ auto=demo;shot=i;scene?.view(i);pressed($('demo'),auto);
+ buttons.forEach((el,j)=>pressed(el,i===j));
+}
+view(0,false);
+$('demo').onclick=()=>{view(shot,!auto);lastDemo=-1;if(auto&&!playing)start()};
+const controls={force:' Н',contact:' мм',violin:' %',piano:' %',room:' %',speed:' %'};
+function levels(){
+ for(const [id,suffix] of Object.entries(controls)){
+   const el=$(id);el.nextElementSibling.textContent=el.value.replace('.',',')+suffix;
+ }
+ const level=id=>$(id+'On').checked?$(id).valueAsNumber/100:0;
+ sound?.setMix(level('violin'),level('piano'),$('room').valueAsNumber/100);
+ sound?.setVarnish($('varnish').checked);
+ pressed($('mute'),$('pianoOn').checked);
+}
+for(const id of [...Object.keys(controls),'varnish','pianoOn','violinOn'])$(id).oninput=levels;
+$('mute').onclick=()=>{$('pianoOn').checked=!$('pianoOn').checked;levels()};
+levels();
+function now(){return playing?Math.max(0,Math.min(sequence.duration,(ctx.currentTime-origin)*rate)):pos}
+function indicator(){
+ $('play').setAttribute('aria-label',playing?'Пауза':'Играть');
+ $('play').querySelector('path').setAttribute('d',playing?'M5 3H10V21H5Z M14 3H19V21H14Z':'M6 3L21 12 6 21Z');
+}
+async function ready(){
+ if(!ctx){ctx=new AudioContext();sound=createSound(ctx);levels()}
+ if(ctx.state!=='running')await ctx.resume();
+}
+function schedule(){
+ if(!playing)return;
+ const t=now();
+ if(t>=sequence.duration){pause();return}
+ for(const part of ['violin','piano']){
+   const events=sequence[part];
+   while(cursor[part]<events.length && events[cursor[part]].start<=t+.28*rate){
+     const e=events[cursor[part]++],from=Math.max(t,e.start),len=e.start+e.duration-from;
+     if(len>.005)sound.schedule(part,e.midi,origin+from/rate,len/rate,e.velocity);
+   }
+ }
+}
+function restart(t){
+ pos=Math.min(sequence.duration,Math.max(0,t));
+ if(!playing)return;
+ sound.stop();cursor={violin:0,piano:0};origin=ctx.currentTime+.035-pos/rate;schedule();
+}
+function pause(){
+ pending++;pos=now();playing=false;manual=null;sound?.stop();indicator();
+}
+async function start(){
+ const token=++pending;
+ try{await ready()}catch(e){report(e);return}
+ if(token!==pending)return;
+ manual=null;playing=true;restart(pos>=sequence.duration?0:pos);indicator();
+}
+$('play').onclick=()=>playing?pause():start();
+$('speed').oninput=()=>{const t=now();rate=$('speed').valueAsNumber/100;levels();restart(t)};
+$('first').onclick=()=>{restart(sequence.violin[0].start);if(!playing)start();if(small.matches)panel(false)};
+$('seek').oninput=()=>restart($('seek').valueAsNumber);
+setInterval(schedule,38);
+function setScore(value,title){
+ pause();sequence=value;pos=stroke=0;$('seek').max=value.duration;
+ $('title').textContent=title||'Скрипка и «Фраер»';
+ $('byline').textContent=value===score?'Михаил Круг · Скрипка и фортепиано':'Локальная партия MIDI';
+ for(const id of ['piano','pianoOn','mute'])$(id).disabled=value!==score;
+ $('mute').hidden=value!==score;$('parts').hidden=value===score;
+}
+$('reset').onclick=()=>{setScore(score);$('file').value='';$('midiInfo').textContent='Файл остаётся на устройстве.'};
+setScore(score);
+let parts=[];
+$('file').onchange=async()=>{
+ const f=$('file').files[0];if(!f)return;
+ try{
+   if(f.size>MAX_MIDI_BYTES)throw Error('Выберите MIDI размером до 2 МБ.');
+   parts=parseMidi(await f.arrayBuffer());
+   $('part').replaceChildren(...parts.map((p,i)=>new Option(p.name,i)));
+   $('part').selectedIndex=Math.max(0,parts.findIndex(p=>/violin|скрип/i.test(p.name)));
+   $('part').onchange();
+ }catch(e){$('midiInfo').textContent=e.message}
+};
+$('part').onchange=()=>{
+ const part=parts[$('part').selectedIndex], notes=[];
+ for(const event of part.notes){
+   const next={...event,start:event.start-part.notes[0].start};
+   while(next.midi<55) next.midi+=12;
+   while(next.midi>96) next.midi-=12;
+   const prev=notes.at(-1);
+   if(prev&&prev.start===next.start){if(next.midi>prev.midi)notes[notes.length-1]=next;continue}
+   if(prev)prev.duration=Math.min(prev.duration,next.start-prev.start);
+   notes.push(next);
+ }
+ setScore({violin:notes,piano:[],duration:notes.at(-1).start+notes.at(-1).duration},part.name);
+ $('midiInfo').textContent='Нот в партии — '+notes.length+'. Диапазон G3–C7, крайние ноты перенесены по октавам.';
+};
+$('bookmark').href=makeBookmark(score);
+$('bookmark').onclick=e=>{e.preventDefault();$('bookmark').textContent='Перетащите на панель закладок'};
+function select(n,s=open.findLastIndex(x=>x<=n)){
+ pitch=n;string=s;
+ $('note').value=n-open[s];$('pitch').textContent=name(n);
+ Array.from($('strings').children).forEach((b,i)=>pressed(b,i===s));
+ $('sname').textContent='Струна '+letters[s];$('nt').textContent=name(n);
+ $('hz').textContent=(440*2**((n-69)/12)).toFixed(1)+' Гц';
+}
+select(69);
+Array.from($('strings').children).forEach((b,i)=>b.onclick=()=>{pause();select(open[i],i)});
+$('note').oninput=()=>{pause();select(open[string]+Number($('note').value),string)};
+async function down(id,n,s){
+ pause();const token=pending;select(n,s);
+ try{await ready()}catch(e){report(e);return}
+ if(token!==pending)return;
+ manual={id,t:ctx.currentTime};sound.schedule('violin',pitch,manual.t,15,Math.min(.98,.5+Number($('force').value)*.4));
+}
+const hold=$('manual');
+hold.onpointerdown=e=>{hold.setPointerCapture(e.pointerId);down('pointer',pitch,string)};
+hold.onlostpointercapture=()=>{if(manual?.id==='pointer'||!manual&&!playing)pause()};
+hold.onkeydown=e=>{if(!e.repeat&&['Space','Enter'].includes(e.code)){e.preventDefault();down('button',pitch,string)}};
+hold.onkeyup=()=>{if(manual?.id==='button')pause()};
+const keyboard='zsxdcvgbhnjmq2w3er5t6y7uiop';
+window.addEventListener('keydown',e=>{
+ if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||/INPUT|SELECT/.test(e.target.tagName))return;
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();$('play').click();return}
+ if(e.code==='ArrowRight'||e.code==='ArrowLeft'){
+   e.preventDefault();restart(now()+(e.shiftKey?5:1)*(e.code==='ArrowRight'?1:-1));return;
+ }
+ const k=keyboard.indexOf(e.code.replace(/^(Key|Digit)/,'').toLowerCase());if(k>=0)down(e.code,55+k+(k>22?k-23:0));
+});
+window.addEventListener('keyup',e=>{if(manual?.id===e.code)pause()});
+window.addEventListener('pagehide',pause);
+window.addEventListener('blur',()=>{if(manual)pause()});
+
+function plot(id,fn){
+ const el=$(id),ctx=el.getContext('2d'),w=el.width,h=el.height;
+ ctx.clearRect(0,0,w,h);ctx.strokeStyle='#ffffff19';ctx.lineWidth=1;
+ for(let i=1;i<10;i++){ctx.beginPath();ctx.moveTo(i*w/10,0);ctx.lineTo(i*w/10,h);ctx.stroke()}
+ ctx.beginPath();ctx.strokeStyle='#f25a69';ctx.lineWidth=3;
+ for(let x=0;x<=w;x+=3)ctx.lineTo(x,h*(.5-fn(x/w)*.44));ctx.stroke();
+}
+function frame(ms){
+ const t=now(),tick=tickAt(t),own=sequence===score;
+ if(auto&&playing&&lastDemo!==Math.floor(t/6)){
+   lastDemo=Math.floor(t/6);view([0,1,2,3,6,4,0,5][lastDemo%8],true);
+ }
+ if(manual&&ctx.currentTime-manual.t>=15)pause();
+ const list=sequence.violin;
+ let lo=0,hi=list.length;
+ while(lo<hi){const mid=(lo+hi)>>1;if(list[mid].start<=t)lo=mid+1;else hi=mid}
+ const note=list[lo-1], active=note&&t<note.start+note.duration;
+ if(note&&!manual&&(playing||pos>0)&&pitch!==note.midi)select(note.midi);
+ const on=Boolean(manual||playing&&active&&$('violinOn').checked);
+ if(manual)stroke=110*Math.sin((ctx.currentTime-manual.t)*2.8);
+ else if(note)stroke=(lo%2?1:-1)*94*Math.cos(Math.PI*Math.min(1,(t-note.start)/note.duration));
+ else stroke=0;
+ const stop=core?core.stopRatio(pitch-open[string]):1-2**(-(pitch-open[string])/12);
+ const contact=$('contact').valueAsNumber;
+ scene?.render({s:string,stop,stroke:Math.round(stroke),playing:on,robot:$('robot').checked,contact,spread:0});
+ $('seek').value=t;$('seek').style.setProperty('--progress',(t/sequence.duration*100)+'%');
+ $('bar').textContent=own?'Такт '+Math.min(91,1+Math.floor(tick/16))+' из 91 · ♩ '+Math.round((t<changeAt?94:134)*rate):'Нота '+lo+' / '+list.length;
+ $('clock').textContent=clock(t)+' / '+clock(sequence.duration);
+ if(!sections[0].hidden||!sections[1].hidden){
+   $('info').textContent=on?'Струна '+letters[string]+' · '+name(pitch):'Смычок не на струне';
+   $('length').textContent=(328*(1-stop)).toFixed(1)+' мм';$('finger').textContent=(328*stop).toFixed(1)+' мм';
+   plot(sections[0].hidden?'stringView':'wave',x=>on?(core?core.displacement(ms*.0016%1,x,contact/(328*(1-stop)),.06):Math.sin(Math.PI*x)*Math.sin(ms*.01))*Math.min(1,Number($('force').value)):0);
+ }
+ requestAnimationFrame(frame);
+}
+function response(){
+ const q=$('varnish').checked?45:63;
+ plot('modes',x=>-.86+1.6*[251,385,448,540].reduce((v,hz)=>v+1/(1+(2*q*((170+460*x)/hz-1))**2),0));
+}
+$('varnish').addEventListener('input',response);response();requestAnimationFrame(frame);
