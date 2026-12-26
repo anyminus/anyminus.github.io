@@ -29,9 +29,9 @@ if(typeof window!=='undefined')window.addEventListener('online',()=>{if(timer!==
 
 export type ShortcutKind='status_added'|'status_missed'|'status_unknown'|'status_unsupported'|'offer_shown'|'profile_opened'|'later'|'dismissed'|'add_requested'|'request_error'|'native_failed'|'native_added'|'observed_install'|'observed_reinstall'|'observed_removal';
 export type ShortcutPlacement='device'|'exit'|'completion'|'profile';
-type ShortcutEvent={eventId:string;kind:ShortcutKind;placement:ShortcutPlacement}|{eventId:string;kind:JourneyKind;placement:'activity'};
+type ShortcutEvent={eventId:string;kind:ShortcutKind;placement:ShortcutPlacement}|{eventId:string;kind:JourneyKind|'ui_click';placement:'activity'};
 const productionAnalytics=()=>typeof window!=='undefined'&&['anyminus.github.io','anyminus.pages.dev','go.anyminus.ru','app.anyminus.ru'].includes(location.hostname);
-function countAction(kind:JourneyKind){
+function countAction(kind:JourneyKind|'ui_click'){
  if(!productionAnalytics()||shortcutPending.length>=100)return;
  try{
   // Independent UUID. Never attach the journey ID, song, query, route or account.
@@ -120,6 +120,16 @@ function queueJourney(event:JourneyEvent){
 export function enqueueJourney(kind:JourneyKind,trackId:string|null=null){countAction(kind);try{queueJourney({eventId:crypto.randomUUID(),kind,trackId:trackId&&/^\d{1,20}$/.test(trackId)?trackId:null})}catch{/* optional */}}
 export function useJourneyContext(token:string|null|undefined,route:{page:string;id:string;author_id?:string}){
  const screen=useRef<ReturnType<typeof journeyRoute>>(null);
+ useEffect(()=>{
+  if(!productionAnalytics()||typeof document==='undefined')return;
+  function countControl(event:MouseEvent){
+   if(!event.isTrusted||!(event.target instanceof Element))return;
+   const control=event.target.closest('button,a[href],[role="button"],[role="tab"],[role="switch"],[role="menuitem"]');
+   if(control&&!control.matches(':disabled,[aria-disabled="true"]'))countAction('ui_click');
+  }
+  document.addEventListener('click',countControl,true);
+  return ()=>document.removeEventListener('click',countControl,true);
+ },[]);
  useEffect(()=>{
   const next=journeyRoute(route);
   if(next&&(next.kind!==screen.current?.kind||next.trackId!==screen.current?.trackId))countAction(next.kind);

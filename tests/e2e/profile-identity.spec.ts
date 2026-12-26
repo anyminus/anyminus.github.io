@@ -91,6 +91,29 @@ test('two isolated browser contexts share identity and do not overwrite untouche
  }finally{await Promise.all([a.close(),b.close()])}
 });
 
-test('profile privacy notice explains invitation retention and supports dismissal',async({page})=>{
- await mockApi(page,'accepted');await page.goto('/#/profile');const entry=page.getByRole('button',{name:'Конфиденциальность и приглашения',exact:true});await expect(entry).toBeVisible();await entry.click();const dialog=page.getByRole('dialog',{name:'Конфиденциальность и приглашения'});await expect(dialog).toBeVisible();await expect(dialog.getByText(/до 60 дней/)).toBeVisible();await expect(dialog.getByRole('button',{name:'Написать в поддержку'})).toBeVisible();await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(entry).toBeFocused();
+test('profile hides invitation menu and can revoke existing analytics without enabling it',async({page})=>{
+ await mockApi(page,'accepted');
+ const writes:unknown[]=[];
+ let enabled=true;
+ await page.route('**/v1/product/consent',async route=>{
+  const req=route.request();
+  const headers={'Access-Control-Allow-Origin':'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization, x-anyminus-media-protocol','Access-Control-Allow-Methods':'GET, POST, OPTIONS'};
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  if(req.method()==='POST'){writes.push(req.postDataJSON());enabled=false;}
+  return route.fulfill({headers,json:{enabled,visitsEnabled:false,journeyEnabled:false}});
+ });
+ await page.goto('/#/profile');
+ const revoke=page.getByRole('button',{name:'Отключить и удалить историю аналитики',exact:true});
+ const menu=page.getByRole('button',{name:'Конфиденциальность и приглашения',exact:true});
+ await expect(revoke).toBeVisible();
+ await expect(menu).toHaveCount(0);
+ expect(writes).toEqual([]);
+ await revoke.click();
+ await expect(revoke).toHaveCount(0);
+ expect(writes).toEqual([{enabled:false}]);
+ await page.reload();
+ await expect(page.locator('.profile-card h2')).toHaveText('Test Telegram');
+ await expect(menu).toHaveCount(0);
+ await expect(revoke).toHaveCount(0);
+ expect(writes).toEqual([{enabled:false}]);
 });

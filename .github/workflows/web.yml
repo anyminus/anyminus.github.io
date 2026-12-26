@@ -30,7 +30,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - if: matrix.suite == 'unit'
         run: npm test
-      - run: npm run build
+      - name: Build with a monotonically increasing public build number
+        run: GITHUB_RUN_NUMBER=$((2000 + GITHUB_RUN_NUMBER)) npm run build
       - name: Check web output
         run: |
           test "$(node -p "require('./dist/version.json').originBuild")" = "$GITHUB_SHA"
@@ -42,4 +43,9 @@ jobs:
       - if: matrix.suite != 'unit' && matrix.suite != 'visual'
         env:
           SHARD: ${{ matrix.suite }}
-        run: npm run test:e2e -- --fully-parallel --workers=2 --shard="$SHARD/4"
+        run: |
+          video='video-karaoke\.spec\.ts'
+          status=0
+          npm run test:e2e -- --grep-invert "$video" --fully-parallel --workers=2 --shard="$SHARD/4" --output=test-results/regular || status=$?
+          npm run test:e2e -- --grep "$video" --fully-parallel --workers=1 --shard="$SHARD/4" --output=test-results/video || status=$?
+          exit "$status"
