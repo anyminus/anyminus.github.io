@@ -1,0 +1,43 @@
+name: Verify web package 2012
+on:
+  push:
+    branches: [verify/package-2012]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: e81b5797bb833fc8beb52058e49f26bcf613507d
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: CF_PAGES_COMMIT_SHA=e81b5797bb833fc8beb52058e49f26bcf613507d GITHUB_RUN_NUMBER=2012 GITHUB_RUN_ATTEMPT=1 npm run build
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 1d1257b9896fef92803969ac35a72fdba738e973
+          path: previous
+          persist-credentials: false
+      - run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import base64,json,hashlib
+          old=Path('previous/app')
+          for f in Path('dist').rglob('*'):
+              assert not f.is_symlink()
+              if not f.is_file():continue
+              p=f.relative_to('dist')
+              assert not p.name.startswith('.') and f.suffix not in ['.map','.ts','.tsx']
+              if p.parts[0] in ('demo','panel'):continue
+              b=f.read_bytes()
+              if (old/p).is_file() and (old/p).read_bytes()==b:continue
+              print('WEBFILE',str(p),hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest())
+              if f.suffix in ('.js','.css','.html','.json','.svg','.webmanifest','.txt'):
+                  for i in range(0,len(b),6000):print('WEBPART',base64.b64encode(b[i:i+6000]).decode())
+          print('WEBEND')
+          PY
