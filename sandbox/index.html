@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Песочница · AnyMinus</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#100e19;color:#faf9ff;font:16px/1.5 system-ui}main{max-width:660px;margin:auto;padding:32px 20px}header{display:flex;align-items:center;gap:10px;font-weight:700}img{border-radius:10px;width:38px}small{margin-left:auto;color:#cbbafa}article{margin:32px 0 22px;padding:clamp(20px,5vw,38px);background:radial-gradient(ellipse at 90% 0%,#563095,transparent 68%),#211c32;border-radius:26px}h1{font-size:clamp(28px,6vw,46px);line-height:1.14;letter-spacing:-.04em}span{display:block;margin:15px 0;transition:opacity .3s}span:last-child{color:#e1acff}button{cursor:pointer;border:0;padding:15px 20px;border-radius:32px;background:#f2eaff;color:#311c50;font:inherit;font-weight:700}progress,audio{width:100%;accent-color:#d89aff}p{color:#c4bcd7}input{max-width:100%}label{display:block;margin-bottom:12px}section{margin:16px 0;overflow-wrap:anywhere}
+</style>
+<main><header><b style="color:#cca2ff">♫</b>AnyMinus<small>Песочница</small></header>
+<article>Финал «Фраер» · 6,8 с
+<h1><span>Парни сказали, что петь не будут.</span><span>Включили «Фраера».</span><span>Теперь поют по Кругу!</span></h1>
+<progress max="6.8" value="0"></progress><br><br><button>Смотреть без звука</button></article>
+<p>Студийная озвучка пока недоступна.</p>
+<label for="clips">Сравнить свои дубли</label><input type="file" id="clips" accept="audio/*" multiple>
+<p>Файлы остаются на устройстве.</p><div id="tracks"></div></main>
+<script>
+const q=s=>document.querySelector(s), lines=document.querySelectorAll('span');
+let frame, active;
+function draw(t){
+ q('progress').value=t;
+ lines.forEach((el,i)=>el.style.opacity=t>=[0,2.65,4.6][i]?1:0);
+}
+function reset(){
+ cancelAnimationFrame(frame);
+ if(active) active.pause();
+ active=null;
+ draw(6.8);
+ q('button').textContent='Смотреть без звука';
+}
+q('button').onclick=()=>{
+ if(active) return reset();
+ reset();active={pause(){}};
+ q('button').textContent='Остановить';
+ const start=performance.now();
+ function tick(){const t=(performance.now()-start)/1000;draw(t);if(t<6.8)frame=requestAnimationFrame(tick);else reset()}
+ tick();
+};
+q('#clips').onchange=e=>{
+ reset();
+ const tracks=q('#tracks');
+ tracks.querySelectorAll('audio').forEach(a=>URL.revokeObjectURL(a.src));
+ tracks.replaceChildren();
+ for(const f of e.target.files){
+ const row=document.createElement('section'),a=document.createElement('audio');
+ row.textContent=f.name;a.controls=true;a.src=URL.createObjectURL(f);
+ a.onplay=()=>{reset();active=a};
+ a.ontimeupdate=()=>{if(active===a)draw(a.currentTime)};
+ a.onended=()=>{if(active===a)reset()};
+ row.append(a);tracks.append(row);
+ }
+};
+</script></html>
