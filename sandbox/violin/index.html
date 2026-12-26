@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Скрипка и «Фраер» · AnyMinus</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="floor"></div>
+<main>
+  <canvas id="gl" aria-label="Скрипка. Поверните инструмент перетаскиванием, измените масштаб колесом мыши."></canvas>
+  <header><h1 id="title">Скрипка и «Фраер»</h1>
+    <p id="byline">Михаил Круг · Скрипка и фортепиано</p>
+    <a href="../" class="back">‹ &nbsp; Песочница AnyMinus</a>
+  </header>
+  <p id="error" role="alert" hidden></p>
+  <nav aria-label="Ракурс"><button id="demo" aria-pressed="false">Демо</button></nav>
+</main>
+<aside id="panel" aria-label="Параметры">
+  <div id="tabs"><button>Смычок</button><button>Струна</button><button>Режимы</button><button>Звук</button><button>Данные</button></div>
+  <section>
+    <div id="strings"><button>G</button><button>D</button><button>A</button><button>E</button></div>
+    <label>Нота<input type="range" id="note" min="0" max="19" value="0"><output id="pitch">A4</output></label>
+    <label>Нажим<input id="force" type="range" min="0.1" max="2" value="0.7" step=".01"><output></output></label>
+    <label>От подставки<input id="contact" type="range" min="10" max="50" value="30"><output></output></label>
+    <button id="manual">Вести смычок самому</button>
+    <p id="info">Смычок не на струне</p>
+    <b>Форма струны, замедленно</b><canvas id="wave" width="600" height="156"></canvas>
+    <p>Для ручной игры удерживайте кнопку или нажимайте клавиши Z–M и Q–P. Пробел запускает и останавливает пьесу.</p>
+  </section>
+  <section hidden>
+    <h2 id="sname">Струна A</h2>
+    <canvas id="stringView" width="600" height="260"></canvas>
+    <dl><dt>Нота</dt><dd id="nt"></dd><dt>Частота</dt><dd id="hz"></dd><dt>Рабочая длина</dt><dd id="length"></dd><dt>От порожка</dt><dd id="finger"></dd></dl>
+    <p>Длина открытой струны 328 мм. Положение пальца рассчитано для равномерной темперации.</p>
+  </section>
+  <section hidden>
+    <h2>Исполнение</h2>
+    <button id="reset">Фраер · 91 такт</button>
+    <p>Мелодия из партии голоса. Вступление и финал звучат на фортепиано.</p>
+    <label class="stack">Своя партия MIDI<input type="file" id="file" accept=".mid,.midi,audio/midi"></label>
+    <label class="stack" id="parts" hidden>Дорожка<select id="part"></select></label>
+    <p id="midiInfo">Файл остаётся на устройстве. Для скрипки берётся верхняя нота каждого созвучия.</p>
+    <hr>
+    <h2>Скрипка Tsingular</h2>
+    <p>Для эксперимента на компьютере перетащите ссылку ниже на панель закладок. Откройте <a href="https://www.tsingular.ru/portfolio/violin/" target="_blank" rel="noopener noreferrer">симулятор Tsingular</a>, дождитесь загрузки и нажмите созданную закладку. Запустите «Фраер» в панели AnyMinus.</p>
+    <a id="bookmark" draggable="true">Фраер · Tsingular</a>
+    <p>Закладка управляет клавишами скрипки на сайте автора и добавляет фоновое фортепиано. Экспериментальный режим зависит от браузера.</p>
+  </section>
+  <section hidden>
+    <h2>Звук</h2>
+    <label><span><input type="checkbox" id="violinOn" checked> Скрипка</span><input type="range" id="violin" value="90" aria-label="Громкость скрипки"><output></output></label>
+    <label><span><input type="checkbox" id="pianoOn" checked> Фортепиано</span><input type="range" id="piano" value="32" aria-label="Громкость фортепиано"><output></output></label>
+    <label>Отклик зала<input type="range" id="room" value="30"><output></output></label>
+    <label>Темп<input type="range" id="speed" min="50" max="150" value="100" step="5"><output></output></label>
+    <label class="check"><input id="robot" type="checkbox" checked> Руки скрипача</label>
+    <label class="check"><input id="varnish" type="checkbox" checked> Грунт и лак</label>
+    <dl><dt>Колебания струны</dt><dd id="wasm">Загрузка…</dd><dt>Синтез звука</dt><dd>Web Audio</dd></dl>
+    <button id="first">С первой ноты скрипки</button>
+  </section>
+  <section hidden>
+    <h2>Дерево и воздух</h2>
+    <canvas id="modes" width="600" height="210"></canvas>
+    <p>Четыре полосовых фильтра моделируют отклик корпуса. Переключатель лака меняет добротность с 45 до 63. Значения взяты из <a href="https://www.tsingular.ru/portfolio/violin/" target="_blank" rel="noopener noreferrer">модели Михаила Малышева</a>.</p>
+    <dl><dt>Ель, верх</dt><dd>400 кг/м³</dd><dt>Жёсткость</dt><dd>11,5 / 0,85 ГПа</dd>
+    <dt>Клён, низ</dt><dd>600 кг/м³</dd><dt>Жёсткость</dt><dd>11,0 / 1,75 ГПа</dd><dt>Объём воздуха</dt><dd>2,06 л</dd>
+    <dt>A0</dt><dd>251 Гц</dd><dt>CBR</dt><dd>385 Гц</dd><dt>B1−</dt><dd>448 Гц</dd><dt>B1+</dt><dd>540 Гц</dd></dl>
+    <p>Параметры древесины приведены для справки. Для колебаний струны используем 12 мод. Тембр скрипки синтезирован по спектрам отдельных нот <a href="https://github.com/sgossner/VSCO-2-CE">VSCO 2 CE</a> (CC0). Геометрия, движения и звук приближённые.</p>
+    <p>AnyMinus · Эксперимент по мотивам Tsingular. Ноты для голоса и фортепиано перенесены вручную. Нет фонограммы и пения.</p>
+  </section>
+</aside>
+<footer>
+  <button id="play" aria-label="Играть"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M6 3L21 12 6 21Z"/></svg></button>
+  <div class="track"><div><span id="bar"></span><span id="clock"></span></div>
+    <input type="range" id="seek" min="0" max="100" step=".01" value="0" aria-label="Позиция в пьесе">
+  </div>
+  <button id="mute" aria-pressed="true">Фортепиано</button>
+  <button id="more" aria-controls="panel" aria-expanded="true">Параметры</button>
+</footer>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>
