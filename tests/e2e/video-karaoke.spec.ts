@@ -692,7 +692,7 @@ for(const smart of [true,false])test('dry left-only microphone is centered in bo
  await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
 
-test('headphone recording preset preserves echo and reverb and only changes specified parameters',async()=>{const {headphoneRecordingPreset,defaultVoiceEffects}=await import('../../src/recordingSync');expect(defaultVoiceEffects).toEqual({boostDb:3,echo:10,reverb:10});const effects={boostDb:9,echo:25,reverb:30};for(const headphones of [true,false])expect(headphoneRecordingPreset(headphones,effects)).toEqual({levels:{music:headphones?80:100,voice:100},effects:{...effects,boostDb:headphones?0:3},smart:{enabled:true,offsetDb:0},mastering:false,smartLatency:true});expect(effects.boostDb).toBe(9);});
+test('headphone recording preset preserves echo and reverb and only changes specified parameters',async()=>{const {headphoneRecordingPreset,defaultVoiceEffects}=await import('../../src/recordingSync');expect(defaultVoiceEffects).toEqual({boostDb:3,echo:10,reverb:10});const effects={boostDb:9,echo:25,reverb:30};for(const headphones of [true,false])expect(headphoneRecordingPreset(headphones,effects)).toEqual({levels:{music:100,voice:100},effects:{...effects,boostDb:headphones?0:3},smart:{enabled:true,offsetDb:headphones?-4:0},mastering:false,smartLatency:true});expect(effects.boostDb).toBe(9);});
 
 test('HQ recording gains preserve backing at unity independently of vocal level',async()=>{const {recordingGains}=await import('../../src/recordingSync');expect(recordingGains({music:100,voice:100})).toEqual({music:1,voice:1});expect(recordingGains({music:100,voice:0})).toEqual({music:1,voice:0});expect(recordingGains({music:47,voice:100}).music).toBe(.47);expect(recordingGains({music:0,voice:100}).voice).toBe(1)});
 
@@ -848,13 +848,13 @@ test('mandatory headphone survey applies both recording presets before camera pe
   await page.getByRole('button',{name:'Настройки звука',exact:true}).click();
   await expect(page.getByRole('checkbox',{name:'Маска: ноты'})).toHaveCount(0);
   
-  await expect(page.getByRole('slider',{name:'Музыка в записи',exact:true})).toHaveValue(index?'100':'80');
+  await expect(page.getByRole('slider',{name:'Музыка в записи',exact:true})).toHaveValue('100');
   await expect(page.getByRole('slider',{name:'Голос в записи',exact:true})).toHaveValue('100');
   await expect(page.getByRole('slider',{name:'Усиление голоса',exact:true})).toHaveValue(index?'3':'0');
   await expect(page.getByRole('slider',{name:'Эхо',exact:true})).toHaveValue(index?'27':'10');
   await expect(page.getByRole('slider',{name:'Реверберация',exact:true})).toHaveValue('10');
   await expect(page.getByRole('checkbox',{name:'Автоматический баланс вокала'})).toBeChecked();
-  await expect(page.getByRole('slider',{name:'Вокал относительно музыки'})).toHaveValue('0');
+  await expect(page.getByRole('slider',{name:'Вокал относительно музыки'})).toHaveValue(index?'0':'-4');
   await expect(page.getByRole('checkbox',{name:'Автоматический мастеринг видео'})).not.toBeChecked();
   await expect(page.getByRole('checkbox',{name:'Измерять задержку перед записью'})).toBeChecked();
   if(!index)await page.getByRole('slider',{name:'Эхо',exact:true}).fill('27');
