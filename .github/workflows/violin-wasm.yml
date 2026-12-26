@@ -1,0 +1,42 @@
+name: Isolated violin string build
+on:
+  push:
+    branches: [build/violin-wasm-260127]
+    paths: ['sandbox/violin/string.cpp', '.github/workflows/violin-wasm.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /sandbox/violin/string.cpp
+      - name: Compile and verify public WebAssembly module
+        working-directory: sandbox/violin
+        run: |
+          set -euo pipefail
+          clang++-18 --target=wasm32 -Oz -nostdlib -c string.cpp -o string.o
+          if command -v wasm-ld-18 >/dev/null; then
+            linker=(wasm-ld-18)
+          elif command -v wasm-ld >/dev/null; then
+            linker=(wasm-ld)
+          else
+            target=$(rustc --version --verbose | awk '/^host:/ {print $2}')
+            linker=("$(rustc --print sysroot)/lib/rustlib/$target/bin/rust-lld" -flavor wasm)
+          fi
+          "${linker[@]}" --no-entry --strip-all --export=displacement --export=stopRatio string.o -o string.wasm
+          node - <<'JS'
+          const assert = require('node:assert/strict');
+          const moduleWasm = new WebAssembly.Module(require('node:fs').readFileSync('string.wasm'));
+          assert.deepEqual(WebAssembly.Module.imports(moduleWasm), []);
+          const {displacement, stopRatio} = new WebAssembly.Instance(moduleWasm).exports;
+          assert.equal(stopRatio(12), .5);
+          assert.equal(displacement(.3, 0, .15, .2), 0);
+          assert(displacement(.25, .5, .2, .1) > .1);
+          JS
+          sha256sum string.cpp string.wasm
+          echo "PUBLIC_WASM=$(base64 -w0 string.wasm)"
