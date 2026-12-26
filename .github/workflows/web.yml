@@ -2,13 +2,50 @@ name: Mini App web
 on:
   pull_request:
     branches: [app-source]
+  push:
+    branches: [app-source]
 permissions:
   contents: read
+concurrency:
+  group: miniapp-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  check:
+  web:
     runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, visual, 1, 2, 3, 4]
+    env:
+      CF_PAGES_COMMIT_SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - run: npm ci && npm test && npm run build
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - if: matrix.suite == 'unit'
+        run: npm test
+      - name: Build with a monotonically increasing public build number
+        run: GITHUB_RUN_NUMBER=$((2000 + GITHUB_RUN_NUMBER)) npm run build
+      - name: Check web output
+        run: |
+          test "$(node -p "require('./dist/version.json').originBuild")" = "$GITHUB_SHA"
+          test -z "$(find dist -name '*.map' -o -name '.env*' -o -type l)"
+      - if: matrix.suite != 'unit'
+        run: npx --no-install playwright install --with-deps chromium
+      - if: matrix.suite == 'visual'
+        run: npm run test:visual -- matrix.spec.ts
+      - if: matrix.suite != 'unit' && matrix.suite != 'visual'
+        env:
+          SHARD: ${{ matrix.suite }}
+        run: |
+          video='video-karaoke\.spec\.ts'
+          status=0
+          GITHUB_RUN_NUMBER=$((2000 + GITHUB_RUN_NUMBER)) npm run test:e2e -- --grep-invert "$video" --fully-parallel --workers=2 --shard="$SHARD/4" --output=test-results/regular || status=$?
+          GITHUB_RUN_NUMBER=$((2000 + GITHUB_RUN_NUMBER)) npm run test:e2e -- --grep "$video" --fully-parallel --workers=1 --shard="$SHARD/4" --output=test-results/video || status=$?
+          exit "$status"

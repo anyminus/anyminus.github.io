@@ -1,0 +1,700 @@
+import { test, expect, type Page } from '@playwright/test';
+import { createMockProfileState, mockApi, mockFullAdminAccess } from './fixture';
+
+const sourceId = '11000000-0000-4000-8000-000000000001';
+const publicId = '22000000-0000-4000-8000-000000000002';
+const published = { id: publicId, title: 'Видимый всем', trackIds: ['101'] };
+const own = { id: sourceId, name: 'Мой новогодний', trackIds: ['101'] };
+const collectionPath = '/#/collection/' + sourceId;
+
+type Status = { revision: number; playlists: (typeof published & { visible?:boolean })[] };
+type Mutation = { action: string; revision: number; playlistId?: string; id?: string; ids?:string[] };
+
+async function mockPublication(page: Page, state: Status, admin: boolean, post?: (value: Mutation) => number, adminToken = 'test-telegram-only') {
+  let reads = 0;
+  let writes = 0;
+  await page.route(/\/v1\/playlists\/published$/, async route => {
+    const req = route.request();
+    const headers = { 'Access-Control-Allow-Origin': req.headers().origin || 'http://127.0.0.1:4173',
+      'Access-Control-Allow-Headers': 'content-type, authorization', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (req.method() === 'GET') reads++;
+    if (req.method() === 'POST') writes++;
+    expect(req.headers().authorization).toBe('Bearer ' + adminToken);
+    const status = admin ? (req.method() === 'POST' ? (post?.(req.postDataJSON()) ?? 500) : 200) : 403;
+    return route.fulfill({ status, headers, json: status === 200 ? state : { error: 'playlist_revision_conflict' } });
+  });
+  await page.route(/\/demo\/playlists\/public$/, route => {
+    expect(route.request().headers().authorization).toBeUndefined();
+    return route.fulfill({ json: { playlists: state.playlists.filter(row=>row.visible!==false) }, headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  return { reads: () => reads, writes: () => writes };
+}
+
+test('guest home and direct public ID are read-only; heart saves only a reference', async ({ page }) => {
+  await page.setViewportSize({width:390,height:844});
+  await mockApi(page);
+  const state = { revision: 1, playlists: [published] };
+  const counts = await mockPublication(page, state, false);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'share', { configurable: true, value: (data: {url:string}) => {
+    sessionStorage.setItem('test:shared-published-playlist', data.url);
+    return Promise.resolve();
+  }}));
+  await page.goto('/');
+  const rail = page.getByRole('region', { name: 'Подборки', exact: true });
+  await rail.getByRole('button', { name: published.title, exact:true }).click();
+  await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '$'));
+  await expect(page.getByText('Test song one', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-favorite-playlists') || '[]'))).toEqual([]);
+  const actions=page.locator('.playlist-profile-actions');
+  const favorite=actions.getByRole('button',{name:'В любимое',exact:true});
+  const share=actions.getByRole('button',{name:'Поделиться',exact:true});
+  await expect(favorite).toHaveClass(/\bprimary\b/);
+  await expect(share).toHaveClass(/\bsecondary\b/);
+  await expect(favorite).toHaveAttribute('aria-pressed','false');
+  const [favoriteBox,shareBox,heroBox]=await Promise.all([favorite.boundingBox(),share.boundingBox(),page.locator('.playlist-profile').boundingBox()]);
+  expect(favoriteBox&&shareBox&&heroBox).toBeTruthy();
+  expect(favoriteBox!.height).toBeGreaterThanOrEqual(44);
+  expect(shareBox!.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(favoriteBox!.y-shareBox!.y)).toBeLessThan(2);
+  expect(Math.abs(favoriteBox!.width-shareBox!.width)).toBeLessThan(2);
+  expect(Math.abs(favoriteBox!.x-heroBox!.x)).toBeLessThan(2);
+  expect(Math.abs(shareBox!.x+shareBox!.width-heroBox!.x-heroBox!.width)).toBeLessThan(2);
+  await favorite.click();
+  await expect(actions.getByRole('button',{name:'Убрать из любимого',exact:true})).toHaveAttribute('aria-pressed','true');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-favorite-playlists') || '[]'))).toEqual(['public-' + publicId]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-playlists') || '[]'))).toEqual([]);
+  await expect(share).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBeNull();
+  await share.click();
+  const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
+  await expect(sheet.locator('[data-share-template="collection-spotlight"]')).toBeVisible();
+  await expect(sheet.getByText(published.title,{exact:true})).toBeVisible();
+  const expected=new URL('/#/public-playlist/'+publicId,page.url()).href;
+  await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(expected);
+  await sheet.getByRole('button',{name:'Отправить…'}).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('test:shared-published-playlist'))).toBe(expected);
+  state.playlists = [];
+  await page.reload();
+  await expect(page.getByText('Подборка недоступна.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Test song one', { exact: true })).toHaveCount(0);
+  expect(counts.reads() + counts.writes()).toBe(0);
+});
+
+test('recording admin flag does not grant publishing when the dedicated server route denies it', async ({ page }) => {
+  await mockApi(page, 'accepted', false, undefined, undefined, {
+    ...createMockProfileState(), exists: true, revision: 1,
+    values: { 'anyminus:real-playlists': JSON.stringify([own]) },
+  });
+  await page.route(/\/v1\/recording-story\/access$/, route => route.fulfill(route.request().method() === 'OPTIONS'
+    ? { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization' } }
+    : { json: { admin: true }, headers: { 'Access-Control-Allow-Origin': '*' } }));
+  const counts = await mockPublication(page, {revision: 0, playlists: []}, false);
+  await page.goto('/#/profile');
+  await expect.poll(counts.reads).toBeGreaterThan(0);
+  await expect(page.getByText('Подборки на главной', { exact: true })).toHaveCount(0);
+  await page.goto(collectionPath);
+  await expect(page.getByText(own.name, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Опубликовать для всех' })).toHaveCount(0);
+  await page.goto('/#/public-playlists-admin');
+  await expect(page.getByText('У вас больше нет доступа к управлению плейлистами.')).toBeVisible();
+  expect(counts.writes()).toBe(0);
+});
+
+test('source owner confirms; stale revision is reloaded and another approved admin can remove', async ({ page, browser }) => {
+  const state: Status = { revision: 1, playlists: [] };
+  const posts: Mutation[] = [];
+  await mockApi(page, 'accepted', false, undefined, undefined, {
+    ...createMockProfileState(), exists: true, revision: 1,
+    values: { 'anyminus:real-playlists': JSON.stringify([own]) },
+  });
+  await mockPublication(page, state, true, value => {
+    posts.push(value);
+    if (value.revision !== state.revision) return 409;
+    state.revision++;
+    state.playlists = [published];
+    return 200;
+  });
+  await mockFullAdminAccess(page);
+  await page.goto(collectionPath);
+  await expect(page.getByRole('button',{name:'Опубликовать для всех',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Профиль',exact:true}).last().click();
+  await page.getByLabel('Режим разработчика',{exact:true}).check();
+  await page.evaluate(path=>{location.hash=path.slice(2)},collectionPath);
+  const publish = page.getByRole('button', { name: 'Опубликовать для всех', exact: true });
+  await publish.click();
+  const confirm = page.getByRole('group', { name: 'Опубликовать для всех' });
+  await expect(confirm.getByText(/появится на главной у всех/)).toBeVisible();
+  expect(posts).toHaveLength(0);
+  state.revision = 2;
+  await confirm.getByRole('button', { name: 'Опубликовать для всех' }).click();
+  await expect(page.getByText(/Другой администратор обновил список/)).toBeVisible();
+  await expect(publish).toBeEnabled();
+  expect(posts).toEqual([{ action: 'publish', revision: 1, playlistId: sourceId }]);
+  await publish.click();
+  await confirm.getByRole('button', { name: 'Опубликовать для всех' }).click();
+  await expect(page.getByText('Список обновлён.')).toBeVisible();
+  expect(posts[1]).toEqual({ action: 'publish', revision: 2, playlistId: sourceId });
+
+  const otherContext = await browser.newContext({ locale: 'ru-RU' });
+  try {
+    const another = await otherContext.newPage();
+    await mockApi(another, 'accepted');
+    await another.route(/\/v1\/auth\/telegram$/, async route => {
+      const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+      return route.fulfill(route.request().method() === 'OPTIONS' ? { status: 204, headers }
+        : { json: { accessToken: 'test-other-admin', expiresIn: 300, tokenType: 'Bearer' }, headers });
+    });
+    await another.route(/\/v1\/profile\/account$/, async route => {
+      const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, authorization', 'Access-Control-Allow-Methods': 'GET, OPTIONS' };
+      const req = route.request();
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      expect(req.headers().authorization).toBe('Bearer test-other-admin');
+      return route.fulfill({ json: { exists: true, accountId: '33000000-0000-4000-8000-000000000003',
+        revision: 1, values: {}, conflict: false, created: false }, headers });
+    });
+    await mockPublication(another, state, true, value => {
+      expect(value).toEqual({ action: 'delete', revision: 3, id: publicId });
+      state.revision++;
+      state.playlists = [];
+      return 200;
+    }, 'test-other-admin');
+    await another.goto(new URL('/#/profile', page.url()).href);
+    await another.getByText('Подборки на главной', { exact: true }).click();
+    await expect(another).toHaveURL(/#\/public-playlists-admin$/);
+    await another.getByRole('button', { name: 'Удалить из подборок: ' + published.title }).click();
+    await another.getByRole('group', { name: 'Удалить из подборок' })
+      .getByRole('button', { name: 'Удалить из подборок' }).click();
+    await expect(another.getByText('Нет опубликованных плейлистов')).toBeVisible();
+  } finally { await otherContext.close(); }
+});
+
+
+test('public search has a dedicated collections rail and does not turn a collection into a personal playlist', async ({page}) => {
+  await mockApi(page);
+  const coverUrl='https://avatars.yandex.net/get-music-playlist/1234/cover/200x200';
+  const withCover={...published,coverUrl};
+  await mockPublication(page, {revision: 1, playlists: [withCover]}, false);
+  await page.route(coverUrl, route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#b982d1"/></svg>'}));
+  await page.route(/\/demo\/playlists\/search\?/, response => response.fulfill({
+    json: {playlists: [withCover]}, headers: {'Access-Control-Allow-Origin': '*'},
+  }));
+  await page.goto('/#/search');
+  await page.getByRole('textbox', {name:'Поиск песни'}).fill('Видимый');
+  const collections = page.getByRole('region', {name:'Подборки', exact:true});
+  await expect(collections.getByRole('button', {name:'Добавить плейлист в любимое: '+published.title, exact:true})).toBeVisible();
+  await expect(collections.getByRole('button', {name: published.title, exact:true})).toBeVisible();
+  await expect(collections.locator('.collection-card-generated')).toBeVisible();
+  await expect(collections.locator('.collection-card-provider-art[data-loaded="true"]')).toHaveAttribute('src',coverUrl);
+  const seed=await collections.locator('.collection-card-generated').getAttribute('data-artwork-seed');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-playlists') || '[]'))).toEqual([]);
+  await collections.getByRole('button', {name: published.title, exact:true}).click();
+  await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '$'));
+  await expect(page.locator('.playlist-profile .collection-card-provider-art[data-loaded="true"]')).toHaveAttribute('src',coverUrl);
+  await expect(page.locator('.playlist-profile .collection-card-generated')).toHaveAttribute('data-artwork-seed',seed!);
+});
+
+
+test('mobile collection shelf uses large flat tiles and safe playlist artwork only', async ({page}) => {
+  await mockApi(page);
+  await page.setViewportSize({width:390,height:844});
+  const other = {id:'22000000-0000-4000-8000-000000000003',title:'Следующая подборка',trackIds:['102']};
+  await mockPublication(page, {revision: 1, playlists: [published, other]}, false);
+  const hits: string[] = [];
+  await page.route(/\/demo\/playlists\/artwork\//, route => {hits.push(route.request().url());return route.abort();});
+  await page.goto('/');
+  const rail = page.getByRole('group',{name:'Подборки',exact:true});
+  const first = rail.getByRole('button',{name: published.title,exact:true});
+  const next = rail.getByRole('button',{name:other.title,exact:true});
+  await first.scrollIntoViewIfNeeded();
+  await expect(first.locator('.collection-card-generated')).toBeVisible();
+  await expect(first.locator('.collection-card-generated')).toHaveAttribute('aria-hidden','true');
+  const layout=await first.evaluate(button=>{const card=button.getBoundingClientRect(),title=button.querySelector('strong')!.getBoundingClientRect(),cover=button.querySelector('.collection-card-cover-slot')!.getBoundingClientRect();return {fullWidth:title.width/card.width,backdrop:Math.abs(cover.width-card.width)<1&&Math.abs(cover.height-card.height)<1};});
+  expect(layout.fullWidth).toBeGreaterThan(.8);
+  expect(layout.backdrop).toBe(true);
+  await expect(next.locator('img')).toHaveCount(0);
+  await expect(next.locator('.collection-card-generated')).toBeVisible();
+  expect(await next.locator('.collection-card-generated').getAttribute('data-artwork-seed')).not.toBe(await first.locator('.collection-card-generated').getAttribute('data-artwork-seed'));
+  expect(hits).toEqual([]);
+  const a = (await first.boundingBox())!, b = (await next.boundingBox())!, r = (await rail.boundingBox())!;
+  expect(a.width / r.width).toBeGreaterThanOrEqual(.90);
+  expect(a.width / r.width).toBeLessThanOrEqual(.92);
+  expect(a.width / a.height).toBeCloseTo(1.94,1);
+  expect(b.x).toBeLessThan(r.x + r.width);
+  expect(b.x+b.width).toBeGreaterThan(r.x + r.width);
+  expect(await rail.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+  await expect(rail).toHaveCSS('scroll-snap-type','x mandatory');
+  await expect(rail.locator('.collection-card').first()).toHaveCSS('scroll-snap-stop','always');
+  const meter = page.locator('.collection-scroll-meter');
+  await expect(meter).toBeVisible();
+  expect((await meter.boundingBox())!.height).toBe(3);
+  const position = () => meter.evaluate(el => parseFloat(getComputedStyle(el, '::after').insetInlineStart));
+  await expect.poll(position).toBeLessThan(2);
+  await rail.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+  await expect.poll(position).toBeGreaterThan(r.width - 66);
+  await expect.poll(async()=>Math.abs((await next.boundingBox())!.x-r.x)).toBeLessThan(2);
+  await rail.evaluate(el => { el.scrollLeft = 0; });
+  await expect.poll(position).toBeLessThan(2);
+  const seed=await first.locator('.collection-card-generated').getAttribute('data-artwork-seed');
+  expect(seed).toBeTruthy();
+  await first.click();
+  await expect(page.locator('.playlist-profile .collection-card-generated')).toHaveAttribute('data-artwork-seed',seed!);
+  expect(hits).toEqual([]);
+});
+
+test('long published collection titles remain fully visible over full-width artwork',async({page})=>{
+ await mockApi(page);
+ const title='Музыка Санкт-Петербурга: лучшие песни Ленинграда и Сергея Шнурова для всех поколений';
+ await mockPublication(page,{revision:1,playlists:[{...published,title}]},false);
+ await page.goto('/');
+ const card=page.getByRole('group',{name:'Подборки',exact:true}).getByRole('button',{name:title,exact:true});
+ await expect(card).toBeVisible();
+ for(const width of [320,390,540]){
+  await page.setViewportSize({width,height:844});
+  const geometry=await card.evaluate(el=>{
+   const title=el.querySelector('strong')!,rect=title.getBoundingClientRect(),card=el.getBoundingClientRect(),cover=el.querySelector('.collection-card-cover-slot')!.getBoundingClientRect();
+   return {fullTitle:getComputedStyle(title).webkitLineClamp==='none'&&title.scrollHeight<=title.clientHeight+1&&rect.top>=card.top&&rect.bottom<=card.bottom,fullWidth:rect.width/card.width>.8,backdrop:Math.abs(cover.width-card.width)<1&&Math.abs(cover.height-card.height)<1};
+  });
+  expect(geometry).toEqual({fullTitle:true,fullWidth:true,backdrop:true});
+ }
+});
+
+test('one visible collection has no horizontal scroll indicator', async ({page}) => {
+  await mockApi(page);
+  await page.setViewportSize({width:390,height:844});
+  await mockPublication(page, {revision: 1, playlists: [published]}, false);
+  await page.goto('/');
+  await expect(page.getByRole('group',{name:'Подборки',exact:true})).toBeVisible();
+  const meter = page.locator('.collection-scroll-meter');
+  await expect(meter).toHaveAttribute('hidden','');
+  await expect(meter).toBeHidden();
+});
+
+
+test('an exact owner mapping shows one public tile and keeps an unrelated same-title personal playlist', async ({page}) => {
+  const title='Переименованная подборка';
+  const unrelated={...own,id:'11000000-0000-4000-8000-000000000004',name:title};
+  const source={...own,name:title};
+  const profile={...createMockProfileState(),exists:true,revision:2,
+    values:{'anyminus:real-playlists':JSON.stringify([source,unrelated])}};
+  await mockApi(page,'accepted',false,undefined,undefined,profile);
+  const state={revision:2,playlists:[{...published,title}],ownPublications:[{playlistId:sourceId,publicId}]};
+  const calls=await mockPublication(page,state,true);
+  await mockFullAdminAccess(page);
+  await page.goto('/');
+  const featured=page.getByRole('region',{name:'Подборки',exact:true});
+  await expect(featured.getByRole('button',{name:title,exact:true})).toHaveCount(1);
+  const personal=page.locator('.playlist-list-row').filter({hasText:title}).filter({has:page.locator('.playlist-open')});
+  await expect(personal).toHaveCount(1);
+  await expect.poll(calls.reads).toBeGreaterThan(0);
+  expect(profile.values['anyminus:real-playlists']).toBe(JSON.stringify([source,unrelated]));
+  await page.getByRole('button',{name:'Профиль',exact:true}).last().click();
+  await page.getByLabel('Режим разработчика',{exact:true}).check();
+  await page.evaluate(path=>{location.hash=path.slice(2)},collectionPath);
+  await expect(page.getByText('Опубликовано: '+title,{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Скрыть с главной',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:/^(Опубликовать для всех|Обновить публикацию)$/})).toHaveCount(0);
+  expect(calls.writes()).toBe(0);
+});
+
+test('older servers without an owner mapping leave the personal home playlist intact', async ({page}) => {
+  await mockApi(page,'accepted',false,undefined,undefined,{
+    ...createMockProfileState(),exists:true,revision:1,values:{'anyminus:real-playlists':JSON.stringify([own])},
+  });
+  const calls=await mockPublication(page,{revision:1,playlists:[{...published,title:own.name}]},true);
+  await page.goto('/');
+  await expect(page.getByRole('region',{name:'Подборки',exact:true}).getByRole('button',{name:own.name,exact:true})).toBeVisible();
+  await expect(page.locator('.playlist-open').filter({hasText:own.name})).toBeVisible();
+  await expect.poll(calls.reads).toBeGreaterThan(0);
+  expect(calls.writes()).toBe(0);
+});
+
+test('published source keeps all paginated tracks and behaves like search without metadata fan-out',async({page})=>{
+ const app=await mockApi(page);
+ const playlist={...published,title:'Хиты Нового года',musicCount:83,complete:true};
+ const counts=await mockPublication(page,{revision:1,playlists:[playlist]},false);
+ const requested:number[]=[];
+ let releaseNext!:()=>void;
+ const nextPage=new Promise<void>(resolve=>{releaseNext=resolve});
+ const items=Array.from({length:83},(_,i)=>({providerTrackId:String(301+i),title:'Запись '+i,artist:'Исполнитель',durationMs:120000,
+  providerLyricsFormat:i===2?'NONE':i===3?'LRC':'TEXT',
+  karaokeStatus:i===0||i===82?{state:'ready',pairOperationId:'33000000-0000-4000-8000-000000000003',karaokeAvailable:true}:undefined,
+ }));
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,async route=>{
+  expect(route.request().headers().authorization).toBeUndefined();
+  const params=new URL(route.request().url()).searchParams;
+  if(params.has('preview'))return route.fulfill({status:404,headers:{'Access-Control-Allow-Origin':'*'}});
+  const index=Number(params.get('page'));requested.push(index);
+  if(index===1)await nextPage;
+  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{page:index,nextPage:index===0?1:null,sourceCount:83,readyCount:2,
+    items:index===0?items.slice(0,40):items.slice(40)}});
+ });
+ await page.goto('/#/public-playlist/'+publicId);
+ const list=page.getByRole('region',{name:'Песни плейлиста'});
+ const rows=list.locator('.track-row');
+ await expect(page.getByRole('heading',{name:playlist.title,exact:true})).toBeVisible();
+ await expect(page.getByText('Публичные плейлисты',{exact:true})).toHaveCount(0);
+ await expect(rows).toHaveCount(40);
+ await expect(rows.nth(0).getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
+ await expect(rows.nth(1).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
+ await expect(rows.nth(1).getByRole('button',{name:'Слушать оригинал: Запись 1',exact:true})).toBeEnabled();
+ await expect(rows.nth(2).getByRole('button',{name:'Слушать оригинал: Запись 2',exact:true})).toBeEnabled();
+ await expect(rows.nth(2).getByText('Текст отсутствует',{exact:true})).toBeVisible();
+ await expect(rows.nth(3).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
+ await expect(page.locator('.am-collection-loading-overlay')).toHaveCount(0);
+ await expect.poll(()=>requested).toEqual([0,1]);
+ releaseNext();
+ await expect(rows).toHaveCount(83);
+ await expect(page.locator('.am-collection-loading-overlay')).toHaveCount(0);
+ expect(await rows.locator('.track-title').allTextContents()).toEqual(items.map(row=>row.title));
+ expect(requested).toEqual([0,1]);
+ // Same SPA session: reopen without fetching the track pages again.
+ await page.evaluate(()=>{location.hash='#/search'});
+ await expect(page.getByRole('heading',{name:'Поиск',exact:true})).toBeVisible();
+ await page.evaluate(id=>{location.hash='#/public-playlist/'+id},publicId);
+ await expect(rows).toHaveCount(83);
+ await expect(page.locator('.am-collection-loading-overlay')).toHaveCount(0);
+ expect(requested).toEqual([0,1]);
+ expect([counts.writes(),app.enqueued]).toEqual([0,0]);
+ expect(app.requests.filter(path=>path.includes('/track-metadata'))).toEqual([]);
+});
+
+test('mobile admin collection title never overlaps eye or trash; only delete asks confirmation',async({page})=>{
+ await mockApi(page,'accepted');
+ await page.setViewportSize({width:320,height:680});
+ const title='Очень длинное название подборки — проверяем, что действия остаются справа и не перекрывают заголовок';
+ const row={...published,title,visible:true};
+ const state={revision:1,playlists:[row]};
+ const requests:Array<Mutation & {visible?:boolean}>=[];
+ await mockPublication(page,state,true,value=>{
+  requests.push(value);
+  state.revision++;
+  if(value.action==='delete')state.playlists=[];
+  else state.playlists=[{...row,visible:(value as Mutation & {visible:boolean}).visible}];
+  return 200;
+ });
+ await page.goto('/#/public-playlists-admin');
+ const item=page.locator('.am-managed-collection');
+ const titleBox=()=>item.locator('.am-managed-collection-name').boundingBox();
+ const actionsBox=()=>item.locator('.am-managed-collection-actions').boundingBox();
+ await expect(item.getByText(title,{exact:true})).toBeVisible();
+ const a=(await titleBox())!,b=(await actionsBox())!;
+ expect(a.x+a.width).toBeLessThanOrEqual(b.x);
+ const hide=item.getByRole('button',{name:'Скрыть с главной: '+title});
+ await hide.click();
+ await expect(item.getByText('Скрыта с главной',{exact:true})).toBeVisible();
+ expect(requests).toEqual([{action:'set-visibility',revision:1,id:publicId,visible:false}]);
+ await item.getByRole('button',{name:'Вернуть на главную: '+title}).click();
+ await expect(item.getByText('На главной',{exact:true})).toBeVisible();
+ expect(requests[1]).toEqual({action:'set-visibility',revision:2,id:publicId,visible:true});
+ const remove=item.getByRole('button',{name:'Удалить из подборок: '+title});
+ await remove.click();
+ expect(requests).toHaveLength(2);
+ const confirm=page.getByRole('group',{name:'Удалить из подборок',exact:true});
+ await expect(confirm.getByText(/ссылка перестанет открываться/)).toBeVisible();
+ await confirm.getByRole('button',{name:'Отмена',exact:true}).click();
+ await expect(item).toBeVisible();
+ expect(requests).toHaveLength(2);
+ await remove.click();
+ await confirm.getByRole('button',{name:'Удалить из подборок',exact:true}).click();
+ await expect(item).toHaveCount(0);
+ expect(requests[2]).toEqual({action:'delete',revision:3,id:publicId});
+});
+
+
+test('a hidden collection has its own public detail even when missing from home',async({page})=>{
+ await mockApi(page);
+ const playlist={...published,title:'Скрытая подборка',musicCount:1,complete:true};
+ const counts=await mockPublication(page,{revision:6,playlists:[]},false);
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,route=>route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{
+  playlist,page:0,nextPage:null,sourceCount:1,readyCount:0,items:[{providerTrackId:'809',title:'Песня по прямой ссылке',artist:'Артист',providerLyricsFormat:'TEXT'}]
+ }}));
+ await page.goto('/#/public-playlist/'+publicId);
+ await expect(page.getByRole('heading',{name:playlist.title,exact:true})).toBeVisible();
+ await expect(page.getByText('Песня по прямой ссылке',{exact:true})).toBeVisible();
+ expect(counts.writes()).toBe(0);
+});
+
+
+test('published collection shows stored songs before the shelf or readiness finishes',async({page})=>{
+ await mockApi(page);
+ const playlist={...published,title:'Быстрая подборка',musicCount:1,complete:true};
+ const headers={'Access-Control-Allow-Origin':'*'};
+ let releaseShelf!:()=>void,releaseDetail!:()=>void,releasePreview!:()=>void;
+ const shelf=new Promise<void>(resolve=>{releaseShelf=resolve});
+ const detail=new Promise<void>(resolve=>{releaseDetail=resolve});
+ const previewGate=new Promise<void>(resolve=>{releasePreview=resolve});
+ await page.route(/\/demo\/playlists\/public$/,async route=>{await shelf;return route.fulfill({headers,json:{playlists:[playlist]}})});
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,async route=>{
+  expect(route.request().headers().authorization).toBeUndefined();
+  const preview=new URL(route.request().url()).searchParams.get('preview')==='1';
+  await (preview?previewGate:detail);
+  return route.fulfill({headers,json:{playlist,page:0,nextPage:null,sourceCount:1,readyCount:0,...(preview?{preview:true}:{}),items:[{providerTrackId:'801',title:'Песня из подборки',artist:'Артист',...(!preview?{providerLyricsFormat:'TEXT'}:{})}]}});
+ });
+ try{
+  await page.goto('/#/public-playlist/'+publicId);
+  const spinner=page.locator('.am-collection-loading-overlay');
+  await expect(spinner).toBeVisible();
+  await expect(spinner).toHaveAccessibleName('Загрузка…');
+  await expect(spinner).toHaveText('');
+  await expect(spinner).toHaveCSS('position','fixed');
+  await expect(spinner).toHaveCSS('pointer-events','none');
+  releasePreview();
+  const list=page.getByRole('region',{name:'Песни плейлиста'});
+  await expect(page.getByRole('heading',{name:playlist.title,exact:true})).toBeVisible();
+  const track=list.locator('.track-row');
+  await expect(track.getByRole('button',{name:'Песня из подборки',exact:true})).toBeVisible();
+  await expect(track.getByRole('link',{name:'Артист',exact:true})).toBeVisible();
+  await expect(track.locator('.cover-slot[data-cover-state="loaded"] img')).toBeVisible();
+  await expect(track.getByRole('button',{name:'В любимое',exact:true})).toBeEnabled();
+  await expect(track.getByRole('button',{name:'Поделиться Песня из подборки',exact:true})).toBeEnabled();
+  await expect(track.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
+  await expect(track.getByText('Текст отсутствует',{exact:true})).toHaveCount(0);
+  await expect(spinner).toHaveCount(0);
+  const originalRow=await track.elementHandle();
+  releaseDetail();
+  await expect(track.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
+  await expect(track).toHaveCount(1);
+  expect(await track.evaluate((element,original)=>element===original,originalRow)).toBe(true);
+  await expect(track.locator('.cover-slot[data-cover-state="loaded"] img')).toBeVisible();
+ }finally{releaseShelf();releaseDetail();releasePreview()}
+});
+
+test('published collection resolves unknown lyrics and creates directly without opening the song',async({page})=>{
+ const app=await mockApi(page,'accepted');
+ const playlist={...published,trackIds:['102','999'],musicCount:2,complete:true};
+ await mockPublication(page,{revision:1,playlists:[playlist]},false);
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,route=>route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{
+  page:0,nextPage:null,sourceCount:2,readyCount:0,items:[
+   {providerTrackId:'102',title:'Available song',artist:'Artist',durationMs:8000},
+   {providerTrackId:'999',title:'Missing song',artist:'Artist',durationMs:8000}
+  ]
+ }}));
+ await page.route(/\/demo\/track-metadata\/999(?:\?.*)?$/,route=>route.fulfill({headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,OPTIONS'},json:{providerTrackId:'999',title:'Missing song',artist:'Artist',durationMs:8000,providerLyricsFormat:'NONE',externalLyricsEligible:false}}));
+ await page.goto('/#/public-playlist/'+publicId);
+ const rows=page.getByRole('region',{name:'Песни плейлиста'}).locator('.track-row');
+ await expect(rows).toHaveCount(2);
+ await expect(rows.nth(1).getByText('Текст отсутствует',{exact:true})).toBeVisible();
+ await expect(rows.nth(1).getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
+ await rows.nth(0).getByRole('button',{name:'Создать караоке',exact:true}).click();
+ await expect.poll(()=>app.enqueued).toBe(1);
+ await expect(page).toHaveURL(new RegExp('#/public-playlist/'+publicId+'$'));
+});
+
+
+test('compact collection creation checks exact metadata and stops a non-music recording',async({page})=>{
+ const app=await mockApi(page,'accepted');
+ const playlist={...published,trackIds:['801'],musicCount:1,complete:true};
+ const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,OPTIONS'};
+ await mockPublication(page,{revision:1,playlists:[playlist]},false);
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,route=>route.fulfill({headers,json:{playlist,page:0,nextPage:null,sourceCount:1,readyCount:0,items:[{providerTrackId:'801',title:'Synthetic spoken release',artist:'Narrator',providerLyricsFormat:'TEXT'}]}}));
+ await page.route(/\/demo\/karaoke\/status\?/,route=>route.fulfill({headers,json:{state:'none'}}));
+ let metadataReads=0;
+ await page.route(/\/demo\/track-metadata\/801(?:\?.*)?$/,route=>{
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+  metadataReads++;
+  return route.fulfill({headers,json:{providerTrackId:'801',title:'Synthetic spoken release',artist:'Narrator',durationMs:null,metadataStatus:'non_music',playbackBlockedReason:'non_music',externalLyricsEligible:false}});
+ });
+ await page.goto('/#/public-playlist/'+publicId);
+ const row=page.getByRole('region',{name:'Песни плейлиста'}).locator('.track-row');
+ await expect(row.getByRole('button',{name:'Synthetic spoken release',exact:true})).toBeVisible();
+ // This compact row is unverified, not yet a confirmed veto. Its action may
+ // start exact metadata checking but must not download or enqueue anything.
+ await expect(row.getByRole('button',{name:'Слушать оригинал: Synthetic spoken release',exact:true})).toBeEnabled();
+ expect(app.enqueued).toBe(0);
+ expect(app.media).toBe(0);
+ await row.getByRole('button',{name:'Создать караоке',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Synthetic spoken release',exact:true})).toBeVisible();
+ await expect(page.getByText('Это не музыкальная запись. Воспроизведение недоступно.')).toBeVisible();
+ await expect(page.getByRole('button',{name:/Слушать оригинал|Воспроизвести|Создать караоке/})).toHaveCount(0);
+ expect(metadataReads).toBeGreaterThan(0);
+ expect(app.enqueued).toBe(0);
+ expect(app.media).toBe(0);
+});
+
+test('admin reorders home collections, keeps hidden rows, and refreshes conflicts without retrying', async ({page}) => {
+  await mockApi(page, 'accepted');
+  await page.setViewportSize({width:320,height:790});
+  const hidden = {...published,id:'22000000-0000-4000-8000-000000000004',title:'Скрытая подборка',visible:false};
+  const next = {...published,id:'22000000-0000-4000-8000-000000000005',title:'Вторая подборка'};
+  const state: Status = {revision:1, playlists:[published,hidden,next]};
+  const posts: Mutation[] = [];
+  const counts = await mockPublication(page,state,true,value=>{
+    posts.push(value);
+    if (value.revision!==state.revision) return 409;
+    const byId = new Map(state.playlists.map(row=>[row.id,row]));
+    state.playlists = value.ids!.map(id=>byId.get(id)!);
+    state.revision++;
+    return 200;
+  });
+  await page.goto('/#/profile');
+  await page.getByText('Подборки на главной',{exact:true}).click();
+  const edit = page.getByRole('button',{name:'Изменить порядок',exact:true});
+  const nextGrip = page.getByRole('button',{name:'Переместить '+next.title,exact:true});
+  const hiddenGrip = page.getByRole('button',{name:'Переместить '+hidden.title,exact:true});
+  const save = page.getByRole('button',{name:'Сохранить порядок',exact:true});
+  const titles = page.locator('.am-managed-collection-title');
+  await edit.click();
+  await expect(save).toBeDisabled();
+  await expect(page.locator('.am-managed-collection-position')).toHaveText(['1','2','3']);
+  await nextGrip.scrollIntoViewIfNeeded();
+  const from = (await nextGrip.boundingBox())!, to = (await hiddenGrip.boundingBox())!;
+  await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
+  await page.mouse.down();
+  await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:10});
+  await page.mouse.up();
+  await expect(titles).toHaveText([published.title,next.title,hidden.title]);
+  // dnd-kit v6 keeps document-level click suppression for 50 ms after a drop.
+  // Click as a separate user gesture rather than within the drag's click window.
+  await page.waitForTimeout(75);
+  await page.getByRole('button',{name:'Отмена',exact:true}).click();
+  await expect(titles).toHaveText([published.title,hidden.title,next.title]);
+  expect(counts.writes()).toBe(0);
+  await edit.click();
+  await nextGrip.press('ArrowUp');
+  await nextGrip.press('ArrowUp');
+  state.revision++;
+  await save.click();
+  await expect(page.getByText(/Другой администратор обновил список/)).toBeVisible();
+  await expect(titles).toHaveText([published.title,hidden.title,next.title]);
+  expect(posts).toEqual([{action:'reorder',revision:1,ids:[next.id,published.id,hidden.id]}]);
+  await edit.click();
+  await nextGrip.press('ArrowUp');
+  await nextGrip.press('ArrowUp');
+  await save.click();
+  await expect(page.getByText('Список обновлён.',{exact:true})).toBeVisible();
+  await expect(titles).toHaveText([next.title,published.title,hidden.title]);
+  await expect(page.getByRole('button',{name:'Вернуть на главную: '+hidden.title})).toBeVisible();
+  expect(posts[1]).toEqual({action:'reorder',revision:2,ids:[next.id,published.id,hidden.id]});
+  expect(counts.writes()).toBe(2);
+
+  await page.goto('/');
+  const rail = page.getByRole('region',{name:'Подборки',exact:true});
+  await expect(rail.locator('.collection-card strong')).toHaveText([next.title,published.title]);
+  await expect(rail.getByRole('button',{name:hidden.title,exact:true})).toHaveCount(0);
+});
+
+test('authenticated collection sends its exact generated JPEG and referral through native Telegram',async({page})=>{
+ await mockApi(page,'accepted');
+ await mockPublication(page,{revision:1,playlists:[published]},false);
+ const code='0123456789abcdef0123456789abcdef';
+ const navigation='am1_'+Buffer.from(JSON.stringify(['c','public',publicId])).toString('base64url');
+ const url='https://t.me/anyminusbot?startapp=sh2_'+code+'_'+navigation;
+ const requests:{query:Record<string,string>;jpeg:Buffer}[]=[];
+ await page.route(/\/v1\/share\/prepare(?:\?|$)/,async route=>{
+  const headers={'Access-Control-Allow-Origin':route.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'POST, OPTIONS'};
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+  expect(route.request().headers()['content-type']).toBe('image/jpeg');
+  requests.push({query:Object.fromEntries(new URL(route.request().url()).searchParams),jpeg:route.request().postDataBuffer()!});
+  return route.fulfill({json:{code,url,messageId:'collection-prepared',expiresAt:Math.floor(Date.now()/1000)+600},headers});
+ });
+ await page.goto('/#/public-playlist/'+publicId);
+ await page.evaluate(()=>{
+  const app=(window as unknown as {Telegram:{WebApp:{shareMessage?:(id:string,done:(sent:boolean)=>void)=>void}}}).Telegram.WebApp;
+  app.shareMessage=(id,done)=>{Reflect.set(window,'__collectionSent',id);done(true)};
+ });
+ const source=page.locator('.collection-card-generated').first();
+ await expect(source).toBeVisible();
+ const seed=await source.getAttribute('data-artwork-seed');
+ await page.locator('.playlist-profile-actions').getByRole('button',{name:'Поделиться',exact:true}).click();
+ const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
+ await expect(sheet.locator('.collection-card-generated')).toHaveAttribute('data-artwork-seed',seed!);
+ await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(url);
+ expect(requests).toHaveLength(1);
+ expect(requests[0].query).toMatchObject({locale:'ru',navigation});
+ expect(requests[0].jpeg.subarray(0,2).toString('hex')).toBe('ffd8');
+ expect(requests[0].jpeg.length).toBeLessThanOrEqual(30000);
+ expect(requests[0].jpeg.subarray(-2).toString('hex')).toBe('ffd9');
+ const decoded=await page.evaluate(async base64=>{
+  const image=new Image();image.src='data:image/jpeg;base64,'+base64;await image.decode();
+  const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+  const context=canvas.getContext('2d')!;context.drawImage(image,0,0);
+  const bottom=context.getImageData(0,canvas.height-32,canvas.width,32).data;
+  const colors=new Set<number>();let neutral=0;
+  for(let i=0;i<bottom.length;i+=4){
+   colors.add((bottom[i]<<16)|(bottom[i+1]<<8)|bottom[i+2]);
+   if(bottom[i]===128&&bottom[i+1]===128&&bottom[i+2]===128)neutral++;
+  }
+  return {size:[canvas.width,canvas.height],bottomColors:colors.size,bottomNeutral:neutral};
+ },requests[0].jpeg.toString('base64'));
+ expect(decoded.size).toEqual([776,400]);expect(decoded.bottomColors).toBeGreaterThan(5);expect(decoded.bottomNeutral).toBeLessThan(100);
+ await sheet.getByRole('button',{name:'Отправить в Telegram'}).click();
+ await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__collectionSent'))).toBe('collection-prepared');
+});
+
+for(const recover of [true,false]){
+ test('collection share bounds conflict recovery and '+(recover?'sends the rich card':'retries manually without sending a plain link'),async({page})=>{
+  await mockApi(page,'accepted');
+  await mockPublication(page,{revision:1,playlists:[published]},false);
+  const code='0123456789abcdef0123456789abcdef';
+  const navigation='am1_'+Buffer.from(JSON.stringify(['c','public',publicId])).toString('base64url');
+  const url='https://t.me/anyminusbot?startapp=sh2_'+code+'_'+navigation;
+  const ids:string[]=[];
+  await page.route(/\/v1\/share\/prepare(?:\?|$)/,async route=>{
+   const request=route.request(),headers={'Access-Control-Allow-Origin':request.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'POST, OPTIONS'};
+   if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+   const query=new URL(request.url()).searchParams;
+   expect(query.get('navigation')).toBe(navigation);
+   ids.push(query.get('requestId')!);
+   if(ids.length===1||(!recover&&ids.length===2))return route.fulfill({status:409,json:{error:{code:'share_request_conflict'}},headers});
+   return route.fulfill({json:{code,url,messageId:'recovered-card',expiresAt:Math.floor(Date.now()/1000)+600},headers});
+  });
+  await page.goto('/#/public-playlist/'+publicId);
+  await page.evaluate(()=>{
+   const app=(window as unknown as {Telegram:{WebApp:{shareMessage?:(id:string,done:(sent:boolean)=>void)=>void;openTelegramLink?:(url:string)=>void}}}).Telegram.WebApp;
+   app.shareMessage=(id,done)=>{Reflect.set(window,'__collectionSent',id);done(true)};
+   app.openTelegramLink=url=>{Reflect.set(window,'__collectionDirect',url)};
+  });
+  await page.locator('.playlist-profile-actions').getByRole('button',{name:'Поделиться',exact:true}).click();
+  const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
+  if(!recover){
+   const retry=sheet.getByRole('button',{name:'Повторить',exact:true});
+   await expect(retry).toBeVisible();
+   await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveCount(0);
+   await expect(sheet.getByRole('button',{name:'Отправить ссылку в Telegram',exact:true})).toHaveCount(0);
+   await expect(sheet.getByRole('button',{name:'Копировать ссылку',exact:true})).toBeDisabled();
+   expect(ids).toHaveLength(2);
+   await retry.click();
+  }
+  await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(url);
+  expect(await page.evaluate(()=>Reflect.get(window,'__collectionSent'))).toBeUndefined();
+  await sheet.getByRole('button',{name:'Отправить в Telegram',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__collectionSent'))).toBe('recovered-card');
+  expect(await page.evaluate(()=>Reflect.get(window,'__collectionDirect'))).toBeUndefined();
+  expect(ids).toHaveLength(recover?2:3);expect(new Set(ids).size).toBe(2);
+ });
+}
+
+test('collection remembers found text separately from creation admission',async({page})=>{
+ const app=await mockApi(page,'accepted');
+ const items=[
+  {providerTrackId:'801',title:'Текст подтверждён',artist:'Исполнитель',durationMs:120000,providerLyricsFormat:'NONE'},
+  {providerTrackId:'802',title:'Текст найден без допуска',artist:'Исполнитель',durationMs:120000,providerLyricsFormat:'NONE'},
+ ];
+ await mockPublication(page,{revision:1,playlists:[{...published,title:'Проверка текстов',trackIds:items.map(x=>x.providerTrackId)}]},false);
+ const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, content-type'};
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,route=>route.fulfill({headers,json:{page:0,nextPage:null,sourceCount:2,readyCount:0,items}}));
+ await page.route(/\/demo\/karaoke\/status\?/,route=>route.request().method()==='OPTIONS'?route.fallback():route.fulfill({headers,json:{state:'none'}}));
+ for(const [index,track] of items.entries())await page.route('**/demo/track-metadata/'+track.providerTrackId+'*',route=>{
+  if(route.request().method()==='OPTIONS')return route.fallback();
+  const preflight=new URL(route.request().url()).searchParams.has('lyricsPreflight');
+  return route.fulfill({headers,json:preflight?{...track,externalLyricsDiscovery:'found',externalLyricsPreflight:index===0?'found':'disabled',externalLyricsEligible:index===0}:track});
+ });
+ await page.goto('/#/public-playlist/'+publicId);
+ for(const [index,item] of items.entries()){
+  const row=page.locator('.track-row').filter({has:page.getByRole('button',{name:item.title,exact:true})});
+  await expect(row.getByText('Текст отсутствует',{exact:true})).toBeVisible();
+  await row.getByRole('button',{name:item.title,exact:true}).click();
+  await expect(page.getByText(index===0?'Создание караоке доступно.':'Текст найден, но создание караоке для этой песни пока недоступно.',{exact:true})).toBeVisible();
+  await expect(page.locator('.song-lyrics-preview').getByText('Текст отсутствует',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(index===0?1:0);
+  await page.goBack();
+  await expect(row.getByText('Текст отсутствует',{exact:true})).toHaveCount(0);
+  if(index===0)await expect(row.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
+  else{
+   await expect(row.getByText('Текст доступен',{exact:true})).toBeVisible();
+   await expect(row.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
+  }
+ }
+ expect(app.enqueued).toBe(0);
+});

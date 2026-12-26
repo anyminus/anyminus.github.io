@@ -1,0 +1,2 @@
+/* Compatibility import. The default template owns the stylesheet. */
+@import './interface-templates/default/styles/styles.css';
