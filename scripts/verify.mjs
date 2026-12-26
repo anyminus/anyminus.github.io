@@ -14,7 +14,7 @@ const roomPage=await readFile(new URL('room/index.html',dir),'utf8');
 assert.ok(roomPage.includes("getContext('webgl2'"));
 assert.ok(roomPage.includes('new T.WebGLRenderer'));
 assert.ok(!roomPage.includes('data:audio/'));
-const expected=['room','.nojekyll','banner-v1.jpg','brand.svg','index.html','assets','terms','404.html','social-preview-v2.jpg','story-v1.jpg','en'];
+const expected=['sandbox','room','.nojekyll','banner-v1.jpg','brand.svg','index.html','assets','terms','404.html','social-preview-v2.jpg','story-v1.jpg','en'];
 function verifyLaunchLinks(html,count){
  const links=Array.from(html.matchAll(/href="(https:\/\/t\.me\/anyminusbot[^"]*)"/g),m=>m[1]);
  assert.deepEqual(links.filter(url=>url!=='https://t.me/anyminusbot?start=support'),
