@@ -22,3 +22,62 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(!protect())return
 });
 copy.addEventListener('click',async()=>{if(!protect()||displayed===null)return;try{await navigator.clipboard.writeText(displayed);if(protect())$('copy-status').textContent='JSON скопирован.'}catch{if(protect())$('copy-status').textContent='Не удалось скопировать. Выделите текст вручную.'}});
 addEventListener('storage',()=>{if(!protect())authorize()});addEventListener('pageshow',()=>{if(!protect())authorize()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!protect())authorize()});authorize();
+
+const sourceNames={naizust:'Naizust',teksti:'Teksti-pesen'};
+let rows=[],reportRequest,reportAuth,expiryTimer;
+function element(tag,value,cls){
+ const node=document.createElement(tag);node.textContent=value;if(cls)node.className=cls;return node;
+}
+function resetReport(message){
+ reportRequest?.abort();reportRequest=null;reportAuth=null;clearTimeout(expiryTimer);
+ rows=[];$('songs').replaceChildren();$('metrics').replaceChildren();$('report').hidden=true;$('report-status').textContent=message;
+}
+function filterSongs(){
+ const query=$('filter').value.trim().toLowerCase(),source=$('source').value;
+ const matches=rows.filter(r=>(!source||(source==='both'?r.providers.length===2:r.providers.includes(source)))&&
+  [r.title,r.artist,r.id].some(v=>String(v||'').toLowerCase().includes(query)));
+ const list=document.createDocumentFragment();
+ for(const song of matches){
+  const tr=document.createElement('tr'),info=document.createElement('td'),sources=document.createElement('td');
+  info.append(element('strong',song.title||'Трек '+song.id),element('small',song.artist||'Исполнитель уточняется'));
+  for(const name of song.providers)sources.append(element('span',sourceNames[name],'tag'));
+  tr.append(info,element('td',song.id),sources,element('td',dateTime(song.at)));list.append(tr);
+ }
+ $('amount').textContent=matches.length===rows.length?String(rows.length):matches.length+' из '+rows.length;
+ $('songs').replaceChildren(list);$('empty').hidden=matches.length>0;
+}
+function renderReport(data){
+ const {checked,total,skipped,items}=data;
+ if(!Number.isInteger(checked)||!Number.isInteger(total)||total<1||checked<0||checked>total||!Array.isArray(items))throw Error('invalid');
+ rows=items;
+ $('progress').max=total;$('progress').value=checked;
+ $('progress-label').textContent='Проверено '+checked+' из '+total+' · '+(checked*100/total).toLocaleString('ru-RU',{maximumFractionDigits:1})+'%';
+ $('metrics').replaceChildren();
+ for(const [name,count] of [['С текстом',rows.length],...Object.entries(sourceNames).map(([id,label])=>[label,rows.filter(r=>r.providers.includes(id)).length]),['На обоих сайтах',rows.filter(r=>r.providers.length===2).length]]){
+  const box=element('div',name,'metric');box.append(element('strong',String(count)));$('metrics').append(box);
+ }
+ $('detail').textContent='В очереди '+(total-checked)+' · Пропущено по данным SDK '+skipped+' · Без подтверждения или с ошибкой '+data.failed;
+ $('report-status').textContent=(checked===total?'Проверка завершена':'Обновление каждую минуту')+' · '+dateTime(data.asOf)+' МСК';
+ filterSongs();$('report').hidden=false;
+}
+async function refreshReport(){
+ const auth=access();
+ if(!auth){resetReport('Для отчёта войдите в панель.');return}
+ if(!same(auth,reportAuth))resetReport('Загрузка отчёта…');
+ if(reportRequest)return;
+ reportAuth=auth;clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>resetReport('Сессия истекла.'),Math.max(1,auth.expiry-Date.now()+1));
+ const controller=new AbortController();reportRequest=controller;$('refresh').disabled=true;
+ try{
+  const res=await request('/admin/v1/lyrics-recovery',auth,controller.signal);
+  if(controller!==reportRequest||!same(auth,access()))return;
+  if(res.status===401||res.status===403){resetReport('Отчёт доступен владельцу и администраторам.');return}
+  if(!res.ok)throw Error('report');
+  const data=await res.json();if(controller===reportRequest&&same(auth,access()))renderReport(data);
+ }catch{if(reportRequest===controller)$('report-status').textContent=$('report').hidden?'Отчёт временно недоступен. Повтор через минуту.':'Не удалось обновить отчёт. Показаны предыдущие данные.'}
+ finally{if(controller===reportRequest)reportRequest=null;$('refresh').disabled=false}
+}
+$('filter').addEventListener('input',filterSongs);$('source').addEventListener('change',filterSongs);
+$('refresh').addEventListener('click',refreshReport);
+addEventListener('storage',refreshReport);addEventListener('pageshow',refreshReport);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshReport()});
+setInterval(()=>{if(!document.hidden)refreshReport()},60000);refreshReport();
