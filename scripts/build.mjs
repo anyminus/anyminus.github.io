@@ -32,3 +32,6 @@ for(const [file,w,h,size,left,top] of [['banner-v1.jpg',1200,628,300,840,164],['
 
 // New preview URL invalidates image-address caches without changing the existing artwork.
 await copyFile(new URL('banner-v1.jpg',dir),new URL('social-preview-v2.jpg',dir));
+
+await mkdir(new URL('sandbox/',dir),{recursive:true});
+await copyFile(new URL('../sandbox/index.html',import.meta.url),new URL('sandbox/index.html',dir));
