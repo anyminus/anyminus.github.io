@@ -1,4 +1,0 @@
-/panel/assets/*
-  Cache-Control: public, max-age=0, must-revalidate
-/version.json
-  Cache-Control: no-store
