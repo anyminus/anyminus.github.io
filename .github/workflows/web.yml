@@ -46,6 +46,6 @@ jobs:
         run: |
           video='video-karaoke\.spec\.ts'
           status=0
-          npm run test:e2e -- --grep-invert "$video" --fully-parallel --workers=2 --shard="$SHARD/4" --output=test-results/regular || status=$?
-          npm run test:e2e -- --grep "$video" --fully-parallel --workers=1 --shard="$SHARD/4" --output=test-results/video || status=$?
+          GITHUB_RUN_NUMBER=$((2000 + GITHUB_RUN_NUMBER)) npm run test:e2e -- --grep-invert "$video" --fully-parallel --workers=2 --shard="$SHARD/4" --output=test-results/regular || status=$?
+          GITHUB_RUN_NUMBER=$((2000 + GITHUB_RUN_NUMBER)) npm run test:e2e -- --grep "$video" --fully-parallel --workers=1 --shard="$SHARD/4" --output=test-results/video || status=$?
           exit "$status"
