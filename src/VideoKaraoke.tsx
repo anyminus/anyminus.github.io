@@ -1,3 +1,4 @@
+import {readProfiles,videoPreset} from './videoProfiles';
 import {enqueueJourney} from './analytics';
 import {appleMobileDevice} from './appleMobileDevice';
 import {tryOpenExternalInMiniApp} from './miniAppLinks.mjs';
@@ -20,7 +21,7 @@ import {loadHiFiMode,saveHiFiMode,musicSessionOverride,setMusicSessionOverride,t
 import {loadMastering,saveMastering,loadMasterTarget,saveMasterTarget,masterRecording,type MasteringStats} from './smartMastering';
 import {loadSmartLatency,saveSmartLatency} from './smartLatency';
 import {loadSmartVocal,saveSmartVocal,type SmartVocalSettings,type SmartVocalReading} from './smartVocal';
-import {loadSync,saveSync,loadMonitorBoost,saveMonitorBoost,delayedClock,loadRecordingLevels,saveRecordingLevels,loadVoiceEffects,saveVoiceEffects,boundedVoiceEffects,headphoneRecordingPreset,type VoiceEffects,type RecordingLevels,type SyncSettings,type AudioDiagnostics,type ClockSample} from './recordingSync';
+import {loadSync,saveSync,loadMonitorBoost,saveMonitorBoost,delayedClock,loadRecordingLevels,saveRecordingLevels,loadVoiceEffects,saveVoiceEffects,boundedVoiceEffects,type VoiceEffects,type RecordingLevels,type SyncSettings,type AudioDiagnostics,type ClockSample} from './recordingSync';
 import {drawKaraokeFrame,overlaySupported,resetVideoMotion,type TimedLine,type CameraLayout} from './videoOverlay';
 import {createFaceMask,type FaceMask,type MaskStatus} from './faceMask';
 import {VIDEO_CAPTURE_RATIO,portraitCaptureSize} from './videoCapturePolicy';
@@ -509,11 +510,19 @@ function useVideoKaraokeController(props:Props){
  // The route-dependent preset is for this take, not a permanent profile override.
  function answerHeadphones(headphones:boolean){
   if(phase!=='idle'||!surveyOpen||latest.current.disabled||!supported||document.hidden||account.status==='loading')return;
-  headphoneAnswer.current=headphones;const preset=headphoneRecordingPreset(headphones,voiceEffects);
+  headphoneAnswer.current=headphones;const preset=videoPreset(profiles.current,headphones,voiceEffects);
   setLevels(preset.levels);setVoiceEffects(preset.effects);setSmart(preset.smart);setMastering(preset.mastering);setSmartLatency(preset.smartLatency);setSurveyOpen(false);
   void enable();
  }
- const openSurvey=()=>{if(!latest.current.disabled&&supported&&!document.hidden){enqueueJourney('video_create_click',String(props.trackId));setSurveyOpen(true)}};
+ const profiles=useRef<Awaited<ReturnType<typeof readProfiles>>>(null);
+ const loadingProfiles=useRef(false);
+ const openSurvey=async()=>{
+  if(latest.current.disabled||!supported||document.hidden||loadingProfiles.current)return;
+  loadingProfiles.current=true;
+  enqueueJourney('video_create_click',String(props.trackId));
+  try{profiles.current=await readProfiles(origin)}finally{loadingProfiles.current=false}
+  if(!document.hidden&&!latest.current.disabled)setSurveyOpen(true);
+ };
  const forceFinish=()=>{const r=recorder.current;if(r){try{if(r.state!=='inactive')r.stop();}catch{}complete(r,true)}};
  const cancelVideoTransfer=()=>videoShareAbort.current?.abort();
  const closeResult=()=>{clearResult();setPhase('idle');setError('')};
