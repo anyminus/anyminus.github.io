@@ -1,1 +1,9 @@
 .json-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}.json-heading h2{margin:0}pre{max-height:65vh;overflow:auto;white-space:pre;tab-size:2;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px;font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--text)}@media(max-width:480px){section{padding:14px}form label{width:100%}form input{flex:1;min-width:100px}form button{width:100%}}
+#report progress{width:100%;height:12px;accent-color:var(--accent);margin-bottom:20px}
+#progress-label{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+#report .metric strong{color:var(--accent)}
+.filters{display:flex;flex-wrap:wrap;gap:8px}.filters input{width:235px;flex:1}
+#amount{color:var(--muted);font-weight:400}#tracks{margin-top:14px}
+#tracks td:first-child{white-space:normal;overflow-wrap:anywhere;min-width:170px}
+#tracks small{display:block}.tag{display:inline-block;background:#27243e;color:#d4cbff;padding:3px 8px;margin:2px;border-radius:6px;font-size:13px}
+@media(max-width:680px){#report .grid{grid-template-columns:repeat(2,minmax(0,1fr))}#report .metric{padding:9px;font-size:13px}#tracks thead{display:none}#tracks tr{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--border);padding:10px 0}#tracks td{padding:4px 0;border:0;white-space:normal;font-size:13px}#tracks td:first-child{grid-column:1/-1;font-size:15px}#tracks td:nth-child(3){grid-column:1/-1;grid-row:2}#tracks td:nth-child(2),#tracks td:last-child{color:var(--muted)}.filters{width:100%}.filters input{min-width:160px}}
