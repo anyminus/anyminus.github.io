@@ -194,3 +194,7 @@ for(const page of [html,english]){
  assert.ok(!page.includes('mc.yandex.ru'));
 }
 await import('./test-languages.mjs');
+
+const sandboxPage=await readFile(new URL('../dist/sandbox/index.html',import.meta.url),'utf8');
+assert.ok(sandboxPage.includes('noindex,nofollow') && sandboxPage.includes('Теперь поют по Кругу!'));
+assert.equal(sandboxPage,await readFile(new URL('../sandbox/index.html',import.meta.url),'utf8'));
