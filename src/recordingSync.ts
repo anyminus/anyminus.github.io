@@ -67,7 +67,7 @@ export function saveMonitorBoost(value:boolean){try{localStorage.setItem(monitor
 export type VoiceEffects={boostDb:number;echo:number;reverb:number};
 export const defaultVoiceEffects:VoiceEffects={boostDb:3,echo:10,reverb:10};
 // Only the explicitly specified take parameters are overridden. Echo/reverb and output routing remain independent.
-export function headphoneRecordingPreset(headphones:boolean,effects:VoiceEffects){return {levels:{music:headphones?80:100,voice:100},effects:{...effects,boostDb:headphones?0:3},smart:{enabled:true,offsetDb:0},mastering:false,smartLatency:true};}
+export function headphoneRecordingPreset(headphones:boolean,effects:VoiceEffects){return {levels:{music:100,voice:100},effects:{...effects,boostDb:headphones?0:3},smart:{enabled:true,offsetDb:headphones?-4:0},mastering:false,smartLatency:true};}
 export function boundedVoiceEffects(value:Partial<VoiceEffects>|null|undefined):VoiceEffects{return {boostDb:typeof value?.boostDb==='number'&&Number.isFinite(value.boostDb)?Math.max(0,Math.min(12,Math.round(value.boostDb))):0,echo:boundedLevel(value?.echo,0),reverb:boundedLevel(value?.reverb,0)};}
 const voiceEffectsKey='anyminus.video.voice-effects.v1';
 export function loadVoiceEffects():VoiceEffects{try{return boundedVoiceEffects(JSON.parse(localStorage.getItem(voiceEffectsKey)??'null')??defaultVoiceEffects)}catch{return {...defaultVoiceEffects}}}
