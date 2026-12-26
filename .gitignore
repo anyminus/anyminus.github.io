@@ -3,6 +3,5 @@ dist/
 .env*
 test-results/
 playwright-report/
-public/face-models/
 public/icons/generated/
 public/promo/*.jpg
