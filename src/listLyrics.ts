@@ -1,0 +1,64 @@
+export type LyricsResult='found'|'not_found'|'TEXT'|'LRC';
+export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],signal:AbortSignal)=>Promise<string>,update:(id:string,state:LyricsResult,eligible?:boolean)=>void){
+ const controller=new AbortController();
+ const groups=new Set<()=>void>();
+ for(let i=0;i<ids.length;i+=50){
+  const remaining=new Set(ids.slice(i,i+50));
+  let socket:WebSocket|undefined,attempt=0,timer:ReturnType<typeof setTimeout>,last=0;
+  const retry=()=>{
+   if(!controller.signal.aborted&&remaining.size)timer=setTimeout(connect,Math.min(65000,3000*2**attempt++));
+  };
+  async function connect(){
+   try{
+    const token=await ticket([...remaining],AbortSignal.any([controller.signal,AbortSignal.timeout(12000)]));
+    if(controller.signal.aborted)return;
+    const url=new URL('/demo/notifications/ws',origin);url.protocol='wss:';
+    const ws=new WebSocket(url.toString(),['anyminus.lyrics.v1',token]);
+    socket=ws;last=Date.now();
+    ws.onmessage=event=>{
+     if(controller.signal.aborted||socket!==ws||typeof event.data!=='string'||event.data.length>200)return;
+     last=Date.now();
+     if(event.data==='pong')return;
+     try{
+      const {type,trackId,state,eligible}=JSON.parse(event.data);
+      if(type!=='lyrics.status'||!['found','not_found','TEXT','LRC'].includes(state)||!remaining.delete(trackId))return;
+      if(state==='found'&&typeof eligible==='boolean')update(trackId,state,eligible);
+      else update(trackId,state);
+      if(!remaining.size){clearInterval(heartbeat);ws.close()}
+     }catch{}
+    };
+    ws.onclose=()=>{socket=undefined;retry()};
+   }catch{retry()}
+  }
+  const heartbeat=setInterval(()=>{
+   if(!socket)return;
+   if(Date.now()-last>65000)socket.close();
+   else if(socket.readyState===1)socket.send('ping');
+  },25000);
+  timer=setTimeout(connect,650+i*4);
+  groups.add(()=>{clearInterval(heartbeat);clearTimeout(timer);socket?.close()});
+ }
+ return ()=>{controller.abort();for(const stop of groups)stop()};
+}
+
+// Only a confirmed response from the current subscription can hide a discovery row.
+export function hideMissingSong(page:string,confirmed:boolean,track:{
+ providerLyricsFormat?:string|null;lyricsFormat?:string|null;pairOperationId?:string|null;
+ externalLyricsTextFound?:boolean|null;
+}){
+ return confirmed&&['search','artist','collection','public-playlist'].includes(page)
+  &&track.providerLyricsFormat==='NONE'&&!track.pairOperationId
+  &&track.lyricsFormat!=='TEXT'&&track.lyricsFormat!=='LRC'
+  &&track.externalLyricsTextFound===false;
+}
+
+export type RequestResult={state:LyricsResult;eligible?:boolean};
+export function requestLyricsFields(result?:RequestResult){
+ if(!result)return undefined;
+ const {state,eligible}=result;
+ if(state==='LRC'||state==='TEXT')return {providerLyricsFormat:state} as const;
+ return {providerLyricsFormat:'NONE' as const,externalLyricsTextFound:state==='found',externalLyricsEligible:state==='found'&&eligible===true};
+}
+export function allowRequestedExternal(track:{externalLyricsTextFound?:boolean;externalLyricsEligible?:boolean},result?:RequestResult){
+ return result?.state==='found'&&result.eligible===true&&track.externalLyricsTextFound===true&&track.externalLyricsEligible===true;
+}

@@ -1,0 +1,59 @@
+dialog.amTour {
+ --ink:#f8f6ff;
+ margin:auto; padding:0; border:0; width:min(402px,94vw);
+ max-width:94vw; max-height:calc(96dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ background:#191821; color:var(--ink); border-radius:24px;
+ font:16px/1.4 system-ui,sans-serif; text-align:center;
+ box-shadow:0 24px 80px #0008; overscroll-behavior:contain;
+}
+.amTour::backdrop {background:#080712bd;backdrop-filter:blur(8px)}
+.amTour button {display:grid;place-items:center;border:0;cursor:pointer;color:inherit;padding:0;font:inherit;background:transparent}
+.amTour button:focus-visible {outline:3px solid white;outline-offset:-3px}
+.amTour .tourStage {
+ position:relative;overflow:hidden;height:clamp(200px,calc(92dvh - 286px),433px);
+ background:radial-gradient(ellipse at 85% 4%,#e684da,transparent 58%),linear-gradient(140deg,#5444d9,#9176fe 56%,#58cee2);
+}
+.tourStage .tourPhone {
+ position:absolute;left:50%;transform:translateX(-50%);top:8%;width:61%;aspect-ratio:352/768;
+ border:6px solid #100f17;border-radius:15% / 7%;overflow:hidden;background:#101019;
+ box-shadow:0 0 0 2px #dbd3ee,0 16px 38px #23165080;box-sizing:content-box;
+}
+.tourPhone video {display:block;width:100%;height:100%;object-fit:cover}
+.amTour:is([data-step=create],[data-step=mix],[data-step=save]) .tourPhone {top:auto;bottom:7%}
+.amTour[data-step=camera] .tourPhone {top:50%;transform:translate(-50%,-50%);height:89%;width:auto}
+.amTour[data-step=words] .tourPhone {top:50%;transform:translate(-50%,-50%)}
+.amTour .tourStage button {
+ position:absolute;box-sizing:border-box;width:44px;height:44px;border-radius:50%;
+ border:3px solid transparent;background:linear-gradient(145deg,#30235e73,#21184385) padding-box;
+ box-shadow:inset 0 0 0 1px #ffffff57,inset 0 1px 3px #ffffff26;
+ color:white;display:flex;align-items:center;justify-content:center;
+ transition:transform .15s,filter .15s;-webkit-tap-highlight-color:transparent
+}
+.amTour button svg {display:block;flex:none}
+.amTour button:active {transform:scale(.94)}
+@media(hover:hover){.amTour button:hover {filter:brightness(1.13)}}
+.amTour .tourLang {right:calc(9% - 22px);bottom:10px;font:650 13px/1 system-ui}
+.amTour .tourBody {padding:20px 20px 18px}
+.amTour h2 {margin:0;font:bold 21px/1.22 system-ui;letter-spacing:-.45px;text-wrap:balance}
+.amTour p {font:15px/1.4 system-ui;color:#c5c2d3;margin:8px 0 0;min-height:5.6em;text-wrap:pretty}
+.tourDots {display:flex;justify-content:center;margin:0 auto 6px}
+.tourDots button {width:32px;height:40px}
+.tourDots button:after {content:"";width:7px;height:7px;border-radius:6px;background:#645f77}
+.tourDots button[aria-current=true]:after {width:21px;background:#c6aeff}
+.amTour .tourAction {display:flex;align-items:center;justify-content:center;gap:9px;box-shadow:inset 0 1px #ffffff80,0 5px 16px #0f092433;background:linear-gradient(105deg,#beafff,#e2b9fb);color:#1b1039;font-weight:700;width:100%;min-height:52px;border-radius:15px}
+@media(max-height:620px) and (orientation:landscape){
+ dialog.amTour[open]{display:grid;grid-template-columns:45% 55%;width:min(720px,94vw)}
+ .amTour .tourStage{height:100%}
+ .amTour .tourBody{padding:14px}
+}
+.amTour[data-step=tune] .tourPhone {width:83%;top:auto;bottom:2%}
+.amTour[data-step=favourite] .tourPhone {top:2%;width:min(60%,32dvh)}
+.amTourLaunch {color:inherit;background:transparent;border:none;font:inherit;font-size:14px;cursor:pointer;min-height:44px;width:100%;text-align:center}
+
+dialog.amTour {touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;outline:none}
+.amTour .tourStage {cursor:grab}
+.amTour .tourStage:active {cursor:grabbing}
+.amTour .tourStage button {cursor:pointer}
+.amTour[lang=en]:is([data-step=favourite],[data-step=effects]) .tourPhone {top:auto;bottom:6%;width:61%}
+.amTour[lang=en][data-step=effects] .tourPhone {top:5%;bottom:auto}
+.amTour[lang=en][data-step=create] .tourPhone {top:7%;bottom:auto}
