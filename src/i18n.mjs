@@ -1,6 +1,8 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Просмотров:":["Views:","Aufrufe:","Visualizaciones:","Προβολές:"],
+"Запусков караоке:":["Karaoke plays:","Karaoke-Wiedergaben:","Reproducciones de karaoke:","Αναπαραγωγές καραόκε:"],
 "Это не музыкальная запись. Воспроизведение недоступно.":["This is not a music recording. Playback is unavailable.","Dies ist keine Musikaufnahme. Die Wiedergabe ist nicht verfügbar.","No es una grabación musical. La reproducción no está disponible.","Δεν είναι μουσική ηχογράφηση. Η αναπαραγωγή δεν είναι διαθέσιμη."],
 "Воспроизведение этой записи недоступно.":["Playback of this recording is unavailable.","Die Wiedergabe dieser Aufnahme ist nicht verfügbar.","La reproducción de esta grabación no está disponible.","Η αναπαραγωγή αυτής της ηχογράφησης δεν είναι διαθέσιμη."],
 "Не удалось очистить данные входа":["Could not clear sign-in data","Anmeldedaten konnten nicht gelöscht werden","No se pudieron borrar los datos de acceso","Δεν ήταν δυνατή η διαγραφή των στοιχείων σύνδεσης"],
