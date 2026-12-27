@@ -1,7 +1,7 @@
 // A carved, hollow body in millimetres. The two sides share one outline.
-import {mesh, unit, add, mul, sub, mix} from './geometry.mjs';
+import {mesh, unit, add, mix} from './geometry.mjs';
 import {addFittings} from './fittings.mjs';
-const {sin,cos,PI,sqrt,max,min}=Math;
+const {max,min}=Math;
 function curve(points,steps=16){
  const out=[points[0]];
  for(const [x1,y1,x2,y2,x3,y3] of points.slice(1)){
@@ -61,7 +61,7 @@ function soundbox(g){
      let a=row(x0,y0),b=row(x1,y1);
      for(let i=1;i<=steps;i++){
        const c=row(x1+(x3-x1)*i/steps,y1),d=row(x0+(x2-x0)*i/steps,y0);
-       face(a[0],b[0],c[0],d[0],back?0xc06a28:0xf3ae50,back?2:1,[a[1],b[1],c[1],d[1]]);
+       face(a[0],b[0],c[0],d[0],back?0xc06a28:0xefaf4b,back?2:1,[a[1],b[1],c[1],d[1]]);
        a=d;b=c;
      }
    }
@@ -122,7 +122,7 @@ function soundbox(g){
 }
 
 function stand({tube,orb}){
- const gold=0xd5ad65;
+ const gold=0xe9c279;
  tube([0,18,-455],[0,18,-102],4.7,gold,3.9,3,18);
  orb([0,18,-101],8,8,10,gold,3,18);
  for(const s of [-1,1])for(const k of [-1,1]){

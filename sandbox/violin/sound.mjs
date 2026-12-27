@@ -1,23 +1,43 @@
-// Relative amplitudes 1..24 measured from isolated forte notes in VSCO 2 CE
-// (Sam Gossner & Simon Dalzell, CC0). No recordings or external requests.
-// https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Solo%20Violin/Arco%20Vib
+// Relative harmonic magnitudes measured on four isolated, manually bowed
+// open strings at https://www.tsingular.ru/portfolio/violin/.
 const spectra = [
-  [55, [0.052,0.153,1,0.167,0.415,0.553,0.111,0.189,0.247,0.07,0.184,0.13,0.084,0.16,0.196,0.076,0.069,0.066,0.083,0.084,0.123,0.042,0.128,0.097]],
-  [60, [0.75,1,0.199,0.121,0.056,0.078,0.085,0.097,0.21,0.035,0.059,0.036,0.043,0.062,0.062,0.053,0.059,0.044,0.047,0.01,0.013,0.017,0.013,0.008]],
-  [67, [0.579,0.796,1,0.455,0.306,0.803,0.277,0.309,0.433,0.398,0.266,0.266,0.144,0.093,0.063,0.041,0.039,0.04,0.031,0.021,0.021,0.012,0.017,0.014]],
-  [72, [1,0.213,0.084,0.101,0.092,0.082,0.081,0.09,0.077,0.019,0.015,0.015,0.011,0.019,0.006,0.004,0.004,0.005,0.004,0.004,0.003,0.003,0.003,0.002]],
+  [55, [100,37,13,13,14,2,11,4,9,24,16,10,0,6,1,1]],
+  [62, [100,75,1,48,19,11,43,70,8,22,8,6,7,3,4,1,1,3]],
+  [69, [83,100,92,36,48,99,15,7,11,7,12,16,1]],
+  [76, [54,35,100,39,35,6,5,8,1]],
 ];
 const unit = n => Math.min(1, Math.max(0, n));
-const strings = [55, 62, 69, 76];
+const strings = spectra.map(([midi]) => midi);
 function bowed(midi) {
-  const i = midi < 60 ? 0 : midi < 67 ? 1 : 2;
+  const i = midi < 62 ? 0 : midi < 69 ? 1 : 2;
   const [a, left] = spectra[i], [b, right] = spectra[i + 1];
   const t = unit((midi - a) / (b - a));
-  return left.map((v, k) => v + (right[k] - v) * t);
+  return Array.from({length: Math.max(left.length, right.length)},
+    (_, k) => (left[k] ?? 0) * (1 - t) + (right[k] ?? 0) * t);
 }
 
+// VSCO 2 CE, Solo Violin Arco Vib f, isolated CC0 notes. Root MIDI key
+// and estimated average pitch deviation (cents) in the first three seconds.
+// https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Solo%20Violin/Arco%20Vib
+const roots = [[55,-2],[57,-2],[60,0],[64,0],[67,7],[69,17],[72,3],[76,16]];
+const spaces = {
+  hall:   {treble: -2.1, warmth: 1.4, room: 1},
+  player: {treble:  1.2, warmth: 2.5, room: .46},
+  bridge: {treble:  4.8, warmth: -2.3, room: .10},
+};
+
 export function createSound(ctx) {
-  const waves = new Map(), active = new Map(), strokes = new Map();
+  const waves = new Map(), active = new Map(), strokes = new Map(), samples = new Map();
+  let studio = true, mic = spaces.hall, volume = .9, vibrato = true;
+  const hasSamples = () => samples.size === roots.length;
+  const ready = typeof ctx.decodeAudioData !== 'function' || typeof fetch !== 'function'
+    ? Promise.resolve(false)
+    : Promise.allSettled(roots.map(async ([root]) => {
+        const r = await fetch(new URL('./arco/' + root + '.wav', import.meta.url));
+        if (!r.ok) return;
+        const buffer = await ctx.decodeAudioData(await r.arrayBuffer());
+        if (buffer.duration >= 3.4) samples.set(root, buffer);
+      })).then(hasSamples);
   let pressure = .7, distance = 30;
   let levels = {violin: .9, piano: .32, room: .3}, varnish = true, session;
   const gain = value => {
@@ -53,11 +73,15 @@ export function createSound(ctx) {
   const noise = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 2147483648) - 1;
   const air = ctx.createBuffer(1, rate, rate);
   air.getChannelData(0).set(Float32Array.from({length: rate}, noise));
-  const impulse = ctx.createBuffer(2, Math.ceil(rate * .92), rate);
+  const impulse = ctx.createBuffer(2, Math.ceil(rate * 1.42), rate);
   for (let c = 0; c < 2; c++) {
     const x = impulse.getChannelData(c);
-    for (let i = Math.floor(rate * .017); i < x.length; i++) {
-      x[i] = noise() * Math.exp(-7 * i / rate) * Math.sqrt(24 / rate);
+    // Decorrelated wall and ceiling arrivals, followed by a diffuse tail.
+    for (const [delay, level] of [[.012,.33],[.021,-.23],[.034,.19],[.047,.14]]) {
+      x[Math.round(rate * (delay + c * .0019 * Math.sign(level)))] = level;
+    }
+    for (let i = Math.floor(rate * .027); i < x.length; i++) {
+      x[i] += noise() * Math.exp(-5.1 * i / rate) * Math.sqrt(17 / rate);
     }
   }
   const limiter = ctx.createDynamicsCompressor();
@@ -73,7 +97,8 @@ export function createSound(ctx) {
     const x = i / 1024 - 1;
     return Math.abs(x) < .70 ? x : Math.sign(x) * (.70 + .25 * Math.tanh((Math.abs(x) - .70) / .25));
   });
-  limiter.connect(guard).connect(ctx.destination);
+  const master = gain(volume / .9);
+  master.connect(limiter).connect(guard).connect(ctx.destination);
 
   // Both the direct sound and the room tail follow each instrument's fader.
   function bus(part, output) {
@@ -95,14 +120,36 @@ export function createSound(ctx) {
       bridge.gain.value = 1.7;
       input.connect(bridge).connect(direct);
     } else input.connect(direct);
+    const amount = gain(mic.room);
     direct.connect(mix).connect(output);
-    direct.connect(reverb).connect(wet).connect(mix);
-    return {input, mix, wet, modes};
+    direct.connect(reverb).connect(wet).connect(amount).connect(mix);
+    return {input, mix, wet, modes, amount};
   }
   function open() {
     const output = gain(1);
-    output.connect(limiter);
-    return {output, violin: bus('violin', output), piano: bus('piano', output)};
+    output.connect(master);
+    const treble = filter('highshelf', 3000, 1), warmth = filter('peaking', 520, .75);
+    treble.gain.value = mic.treble;
+    warmth.gain.value = mic.warmth;
+    warmth.connect(treble).connect(output);
+    return {output, warmth, treble, violin: bus('violin', warmth), piano: bus('piano', output)};
+  }
+  function setSpace(position = 'hall', level = .9, vibrate = true) {
+    mic = Object.hasOwn(spaces, position) ? spaces[position] : spaces.hall;
+    volume = Number.isFinite(level) ? unit(level) : .9;
+    vibrato = Boolean(vibrate);
+    master.gain.setTargetAtTime(volume / .9, ctx.currentTime, .008);
+    if (!session) return;
+    session.treble.gain.setTargetAtTime(mic.treble, ctx.currentTime, .018);
+    session.warmth.gain.setTargetAtTime(mic.warmth, ctx.currentTime, .018);
+    for (const part of ['violin', 'piano']) {
+      session[part].amount.gain.setTargetAtTime(mic.room, ctx.currentTime, .02);
+    }
+    for (const stroke of strokes.values()) stroke.expression(true);
+  }
+  function setTone(mode) {
+    studio = mode !== 'model';
+    for (const stroke of strokes.values()) stroke.expression(true);
   }
   function setMix(violin = .9, piano = .32, room = .3) {
     levels = {violin: unit(violin), piano: unit(piano), room: unit(room)};
@@ -131,7 +178,7 @@ export function createSound(ctx) {
     if (p === pressure && d === distance) return;
     pressure = p;
     distance = d;
-    for (const update of strokes.values()) update(true);
+    for (const stroke of strokes.values()) stroke.bow(true);
   }
   function schedule(part, midi, when, duration, velocity = .75, openMidi) {
     if (duration <= 0 || velocity <= 0) return;
@@ -160,8 +207,42 @@ export function createSound(ctx) {
       // bridge. Round trip = contact / (vibrating length * fundamental).
       const reflected = ctx.createDelay(.01), body = gain(1), hair = gain(1);
       const color = filter('lowpass', 0, -3), hiss = filter('bandpass', 0, 1.1);
-      voice.connect(color);
-      voice.connect(reflected).connect(gain(-.22)).connect(color);
+      const blend = gain(1), model = gain(1), vibratoDepth = gain(1);
+      voice.connect(model).connect(blend);
+      // Use the closest isolated note. Fall back to the harmonic model for
+      // missing samples and the high register, rather than speeding up the bow.
+      const [root, correction] = roots.reduce((best, item) =>
+        Math.abs(item[0] - midi) < Math.abs(best[0] - midi) ? item : best);
+      const recording = Math.abs(midi - root) <= 4 && samples.get(root);
+      const arco = recording ? gain(0) : null;
+      if (arco) {
+        const sample = ctx.createBufferSource();
+        sample.buffer = recording;
+        sample.loop = true;
+        sample.loopStart = 1.4;
+        sample.loopEnd = 3.4;
+        sample.playbackRate.value = 2 ** ((midi - root - correction / 100) / 12);
+        sample.connect(arco).connect(blend);
+        // Short strokes catch the attack slightly later, especially the
+        // slower G4 sample. The original player's vibrato is already present.
+        play(sample, t, off, (1 - sustain) * (root === 67 ? .062 : .018));
+      }
+      const expression = live => {
+        const manual = openMidi != null, finger = !manual || vibrato;
+        const useSample = studio && arco && finger;
+        const set = (node, value) => {
+          if (live) node.gain.setTargetAtTime(value, ctx.currentTime, .012);
+          else node.gain.value = value;
+        };
+        // Mono arco files have 0.14 RMS, the normalized model about 0.707.
+        // Leave a little harmonic core under the real stroke for definition.
+        set(model, useSample ? .245 : 1);
+        if (arco) set(arco, useSample ? 4.87 : 0);
+        set(vibratoDepth, finger ? 1 : 0);
+      };
+      expression(false);
+      blend.connect(color);
+      blend.connect(reflected).connect(gain(-.22)).connect(color);
       color.connect(body).connect(env);
       const update = live => {
         const set = (param, value) => {
@@ -176,7 +257,7 @@ export function createSound(ctx) {
         set(hair.gain, .45 + .7 * pressure + .29 * near);
       };
       update(false);
-      strokes.set(voice, update);
+      strokes.set(voice, {bow: update, expression});
       color.detune.setValueAtTime(-1150, t);
       color.detune.linearRampToValueAtTime(180, t + attack);
       color.detune.linearRampToValueAtTime(-240, end);
@@ -186,12 +267,12 @@ export function createSound(ctx) {
       lfo.frequency.setValueAtTime(4.95 + .32 * variation, t);
       lfo.frequency.linearRampToValueAtTime(5.76 + .29 * variation, t + .7 * duration);
       lfo.frequency.linearRampToValueAtTime(5.32 + .37 * variation, end);
-      const cents = base === midi ? 0 : sustain * (16 + 3 * variation);
+      const cents = base === midi && openMidi == null ? 0 : sustain * (16 + 3 * variation);
       depth.gain.setValueAtTime(0, t + Math.min(.075, .28 * duration));
       depth.gain.linearRampToValueAtTime(cents, t + Math.min(.29, .7 * duration));
       depth.gain.linearRampToValueAtTime(cents * .63, end);
-      lfo.connect(depth).connect(voice.detune);
-      depth.connect(gain(5)).connect(color.detune);
+      lfo.connect(depth).connect(vibratoDepth).connect(voice.detune);
+      vibratoDepth.connect(gain(5)).connect(color.detune);
       const bow = ctx.createBufferSource(), friction = gain(.18);
       bow.buffer = air;
       bow.loop = true;
@@ -233,5 +314,5 @@ export function createSound(ctx) {
     strokes.clear();
     session = null;
   }
-  return {setMix, setVarnish, setBow, schedule, stop};
+  return {setMix, setVarnish, setBow, setTone, setSpace, schedule, stop, ready, hasSamples};
 }

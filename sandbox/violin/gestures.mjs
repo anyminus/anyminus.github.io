@@ -2,7 +2,7 @@
 // between the fingers stays fixed even if it is far from the camera target.
 export function bindGestures(canvas,camera){
  const touches=new Map();
- let anchor=null;
+ let anchor=null,lastTap,down;
  const pair=()=>{
    const [a,b]=touches.values();
    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,len:Math.max(4,Math.hypot(a.x-b.x,a.y-b.y))};
@@ -26,18 +26,27 @@ export function bindGestures(canvas,camera){
    if(e.button!==0||touches.size>=2)return;
    canvas.setPointerCapture(e.pointerId);
    touches.set(e.pointerId,pos(e));reset();
+   down=touches.size===1&&e.pointerType==='touch'?{...pos(e),at:e.timeStamp}:null;
+   if(anchor)lastTap=null;
  };
  canvas.onpointermove=e=>{
    const prev=touches.get(e.pointerId);
    if(!prev)return;
    const p=pos(e);
    touches.set(e.pointerId,p);
+   if(down&&Math.hypot(p.x-down.x,p.y-down.y)>7)down=null;
    if(touches.size===2){
      const next=pair();zoom(anchor,next,next.len/anchor.len);anchor=next;
    }else camera.rotate((p.x-prev.x)*.008,(p.y-prev.y)*.008);
  };
  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
-   if(touches.delete(e.pointerId))reset();
+   if(!touches.delete(e.pointerId))return;
+   if(down&&e.type==='pointerup'&&e.timeStamp-down.at<260){
+     if(lastTap&&down.at-lastTap.at<340&&Math.hypot(down.x-lastTap.x,down.y-lastTap.y)<25){
+       camera.reset();lastTap=null;
+     }else lastTap=down;
+   }
+   down=null;reset();
  };
  canvas.addEventListener('wheel',e=>{
    e.preventDefault();

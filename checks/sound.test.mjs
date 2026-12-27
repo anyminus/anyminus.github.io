@@ -14,7 +14,7 @@ function context() {
     linearRampToValueAtTime: assign, exponentialRampToValueAtTime: assign});
   const node = {connect: dest => dest, disconnect() {}};
   function source() {
-    const s = {...node, frequency: param(), detune: param(), setPeriodicWave(w) {this.wave = w;},
+    const s = {...node, frequency: param(), detune: param(), playbackRate: param(), setPeriodicWave(w) {this.wave = w;},
       start(t, offset) {this.from = t; this.offset = offset;}, stop(t) {this.to = t;}};
     sources.push(s);
     return s;
@@ -111,6 +111,59 @@ test('master soft ceiling preserves silence, low levels and headroom', () => {
   assert.equal(curve[1024], 0);
   assert.equal(curve[1536], .5);
   assert.ok(curve.every((v, i) => !i || v >= curve[i - 1]));
+});
+
+test('local arco bank, pitch compensation, live timbre and manual vibrato', async t => {
+  const ctx = context(), paths = [];
+  ctx.decodeAudioData = async () => ({duration: 3.6});
+  t.mock.method(globalThis, 'fetch', async url => {
+    paths.push(url.href);
+    return {ok: true, arrayBuffer: async () => new ArrayBuffer(32)};
+  });
+  const sound = createSound(ctx);
+  assert.equal(await sound.ready, true);
+  assert.equal(sound.hasSamples(), true);
+  assert.deepEqual(paths, [55,57,60,64,67,69,72,76].map(root =>
+    new URL('../sandbox/violin/arco/' + root + '.wav', import.meta.url).href));
+  sound.schedule('violin', 70, 0, 15, .8, 69);
+  const note = ctx.sources.find(s => s.loopEnd === 3.4);
+  assert.ok(note.loop && note.loopStart === 1.4);
+  assert.ok(Math.abs(note.playbackRate.value - 2 ** (.83 / 12)) < 1e-9);
+  const arco = ctx.gains.find(g => g.gain.value === 4.87).gain;
+  const model = ctx.gains.find(g => g.gain.value === .245).gain;
+  sound.setTone('model');
+  assert.equal(arco.value, 0);
+  assert.equal(model.value, 1);
+  sound.setTone('studio');
+  assert.ok(arco.value > 0);
+  sound.setSpace('player', .9, false);
+  assert.equal(arco.value, 0);
+  const treble = ctx.filters.find(f => f.type === 'highshelf').gain;
+  const middle = treble.value;
+  sound.setSpace('bridge', .9, true);
+  assert.ok(treble.value > middle);
+  assert.ok(arco.value > 0);
+  sound.setSpace('hall', 0, true);
+  assert.ok(treble.value < middle);
+  assert.ok(ctx.gains.some(g => g.gain.events.at(-1)?.constant === .008 && !g.gain.value));
+  assert.equal(ctx.sources.length, 4);
+  sound.stop();
+  assert.equal(note.to, 0);
+});
+
+test('missing, broken or short arco files do not prevent model playback', async t => {
+  const ctx = context();
+  ctx.decodeAudioData = async () => ({duration: 2.2});
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.pathname.endsWith('/55.wav')) throw Error('offline');
+    return {ok: !url.pathname.endsWith('/57.wav'), arrayBuffer: async () => new ArrayBuffer(32)};
+  });
+  const audio = createSound(ctx);
+  assert.equal(await audio.ready, false);
+  assert.equal(audio.hasSamples(), false);
+  for (const midi of [55,57,60]) audio.schedule('violin', midi, 0, .5);
+  assert.equal(ctx.waves.length, 3);
+  assert.ok(!ctx.sources.some(s => s.loopEnd));
 });
 
 test('both instruments use bounded, equal-power wave tables with no DC', () => {

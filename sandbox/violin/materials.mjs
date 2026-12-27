@@ -69,26 +69,40 @@ vec3 stage(vec3 V){
  float t=(.56+.36*a+.14*grain+.1*noise(pos*vec2(.12,.009)))*(.55+.45*seam);
  float bars=abs(mod(p.x+p.y*.28,365.)-182.);
  float sun=smoothstep(15.,49.,bars)*smoothstep(18.,55.,abs(mod(p.y-p.x*.28,590.)-295.));
- float light=1.-smoothstep(280.,840.,length((P.xy+vec2(125.,70.))*vec2(1.,1.3)));
+ float light=1.-smoothstep(240.,1030.,length((P.xy+vec2(125.,70.))*vec2(1.,1.3)));
  float shade=shadow(P+vec3(0.,0.,1.),1.65);
- vec3 wood=vec3(.37,.287,.247)*t*(.56+.98*sun)*(.48+.52*shade);
+ vec3 wood=vec3(.341,.268,.245)*t*(.56+.98*sun)*(.48+.52*shade);
  vec3 reflection=vec3(.32,.39,.49)*pow(max(dot(V,normalize(vec3(-.72,.55,.26))),0.),13.);
- vec3 backdrop=mix(vec3(.092,.101,.137),vec3(.177,.146,.136),smoothstep(-.4,.7,V.y));
+ vec3 backdrop=mix(vec3(.086,.09,.133),vec3(.166,.144,.136),smoothstep(-.6,1.,V.z));
  return mix(backdrop+reflection*.28,wood+reflection*(.75+.25*sun),light);
 }
 float band(float x,float r,float s){return 1.-smoothstep(r,r+s,abs(x));}
 void main(){
  vec3 V=normalize(eye-P);
- if(m>13.5){frag=vec4(stage(V),1.);return;}
+ if(m>13.5&&m<14.5){frag=vec4(stage(V),1.);return;}
  if(m>=10.99&&fract(m)>hash(floor(gl_FragCoord.xy)))discard;
- float kind=m>=11.99?6.:m>=10.99?3.:floor(m+.5);
+ float kind=m>14.5?floor(m+.001):m>=11.99?6.:m>=10.99?3.:floor(m+.5);
  vec3 N=normalize(n);
  if(dot(N,V)<0.)N=-N;
  vec3 L=normalize(vec3(-.69,-.33,1.)),K=normalize(vec3(1.,.56,.51));
  float front=max(dot(N,L),0.),nv=clamp(dot(N,V),0.,1.);
- float vis=shadow(P+vec3(0.,0.,.38)+N*.43,.34);
+ float vis=.29+.71*shadow(P+vec3(0.,0.,.38)+N*.43,.44);
  float gloss=.14,spec=60.,fres=.13;
  vec3 base=c;
+ if(kind==15.){
+   // Wrapped warm key, cooler bounce, a subdued oily highlight and
+   // colour bleeding through the thinner silhouettes of the fingers.
+   vec3 H=normalize(V+L);
+   float key=clamp((dot(N,L)+.31)/1.31,0.,1.);
+   float fill=max(0.,dot(N,K));
+   float sheen=pow(max(dot(H,N),0.),32.)*.098*vis+.033*pow(1.-nv,3.);
+   float through=pow(1.-nv,2.)*(1.-front);
+   vec3 diff=vec3(.43,.39,.395)+vis*key*vec3(.59,.612,.655)+fill*vec3(.195,.22,.268);
+   vec3 skin=base*diff+vec3(.108,.022,.009)*through+sheen;
+   float micro=hash(floor(gl_FragCoord.xy))-.5;
+   frag=vec4(skin+micro*.009,1.);return;
+ }
+ if(kind==16.){gloss=.065;fres=.076;base*=.94+.1*sin(P.x*6.+P.y*4.);}
  if(kind==1.||kind==2.||kind==8.){
    float u=P.x+.11*sin(P.y*.043)+.35*sin(P.y*.012);
    float ring=sin(3.58*u+.65*sin(u*.39)+.17*sin(u*1.2));
@@ -100,12 +114,13 @@ void main(){
    if(kind==1.){
      float d=length(vec2(P.x/108.,(P.y-15.)/189.));
      base*=1.+grain*fine;
-     base*=mix(vec3(1.03,1.055,1.04),vec3(.86,.69,.46),smoothstep(.19,1.11,d));
+     base*=mix(vec3(1.03,1.055,1.04),vec3(.95,.81,.56),smoothstep(.19,1.11,d));
      float ao=band(P.x,14.,12.)*smoothstep(34.,78.,P.y)+band(P.x,9.,18.)*smoothstep(24.,49.,-P.y);
      base*=1.-.19*ao-.25*band(abs(P.x)-15.,3.,7.)*band(P.y,1.,6.);
    }else if(kind==2.){
      base*=1.+flame+.15*grain*fine;
-     if(P.z<0.&&P.z>-31.)base*=vec3(.95,.89,.91);
+     if(P.y>320.)base*=vec3(1.18,1.27,1.12);
+     if(P.z<0.&&P.z>-31.&&P.y<200.)base*=vec3(1.05,1.06,1.04);
      if(P.z< -31.&&P.y<194.&&N.z>0.)base*=.43;
    }else base*=1.+.05*sin(2.5*P.z+.02*P.x);
    gloss=mix(.14,.65,varnish);spec=120.;fres=.34;
@@ -115,14 +130,14 @@ void main(){
    base*=.77;
  }else if(kind==4.){
    base*=1.+.038*sin(P.x*4.2+.15*sin(P.y*.04));
-   gloss=.54;spec=95.;fres=.19;
+   gloss=.62;spec=80.;fres=.23;
  }else if(kind==5.){gloss=.065;fres=.048;}
  else if(kind==6.){frag=vec4(c*(.81+.16*front)+vec3(.055,.09,.105),1.);return;}
  else if(kind==7.){base*=.95+.05*sin(P.y*8.);gloss=.09;}
  else if(kind==9.){base*=.87+.17*noise(P.xz*vec2(1.47,5.5));gloss=.06;}
  else if(kind==10.){base*=.83+.16*sin(23.*P.y);gloss=.88;spec=50.;}
  vec3 R=reflect(-V,N);
- vec3 col=base*(vec3(.39,.38,.395)+vec3(.717,.681,.62)*front*vis+vec3(.23,.245,.29)*max(0.,dot(N,K)));
+ vec3 col=base*(vec3(.42,.425,.45)+vec3(.64,.61,.545)*front*vis+vec3(.23,.245,.29)*max(0.,dot(N,K)));
  float key=pow(max(dot(R,L),0.),spec);
  float rim=pow(max(dot(R,K),0.),.43*spec);
  // Rectangular reflections reveal the curvature of the varnished arch.
@@ -131,5 +146,8 @@ void main(){
  col+=gloss*(vec3(.94,.97,1.)*(rim*.75+panel*.33)+vec3(1.,.91,.79)*(key*.74+box*.57)*vis);
  col+=fres*pow(1.-nv,3.5)*vec3(.84,.89,.99);
  if(kind==3.)col+=vec3(.15,.18,.21)*smoothstep(.01,.09,R.z);
+ if(kind==4.)col+=vec3(.28,.31,.36)*band(R.x-.3*R.y,.065,.18)*smoothstep(.01,.45,R.z);
+ if(kind==9.)col+=c*.19;
+ if(kind==8.)col+=vec3(.17,.10,.036);
  frag=vec4(col,1.);
 }`;

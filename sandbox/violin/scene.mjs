@@ -1,21 +1,23 @@
+import {decodeHand} from './skin.mjs';
+import {leftPose,rightPose} from './pose.mjs';
 import {mesh,add,mul,cross,mix,stringPoint} from './geometry.mjs';
-import {buildBody} from './body.mjs';
-import {createPerformer} from './performer.mjs';
-import {vertex,fragment,shadowVertex,shadowFragment} from './materials.mjs';
-import {bindGestures} from './gestures.mjs';
+import {buildBody} from './body.mjs?v=studio2';
+import {createPerformer} from './performer.mjs?v=studio2';
+import {vertex,fragment,shadowVertex,shadowFragment} from './materials.mjs?v=studio2';
+import {bindGestures} from './gestures.mjs?v=studio2';
 const {cos,sin,PI,min,max}=Math;
 
 export const shots=['Сцена','Смычок на струне','Левая рука','Подставка','Завиток','Задняя дека','Сверху','Колодка'];
 // Azimuth, elevation, camera distance, target y/z, visible width in mm, target x.
 export const presets=[
- [.754,.332,1390,48,47,756,0],
- [-.89,.44,444,19,39,218,0],
- [-2.34,.54,392,263,22,188,3],
- [1.05,.20,306,0,32,128,0],
- [1.97,.24,424,383,1,188,0],
- [.98,-.53,1060,79,-56,735,0],
- [.079,1.54,1350,108,2,838,0],
- [-.33,.18,342,33,95,187,231]
+ [.736,.316,1450,46,45,771,0],
+ [-.85,.43,490,22,37,263,0],
+ [-2.25,.57,456,263,33,226,5],
+ [.49,.168,379,0,33,133,0],
+ [2.01,.27,446,388,3,201,0],
+ [.98,-.55,1130,70,-36,744,0],
+ [.079,1.54,1360,146,2,919,0],
+ [.32,.28,430,33,95,240,231]
 ];
 export function stringPath(state){
  const {playing,s,stop,force,phase}=state, end=328*(1-stop);
@@ -104,7 +106,13 @@ export function createScene(canvas){
  }
  const body=buffer(buildBody()),performer=buffer(),wire=buffer(),floor=buffer(stage());
  const pose=createPerformer(),vibrate=strings();
- const all=()=>{body.draw();wire.draw();performer.draw()};
+ const hands=buffer();
+ let skin,showSkin=false;
+ const all=()=>{body.draw();wire.draw();performer.draw();if(showSkin)hands.draw()};
+ fetch(new URL('./hand/right.glb',import.meta.url))
+   .then(r=>{if(!r.ok)throw Error('hand');return r.arrayBuffer()})
+   .then(data=>{skin=decodeHand(data);lastKey=null})
+   .catch(()=>canvas.dispatchEvent(new Event('handerror')));
  const size=min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE));
  const tex=gl.createTexture(),fb=gl.createFramebuffer(),T=gl.TEXTURE_2D;
  gl.bindTexture(T,tex);
@@ -143,13 +151,13 @@ export function createScene(canvas){
  return {view:jump,render(state){
    const dt=Math.max(0,state.time-previous);
    previous=state.time;
-   const key=[state.s,state.stop,state.stroke,state.playing,state.robot,state.contact,state.force,state.phase,state.varnish].join(',');
+   const key=[state.s,state.stop,state.stroke,state.playing,state.robot,state.human,state.contact,state.force,state.phase,state.varnish].join(',');
    const moving=key!==lastKey||pose.moving;
    if(view===7){
-     const a=-Math.atan(2.5*(state.s-1.5)/(11-.015*state.contact));
-     dest[6]=(state.s-1.5)*(11-.015*state.contact)+cos(a)*(277+state.stroke);
-     dest[4]=68+sin(a)*(277+state.stroke);
-     dest[3]=state.contact;
+     const a=state.playing?-Math.atan(2.5*(state.s-1.5)/(11-.015*state.contact)):.114;
+     dest[6]=(state.s-1.5)*(11-.015*state.contact)+cos(a)*(267+state.stroke);
+     dest[4]=80+sin(a)*(267+state.stroke);
+     dest[3]=state.contact-13;
    }
    if(view===2)dest[3]=Math.min(269,328*(1-state.stop)+8);
    if(cam.some((x,i)=>Math.abs(x-dest[i])>.001)){
@@ -159,7 +167,13 @@ export function createScene(canvas){
    if(moving){
      lastKey=key;
      state.point=stringPath(state);
+     showSkin=Boolean(skin&&state.robot&&state.human);
+     state.skin=showSkin;
      performer.upload(pose(state,dt));
+     if(showSkin){
+       const h=pose.handPose;
+       hands.upload(skin(rightPose(h.stroke,h.force).map(h.at),leftPose(h)));
+     }
      wire.upload(vibrate(state));
      if(shadows){
        gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
@@ -172,10 +186,11 @@ export function createScene(canvas){
    gl.useProgram(program);gl.viewport(0,0,canvas.width,canvas.height);
    const [a,b,d,y,z,span,x]=cam,right=[cos(a),sin(a),0],up=[-sin(a)*sin(b),cos(a)*sin(b),cos(b)];
    const depth=mul(cross(right,up),-1),target=[x,y,z],eye=add(target,mul(depth,-d));
-   const focal=d*min(width*1.02,height*1.52)/span*camera.zoom;
-   const lift=width<=590&&height>420?72:height<390?-3:0;
+   const portrait=width<=590&&height>420;
+   const focal=d*min(width*(portrait&&view===0?1.26:1.02),height*1.52)/span*camera.zoom;
+   const lift=portrait?72:height<390?-3:view===2?20:view===5?23:0;
    gl.uniform2f(U.scale,2*focal/width,2*focal/height);
-   gl.uniform2f(U.offset,2*camera.dx/width,-2*(camera.dy+lift)/height);
+   gl.uniform2f(U.offset,2*camera.dx/width,-2*(camera.dy+lift*camera.zoom)/height);
    for(const [name,v] of Object.entries({right,up,depth,target,eye}))gl.uniform3fv(U[name],v);
    gl.uniform1f(U.dist,d);gl.uniform1f(U.shadows,shadows?1:0);
    gl.uniform1f(U.varnish,state.varnish?1:0);gl.uniform1i(U.shadowMap,0);

@@ -119,3 +119,9 @@ main{container-type:inline-size}
  .credit{font-size:10px;letter-spacing:-.025em}
  #sing{gap:7px;font-size:13px}
 }
+
+.choose{grid-template-columns:1fr 1.32fr}
+.choose select{width:100%;min-width:0;min-height:34px;padding:0 9px;border:1px solid #ffffff17;background:#202631;color:#f3f4fb;font-size:13px}
+#panel section:has(#tone) label{min-height:39px}
+#first{margin-top:10px}
+@media(max-height:760px){#panel section:has(#tone){padding-top:8px}#panel section:has(#tone) h2{margin-bottom:7px}}

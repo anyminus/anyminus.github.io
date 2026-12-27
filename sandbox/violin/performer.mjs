@@ -2,8 +2,8 @@
 import {mesh,add,sub,mul,unit,cross,stringPoint} from './geometry.mjs';
 
 const X=[1,0,0],Y=[0,1,0],Z=[0,0,1],tau=Math.PI*2;
-const silver=0xbbcbd6, light=0xe2e7ea, dark=0x172537, blue=0x33465c,
-      black=0x10141e, cyan=0x6bdbed, pad=0xcccfd1, ivory=0xffedcc;
+const silver=0xbbcbd6, light=0xe2e7ea, dark=0x172537, blue=0x475c73,
+      black=0x10141e, cyan=0x63bed0, pad=0xcccfd1, ivory=0xffedcc;
 const build=fn=>{const m=mesh();fn(m);return m.finish()};
 
 // Turn a radius/height profile on a lathe. The end faces share no normals
@@ -93,16 +93,19 @@ function parts(){
       [-.87,.82,silver],[-.87,.9,dark],[-.75,1,light],[-.62,1,blue],
       [-.59,.91,dark],[.59,.91,dark],[.62,1,silver],[.75,1,blue],
       [.87,.9,light],[.87,.82,dark],[.91,.8,silver],[.92,.55,cyan,6],
-      [.95,.5,light],[.95,0,black]],10);
+      [.95,.5,light],[.95,0,black]],16);
   });
   const link=build(m=>{
     lathe(m,[[0,.58],[.16,.92,silver],[.22,.92,blue],[.25,.86,light],
-      [.76,.86,blue],[.79,.92,light],[.84,.92,blue],[1,.58,silver]],8);
-    for(const x of [-.84,.84])m.tube([x,0,.14],[x,0,.86],.17,light,.17,3,5);
+      [.76,.86,blue],[.79,.92,light],[.84,.92,blue],[1,.58,silver]],12);
+    for(const x of [-.84,.84]){
+      m.tube([x,0,.14],[x,0,.86],.17,light,.17,3,5);
+      m.tube([x*.74,.6,.24],[x*.74,.6,.76],.062,cyan,.062,6,4);
+    }
   });
   return {hinge,link,cuff:build(wrist),bow:build(bow),
     palm:build(m=>m.orb([0,0,0],1,1,1,dark,3,12)),
-    tip:build(m=>m.orb([0,0,0],1,1,1,pad,5,10))};
+    tip:build(m=>m.orb([0,0,0],1,1,1,pad,5,16))};
 }
 
 // Skin the mechanical joints by rigid transformation. Only positions and
@@ -166,7 +169,7 @@ export function createPerformer(){
     put(form.tip,p,mul(X,4.4),mul(Y,4.4),mul(Z,5));
   }
   const same=p=>p;
-  let centre,h,contactLevel;
+  let centre,h,contactLevel,tilt;
   const press=[0,0,0,0], reach=[0,0,0,0];
   function draw(state,dt=1/60){
     const {s,stop,stroke,playing,robot,contact,force=.7,point=stringPoint}=state;
@@ -187,7 +190,9 @@ export function createPerformer(){
       const distance=i===finger?y-centre-(1.5-i)*17:0;
       reach[i]=approach(reach[i],distance,75);
     }
-    const angle=state.angle??-Math.atan(2.5*(s-1.5)/(11-.015*contact));
+    const tangent=-Math.atan(2.5*(s-1.5)/(11-.015*contact));
+    tilt=approach(tilt,playing?tangent:.114,64);
+    const angle=state.angle??tilt;
     const U=[Math.cos(angle),0,Math.sin(angle)],V=Y,W=cross(U,Y);
     const base=add(add(point(s,contact),mul(U,stroke)),mul(W,1.25-.13*contactLevel+h));
     const at=([x,y,z])=>add(base,add(mul(U,x),add(mul(V,y),mul(W,z))));
@@ -198,21 +203,21 @@ export function createPerformer(){
       // Curled index to pinky. Thumb sits opposite the second finger
       // between the leather grip and the frog.
       const wristR=at([300,27,74]);
-      const arm=unit([-.48-.0015*stroke,.39,.89]);
+      const arm=unit([-.73-.0007*stroke,-.12,.92]);
       axis(form.cuff,wristR,arm,1,Y);
       const palmR=at([284,13,52]);
       bone(wristR,palmR,13,Y);
-      put(form.palm,palmR,mul(U,32),mul(V,11),mul(W,14));
+      put(form.palm,palmR,mul(U,33),mul(V,10),mul(W,12));
       for(let i=0;i<4;i++){
         const x=248+21*i;
-        digit([[258+16*i,8,49],[x+3,-9,37+i],[x,-10,20+i],[x-3,-5,5+i*5]],5.4,U,at);
+        digit([[258+16*i,8,49],[x+3,-9,37+i],[x,-10,20+i],[x-3,-6,6+i*5]],5.4,U,at);
       }
       digit([[280,19,46],[262,21,25],[254,7,11]],6.3,U,at);
       // The left wrist turns around the neck. At high positions the heel
       // and the edge of the upper bout require the thumb to move back.
       const high=Math.max(0,Math.min(1,(239-centre)/60));
       const wristL=[54+47*high,centre+12,-31];
-      axis(form.cuff,wristL,unit([.19,.35,-1]),1,Y);
+      axis(form.cuff,wristL,unit([-.21,.26,-1]),1,Y);
       const palmL=[44+46*high,centre,-3];
       bone(wristL,palmL,13,Y);
       put(form.palm,palmL,[11,0,0],[0,31,0],[0,0,18]);
@@ -220,21 +225,22 @@ export function createPerformer(){
         const line=centre+(1.5-i)*17;
         const yy=line+reach[i]*press[i];
         const tip=point(s,yy);
-        tip[2]+=5.45+(1-press[i])*(12+Math.abs(i-1.5)*2+(state.spread||0));
+        tip[2]+=5.45+(1-press[i])*(8+Math.abs(i-1.5)*1.65+(state.spread||0));
         const root=[palmL[0]-1,line,9];
-        const knuckle=[37+high*20,line,tip[2]+14];
-        const end=[tip[0]+10,yy,tip[2]+18];
-        digit([root,knuckle,end,tip],5.2,Y,same);
+        const knuckle=[35+high*18,line,tip[2]+9];
+        const end=[tip[0]+14,yy,tip[2]+14];
+        digit([root,knuckle,end,tip],4.76,Y,same);
       }
       const thumbY=Math.max(214,centre+18);
       digit([[wristL[0]-6,centre+15,-22],[12+high*30,thumbY,-22],[-18,thumbY,-8],[-17,thumbY,8]],6,Y,same);
       return buffer.finish();
     }
-    return pose(robot);
+    draw.handPose={s,centre,press,reach,point,stroke,force,at};
+    return pose(robot&&!state.skin);
   }
   // Measure the maximum vertex count and seed the static attributes.
   const rest={s:2,stop:0,stroke:0,playing:false,robot:true,contact:30};
   draw(rest,1);draw(rest,1);
-  centre=h=contactLevel=undefined;
+  centre=h=contactLevel=tilt=undefined;
   return draw;
 }
