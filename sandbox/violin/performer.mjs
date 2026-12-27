@@ -193,8 +193,13 @@ export function createPerformer(){
     const tangent=-Math.atan(2.5*(s-1.5)/(11-.015*contact));
     tilt=approach(tilt,playing?tangent:.114,64);
     const angle=state.angle??tilt;
-    const U=[Math.cos(angle),0,Math.sin(angle)],V=Y,W=cross(U,Y);
-    const base=add(add(point(s,contact),mul(U,stroke)),mul(W,1.25-.13*contactLevel+h));
+    const U=[Math.cos(angle),0,Math.sin(angle)],normal=cross(U,Y);
+    // Roll towards the scroll about the lower edge of the ribbon.
+    // The stick, hair and finger contact points all share this frame.
+    const roll=(state.tilt??0)*Math.PI/180;
+    const V=add(mul(Y,Math.cos(roll)),mul(normal,-Math.sin(roll))),W=cross(U,V);
+    const edge=4.5*Math.sin(roll);
+    const base=add(add(point(s,contact),mul(U,stroke)),mul(normal,1.25-.13*contactLevel+h+edge));
     const at=([x,y,z])=>add(base,add(mul(U,x),add(mul(V,y),mul(W,z))));
     function pose(withHands){
       buffer.start();
