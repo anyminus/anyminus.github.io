@@ -6,7 +6,26 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Скрипка и «Фраер» · AnyMinus</title>
-<link rel="stylesheet" href="style.css">
+<meta name="description" content="Скрипка играет Михаила Круга. За колебания струн отвечает физика, за попадание в ноты — ты. Послушай «Фраера» и спой в караоке в приложении AnyMinus.">
+<link rel="canonical" href="https://anyminus.github.io/sandbox/violin/">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AnyMinus">
+<meta property="og:title" content="Кто пустил «Фраера» в филармонию?">
+<meta property="og:description" content="Скрипка играет Михаила Круга. За колебания струн отвечает физика, за попадание в ноты — ты. Послушай «Фраера» и спой в караоке в приложении AnyMinus.">
+<meta property="og:url" content="https://anyminus.github.io/sandbox/violin/">
+<meta property="og:image" content="https://anyminus.github.io/sandbox/violin/fraer-violin-v1.jpg">
+<meta property="og:image:secure_url" content="https://anyminus.github.io/sandbox/violin/fraer-violin-v1.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="«Фраер» для скрипки и караоке. Робот ведёт смычком по струнам рядом с вокальным микрофоном.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Кто пустил «Фраера» в филармонию?">
+<meta name="twitter:description" content="Скрипка играет Михаила Круга. За колебания струн отвечает физика, за попадание в ноты — ты. Послушай «Фраера» и спой в караоке в приложении AnyMinus.">
+<meta name="twitter:image" content="https://anyminus.github.io/sandbox/violin/fraer-violin-v1.jpg">
+<meta name="twitter:image:alt" content="«Фраер» для скрипки и караоке. Робот ведёт смычком по струнам рядом с вокальным микрофоном.">
+<link rel="stylesheet" href="style.css?v=karaoke1">
 </head>
 <body>
 <div class="floor"></div>
@@ -14,8 +33,20 @@
   <canvas id="gl" aria-label="Скрипка. Поверните инструмент перетаскиванием, измените масштаб колесом мыши."></canvas>
   <header><h1 id="title">Скрипка и «Фраер»</h1>
     <p id="byline">Михаил Круг · Скрипка и фортепиано</p>
-    <a href="../" class="back">‹ &nbsp; Песочница AnyMinus</a>
+    <a class="credit" href="https://www.tsingular.ru/portfolio/violin/" target="_blank" rel="noopener noreferrer">Идея и великолепная реализация оригинала —<br><b>Михаил Малышев, Tsingular ↗</b></a>
+    <a href="../" class="back" aria-label="Песочница AnyMinus">‹<span> &nbsp; Песочница AnyMinus</span></a>
   </header>
+  <a id="sing" href="https://t.me/anyminusbot?startapp=sh1_UP2xzk0B_t_34568042" target="_blank" rel="noopener noreferrer">
+    <svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+      <rect x="8.5" y="2" width="7" height="13" rx="3.5"/>
+      <path d="M5 10v1.5a7 7 0 0 0 14 0V10M12 19v3M9 22h6"/>
+    </svg>
+    <span><strong>Скрипка не сдала назад. А ты?</strong>
+      <span class="invitation">Спеть «Фраера» в караоке
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg>
+      </span>
+    </span>
+  </a>
   <p id="error" role="alert" hidden></p>
   <nav aria-label="Ракурс"><button id="demo" aria-pressed="false">Демо</button></nav>
 </main>
@@ -62,6 +93,9 @@
     <button id="first">С первой ноты скрипки</button>
   </section>
   <section hidden>
+    <h2>Спасибо, Михаил!</h2>
+    <p>Я давно читаю <a href="https://www.tsingular.ru/" target="_blank" rel="noopener noreferrer">Михаила Малышева</a> и считаю его настоящим визионером в мире ИИ. У Михаила редкий талант превращать сложную физику в вещь, с которой хочется играть. В его <a href="https://www.tsingular.ru/portfolio/violin/" target="_blank" rel="noopener noreferrer">симуляторе скрипки</a> можно заглянуть под смычок, изменить нажим и тут же услышать разницу.</p>
+    <p>Михаил, спасибо за блестящую идею и потрясающее внимание к деталям! Вы научили скрипку играть Моцарта. А мы не удержались и познакомили её с Кругом.</p>
     <h2>Дерево и воздух</h2>
     <canvas id="modes" width="600" height="210"></canvas>
     <p>Четыре полосовых фильтра моделируют отклик корпуса. Переключатель лака меняет добротность с 45 до 63. Значения взяты из <a href="https://www.tsingular.ru/portfolio/violin/" target="_blank" rel="noopener noreferrer">модели Михаила Малышева</a>.</p>
@@ -69,7 +103,7 @@
     <dt>Клён, низ</dt><dd>600 кг/м³</dd><dt>Жёсткость</dt><dd>11,0 / 1,75 ГПа</dd><dt>Объём воздуха</dt><dd>2,06 л</dd>
     <dt>A0</dt><dd>251 Гц</dd><dt>CBR</dt><dd>385 Гц</dd><dt>B1−</dt><dd>448 Гц</dd><dt>B1+</dt><dd>540 Гц</dd></dl>
     <p>Параметры древесины приведены для справки. Для колебаний струны используем 12 мод. Тембр скрипки синтезирован по спектрам отдельных нот <a href="https://github.com/sgossner/VSCO-2-CE">VSCO 2 CE</a> (CC0). Геометрия, движения и звук приближённые.</p>
-    <p>AnyMinus · Эксперимент по мотивам Tsingular. Ноты для голоса и фортепиано перенесены вручную. Нет фонограммы и пения.</p>
+    <p>На создание этой версии нас вдохновила <a href="https://www.tsingular.ru/portfolio/violin/" target="_blank" rel="noopener noreferrer">«Скрипка и Маленькая ночная серенада» Михаила Малышева (Tsingular)</a>. В AnyMinus мы создали собственную 3D-сцену и синтезатор, перенесли вокальную мелодию «Фраера» на скрипку и добавили партию фортепиано.</p>
   </section>
 </aside>
 <footer>
@@ -80,6 +114,6 @@
   <button id="mute" aria-pressed="true">Фортепиано</button>
   <button id="more" aria-controls="panel" aria-expanded="true">Параметры</button>
 </footer>
-<script type="module" src="app.mjs"></script>
+<script type="module" src="app.mjs?v=karaoke1"></script>
 </body>
 </html>

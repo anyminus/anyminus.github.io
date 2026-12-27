@@ -87,12 +87,14 @@ async function start(){
  manual=null;playing=true;restart(pos>=sequence.duration?0:pos);indicator();
 }
 $('play').onclick=()=>playing?pause():start();
+$('sing').addEventListener('click',pause);
 $('speed').oninput=()=>{const t=now();rate=$('speed').valueAsNumber/100;levels();restart(t)};
 $('first').onclick=()=>{restart(sequence.violin[0].start);if(!playing)start();if(small.matches)panel(false)};
 $('seek').oninput=()=>restart($('seek').valueAsNumber);
 setInterval(schedule,38);
 function setScore(value,title){
  pause();sequence=value;pos=stroke=0;$('seek').max=value.duration;
+ $('sing').hidden=value!==score;
  $('title').textContent=title||'Скрипка и «Фраер»';
  $('byline').textContent=value===score?'Михаил Круг · Скрипка и фортепиано':'Локальная партия MIDI';
  for(const id of ['piano','pianoOn','mute'])$(id).disabled=value!==score;
