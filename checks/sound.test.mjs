@@ -255,3 +255,43 @@ test('concert direct width can be collapsed and reopened independently of reverb
  audio.setAir(.4);
  assert.ok(Math.abs(ctx.filters.find(f=>f.frequency.value===6100).gain.value-2.4)<.001);
 });
+
+test('hall keeps the room on bow lift, but seek cuts the tail and restores input',()=>{
+  const ctx=context(),audio=createSound(ctx);
+  audio.setTone('hall');
+  audio.setMix(.9,.32,.46);
+  audio.schedule('violin',67,0,15,.8,62);
+  ctx.currentTime=.5;
+  audio.release();
+  assert.ok(ctx.sources.every(source=>source.to===.62));
+  assert.equal(ctx.gains.filter(g=>g.gain.events.at(-1)?.constant===.016).length,2);
+  assert.ok(!ctx.gains.some(g=>g.gain.events.at(-1)?.time===.512));
+  audio.stop();
+  assert.ok(ctx.gains.some(g=>g.gain.events.at(-1)?.time===.512));
+  audio.schedule('violin',67,.6,.4);
+  audio.setMix(.9,.32,1);
+  assert.ok(ctx.gains.some(g=>g.gain.value===1.49));
+  audio.setMix(.9,.32,0);
+  assert.equal(ctx.gains.filter(g=>g.gain.events.at(-1)?.constant===.009 && g.gain.value===0).length,2);
+});
+
+test('hall links adjacent steps only, honours seek and keeps the v7 comparison separate',async t=>{
+  const ctx=context();
+  ctx.decodeAudioData=async()=>({duration:3.6});
+  t.mock.method(globalThis,'fetch',async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(16)}));
+  const audio=createSound(ctx);
+  await Promise.all([audio.ready,audio.grandReady]);
+  audio.setTone('hall');
+  for(const [note,start,offset] of [[62,0,0],[64,.21,0],[66,.8,0],[67,1,.6]])
+    audio.schedule('violin',note,start,.2,.75,undefined,offset);
+  const samples=ctx.sources.filter(s=>s.loopEnd===3.4);
+  assert.deepEqual(samples.map(s=>s.detune.events.length),[0,2,0,0]);
+  assert.ok(samples[1].detune.events[0].value<0);
+  assert.equal(samples[1].detune.events[1].value,0);
+  assert.ok(Math.abs(samples[3].offset-.6*samples[3].playbackRate.value)<1e-6);
+  audio.stop();
+  audio.setTone('concert');
+  audio.schedule('violin',69,2,.2);
+  audio.setMix(.9,.32,1);
+  assert.ok(!ctx.gains.some(g=>g.gain.value===1.49));
+});
