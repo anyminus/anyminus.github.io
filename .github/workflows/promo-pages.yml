@@ -2,6 +2,8 @@ name: Promo Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       publish:
@@ -25,7 +27,10 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: 22
+      # The current promo site is Cloudflare Pages; GitHub Pages serves the app branch.
+      # Only the historical, explicitly dispatched tutorial publication needs the old source.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
         with:
           repository: anyminus/app
           ref: 3c1a71840bad1b4d156a02445e5b9309de6cea86
@@ -33,7 +38,13 @@ jobs:
           persist-credentials: false
       - name: Install pinned image renderer
         run: npm install --ignore-scripts --prefer-offline --no-audit --no-fund
+      - name: Build and verify Cloudflare promo package
+        if: github.event_name != 'workflow_dispatch' || !inputs.publish
+        env:
+          ANYMINUS_PROMO_TARGET: cloudflare-pages
+        run: npm run build && npm test
       - name: Build and verify static package
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
         env:
           TUTORIALS_SOURCE_DIR: tutorial-assets
         run: |
@@ -48,15 +59,15 @@ jobs:
           python3 -m pip install --break-system-packages numpy scipy
           python3 scripts/audio-click-audit.py --check assets/media/live/en/{player,camera,share}.mp4 assets/media/live/ru/{player,camera}.mp4 lessons/media/{01,03,07,10}.mp4
       - name: Configure Pages
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
   deploy:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -1,0 +1,22 @@
+ANYMINUS — PROPRIETARY NOTICE
+All rights reserved.
+
+Except where explicitly stated otherwise, the original AnyMinus software,
+source code, compiled application, website designs, documentation and other
+first-party materials in this repository and its published sites are
+proprietary. All rights are reserved by their respective copyright holders.
+
+Public availability of this repository or a website does not make these
+materials open source or grant permission to copy, modify, redistribute,
+republish, or commercially exploit them, except as expressly authorized by
+the applicable rights holder, permitted by applicable law, or allowed by
+the GitHub Terms of Service.
+
+Third-party software, libraries, SDKs, models, fonts, media, samples and
+other materials remain subject to their own applicable licenses and notices.
+Nothing in this notice restricts rights granted under those licenses or
+purports to claim ownership of material belonging to another party.
+No license to any third-party music, recordings or other protected content
+is granted by this notice.
+
+AnyMinus names and marks are reserved to their respective rights holders.
