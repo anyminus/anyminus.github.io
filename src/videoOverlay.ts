@@ -166,7 +166,9 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
   const rows=visibleRows.filter(row=>row.item.rows.length).reverse().map(row=>{const height=row.item.rows.length*row.item.size*lineSpacing;cursor-=height*row.space;const positioned={...row,y:cursor};cursor-=compactGap*row.space;return positioned;}).reverse();
   const firstY=rows[0]?.y??bottom,countdownY=firstY-(countdownItem?countdownItem.size*lineSpacing+compactGap:0);
    // Translate only the on-screen stack. The exported video keeps its original bottom composition.
-   const offset=display.lyricsAtTop?headerEnd+gap-countdownY:0;
+   // Reserve the countdown font size for stable typography, but do not leave
+   // an empty countdown row above the lyrics when no countdown is painted.
+   const offset=display.lyricsAtTop?headerEnd+gap-(countdown!==null&&countdownItem?countdownY:firstY):0;
   ctx.save();ctx.beginPath();ctx.rect(0,headerEnd,w,Math.max(0,bottom-headerEnd+1));ctx.clip();ctx.textAlign=template.lyrics.align;ctx.textBaseline='top';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=Math.max(2,unit*.008);
   if(countdown!==null&&countdownItem){ctx.font=font(countdownItem.weight,countdownItem.size);ctx.fillStyle=activeColor;paintCountdown(String(countdown),countdownItem.size,countdownY+offset,1);}
   for(const row of rows){if(row.alpha<=0)continue;ctx.globalAlpha=row.alpha;ctx.font=font(row.item.weight,row.item.size);ctx.fillStyle=row.color;let y=row.y+offset;for(const text of row.item.rows){if(!display.lyricsAtTop||y+row.item.size<=bottom+1)ctx.fillText(text,x(template.lyrics.align),y,width);y+=row.item.size*lineSpacing;}}
