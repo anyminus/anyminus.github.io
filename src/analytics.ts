@@ -97,7 +97,7 @@ type JourneyKind='favorite_add'|'favorite_remove'|'list_favorite_add'|'list_favo
 type ListAction='list_favorite_add'|'list_favorite_remove'|'collection_open'|'playlist_open';
 type JourneyEvent={eventId:string;kind:ListAction;listId:string}|{eventId:string;kind:'track_selected'|'song_open';trackId:string;origin:string}|{eventId:string;kind:'ui_click';screen:string;control:string}|{eventId:string;kind:JourneyKind;trackId:string|null}|{eventId:string;kind:'context';device:'mobile'|'desktop'|'unknown';language:string};
 const journeyPending:{event:JourneyEvent;token:string}[]=[];
-let journeyAllowed:string|null=null;
+let journeyAllowed:string|null=null,journeyChecking:string|null=null;
 let journeyTimer:ReturnType<typeof setTimeout>|undefined,journeyBusy=false,journeyDelay=1000;
 function scheduleJourney(){
  if(journeyTimer!==undefined||journeyBusy||!journeyPending.length)return;
@@ -107,6 +107,8 @@ function removeJourneyBatch(batch:{event:JourneyEvent;token:string}[]){const ids
 async function flushJourney(){
  if(journeyBusy||!journeyPending.length)return;
  const token=journeyPending[0]!.token;
+ // Suspend pending events while the same session's consent is being refreshed.
+ if(tokenProvider()===token&&journeyChecking===token){scheduleJourney();return}
  // Never send a former account's buffered events under a replacement session.
  if(tokenProvider()!==token||journeyAllowed!==token){journeyPending.splice(0,journeyPending.findIndex(x=>x.token!==token)<0?journeyPending.length:journeyPending.findIndex(x=>x.token!==token));scheduleJourney();return}
  journeyBusy=true;const batch=journeyPending.slice(0,20).filter((_,i,a)=>a.slice(0,i+1).every(x=>x.token===token));
@@ -119,7 +121,13 @@ function queueJourney(event:JourneyEvent){
  const token=tokenProvider();if(!token||journeyAllowed!==token)return;
  journeyPending.push({event,token});if(event.kind==='video_recorded')void flushJourney();else scheduleJourney();
 }
-export function enqueueJourney(kind:JourneyKind,trackId:string|null=null){countAction(kind);try{queueJourney({eventId:crypto.randomUUID(),kind,trackId:trackId&&/^\d{1,20}$/.test(trackId)?trackId:null})}catch{/* optional */}}
+export function enqueueJourney(kind:JourneyKind,trackId:string|null=null){
+ countAction(kind);
+ const numeric=trackId&&/^\d{1,20}$/.test(trackId)?trackId:null;
+ // The consented server contract requires a numeric track for these actions.
+ if(kind==='list_favorite_add'||kind==='list_favorite_remove'||(!numeric&&(/^(?:favorite_|video_(?:save|download|telegram|recorded|started|interrupted))/.test(kind))))return;
+ try{queueJourney({eventId:crypto.randomUUID(),kind,trackId:numeric})}catch{/* optional */}
+}
 export function listAction(kind:ListAction,id:string){
  countAction(kind);
  try{const key=listId(id);if(key)queueJourney({eventId:crypto.randomUUID(),kind,listId:key});
@@ -134,10 +142,13 @@ export function useJourneyContext(token:string|null|undefined,route:{page:string
  const pendingSong=useRef<{id:string;origin:string;account:typeof token}|null>(null);
  const source=useRef<{origin:string;account:typeof token}|null>(null);
  const previousRoute=useRef<string|null>(null);
+ const screenSequence=useRef(0),recordedSequence=useRef<number|null>(null);
  const screen=useRef<ReturnType<typeof journeyRoute>>(null);
  function recordScreen(){
-  const item=screen.current;if(!item)return;
+  const item=screen.current;if(!item||!token||journeyAllowed!==token||recordedSequence.current===screenSequence.current)return;
+  if(!productionAnalytics()||tokenProvider()!==token||journeyPending.length>=100)return;
   try{
+   recordedSequence.current=screenSequence.current;
    if(item.kind==='song_open'&&item.trackId){
     const origin=source.current?.account===token?source.current?.origin??'unknown':'unknown';
     queueJourney({eventId:crypto.randomUUID(),kind:item.kind,trackId:item.trackId,origin});return;
@@ -161,7 +172,7 @@ export function useJourneyContext(token:string|null|undefined,route:{page:string
   const next=journeyRoute(route),key=JSON.stringify([route.page,route.id,route.author_id]);
   const intent=pendingSong.current;pendingSong.current=null;
   source.current={origin:intent&&intent.account===token&&intent.id===route.id?intent.origin:previousRoute.current===null?'entry':'unknown',account:token};
-  if(next&&key!==previousRoute.current)countAction(next.kind);
+  if(key!==previousRoute.current){screenSequence.current++;if(next)countAction(next.kind)}
   previousRoute.current=key;
   screenList.current=['playlist','public-playlist','collection'].includes(route.page)?route.id:'';
   screen.current=next;
@@ -169,14 +180,28 @@ export function useJourneyContext(token:string|null|undefined,route:{page:string
  },[route.page,route.id,route.author_id]);
  useEffect(()=>{if(!token)return;
   let active=true,revision=0;
+  let confirmed=false;
+  function rejectConsent(){
+   if(journeyAllowed===token)journeyAllowed=null;
+   if(journeyChecking===token)journeyChecking=null;
+   for(let i=journeyPending.length-1;i>=0;i--)if(journeyPending[i]!.token===token)journeyPending.splice(i,1);
+   confirmed=false;recordedSequence.current=null;pendingSong.current=null;source.current=null;
+  }
   async function report(){
    if(journeyAllowed===token){pendingSong.current=null;source.current=null}
-   journeyAllowed=null;journeyPending.length=0;const n=++revision;
-   try{const c=await api.productConsent(token!,undefined,AbortSignal.timeout(10000));if(!active||n!==revision||c?.journeyEnabled!==true||tokenProvider()!==token)return;journeyAllowed=token!;
+   journeyAllowed=null;journeyChecking=token!;const n=++revision;
+   try{
+    const c=await api.productConsent(token!,undefined,AbortSignal.timeout(10000));
+    if(!active||n!==revision)return;
+    if(c?.journeyEnabled!==true||tokenProvider()!==token){rejectConsent();return}
+    journeyChecking=null;journeyAllowed=token!;
     if(screen.current)recordScreen();
-    const language=(navigator.language??'').toLowerCase().split('-')[0]??'';
-    queueJourney({eventId:crypto.randomUUID(),kind:'context',device:/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)?'mobile':navigator.userAgent?'desktop':'unknown',language:/^[a-z]{2,3}$/.test(language)?language:'und'});
-   }catch{/* optional */}
+    if(!confirmed){
+     const language=(navigator.language??'').toLowerCase().split('-')[0]??'';
+     queueJourney({eventId:crypto.randomUUID(),kind:'context',device:/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)?'mobile':navigator.userAgent?'desktop':'unknown',language:/^[a-z]{2,3}$/.test(language)?language:'und'});
+    }
+    confirmed=true;scheduleJourney();
+   }catch{if(active&&n===revision)rejectConsent()}
   }
   function observeClick(event:MouseEvent){
    const current=screen.current;
@@ -193,7 +218,7 @@ export function useJourneyContext(token:string|null|undefined,route:{page:string
    try{queueJourney({eventId:crypto.randomUUID(),kind:'ui_click',screen:current.kind,control:type+':'+index})}catch{/* optional */}
   }
   document.addEventListener('click',observeClick,true);
-  void report();window.addEventListener(visitConsentChanged,report);return()=>{document.removeEventListener('click',observeClick,true);active=false;revision++;if(journeyAllowed===token)journeyAllowed=null;journeyPending.length=0;pendingSong.current=null;source.current=null;window.removeEventListener(visitConsentChanged,report)};
+  void report();window.addEventListener(visitConsentChanged,report);return()=>{document.removeEventListener('click',observeClick,true);active=false;revision++;rejectConsent();window.removeEventListener(visitConsentChanged,report)};
  },[token]);
  return (id:string,origin:string)=>{if(token&&token===journeyAllowed)pendingSong.current={id,origin:checkedOrigin(origin),account:token}};
 }

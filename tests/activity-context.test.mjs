@@ -39,6 +39,9 @@ test('granular activity stays off until explicit consent, and stops on revocatio
  assert.equal(personal.some(x=>x.kind==='track_selected'&&x.origin==='unknown'),true);
  assert.equal(personal.some(x=>x.kind==='video_saved'&&x.trackId==='123'),true);
  assert.equal(personal.some(x=>x.kind==='list_favorite_add'),false);
+ const beforeRefresh=personal.length;
+ await listeners['anyminus:visit-consent-changed']();await run('flushJourney()');
+ assert.equal(personal.length,beforeRefresh,'same consent and current screen must not create duplicates');
  allowed=false;await listeners['anyminus:visit-consent-changed']();
  const n=personal.length;
  await run("enqueueJourney('video_telegram_sent','123');flushJourney()");
