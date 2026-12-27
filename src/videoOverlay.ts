@@ -151,7 +151,7 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
    visibleRows=[
     row(first-1,.75,550,nextColor,.56),
     row(first,1,750,intro?nextColor:activeColor,1),
-    row(first+1,1,550,nextColor,.88)
+    row(first+1,1,550,nextColor,.88*(transitioning?Math.min(1,elapsed*2):1))
    ];
   }else if(transitioning){
    const move=ease(elapsed),fade=ease((now-motion.started)/420);
