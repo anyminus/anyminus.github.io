@@ -1,23 +1,23 @@
-import {decodeHand} from './skin.mjs';
+import {decodeHand} from './skin.mjs?v=studio3';
 import {leftPose,rightPose} from './pose.mjs';
 import {mesh,add,mul,cross,mix,stringPoint} from './geometry.mjs';
 import {buildBody} from './body.mjs?v=studio2';
-import {createPerformer} from './performer.mjs?v=studio2';
-import {vertex,fragment,shadowVertex,shadowFragment} from './materials.mjs?v=studio2';
+import {createPerformer} from './performer.mjs?v=studio3';
+import {vertex,fragment,shadowVertex,shadowFragment} from './materials.mjs?v=studio3';
 import {bindGestures} from './gestures.mjs?v=studio2';
 const {cos,sin,PI,min,max}=Math;
 
 export const shots=['Сцена','Смычок на струне','Левая рука','Подставка','Завиток','Задняя дека','Сверху','Колодка'];
 // Azimuth, elevation, camera distance, target y/z, visible width in mm, target x.
 export const presets=[
- [.736,.316,1450,46,45,771,0],
+ [-.75,.39,1450,54,52,853,0],
  [-.85,.43,490,22,37,263,0],
  [-2.25,.57,456,263,33,226,5],
  [.49,.168,379,0,33,133,0],
  [2.01,.27,446,388,3,201,0],
  [.98,-.55,1130,70,-36,744,0],
  [.079,1.54,1360,146,2,919,0],
- [.32,.28,430,33,95,240,231]
+ [-2.87,.23,485,36,101,226,231]
 ];
 export function stringPath(state){
  const {playing,s,stop,force,phase}=state, end=328*(1-stop);
@@ -30,7 +30,9 @@ export function stringPath(state){
        const gap=1.05+(328-end)*.019;
        p[2]-=gap*max(0,y<=end?x:(328-y)/(328-end));
      }
-     if(x>0&&x<1)p[0]+=amp*(sin(PI*x)*sin(2*PI*phase)+.16*sin(2*PI*x)*sin(4*PI*phase));
+     if(x>0&&x<1)p[0]+=amp*(state.modeShape
+       ?state.modeShape(phase,x,state.contact/end,.06)
+       :sin(PI*x)*sin(2*PI*phase)+.16*sin(2*PI*x)*sin(4*PI*phase));
    }
    return p;
  };
@@ -151,13 +153,13 @@ export function createScene(canvas){
  return {view:jump,render(state){
    const dt=Math.max(0,state.time-previous);
    previous=state.time;
-   const key=[state.s,state.stop,state.stroke,state.playing,state.robot,state.human,state.contact,state.force,state.phase,state.varnish].join(',');
+   const key=[state.s,state.stop,state.stroke,state.playing,state.robot,state.human,state.contact,state.force,state.phase,state.varnish,state.tilt,state.modeShape!=null].join(',');
    const moving=key!==lastKey||pose.moving;
    if(view===7){
      const a=state.playing?-Math.atan(2.5*(state.s-1.5)/(11-.015*state.contact)):.114;
      dest[6]=(state.s-1.5)*(11-.015*state.contact)+cos(a)*(267+state.stroke);
-     dest[4]=80+sin(a)*(267+state.stroke);
-     dest[3]=state.contact-13;
+     dest[4]=84+sin(a)*(267+state.stroke);
+     dest[3]=state.contact-7;
    }
    if(view===2)dest[3]=Math.min(269,328*(1-state.stop)+8);
    if(cam.some((x,i)=>Math.abs(x-dest[i])>.001)){

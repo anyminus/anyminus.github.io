@@ -147,7 +147,7 @@ export function decodeHand(bytes){
  return (right,left)=>{
    for(const h of [1,-1]){
      const joints=h===1?right:left,start=h===1?0:step,axis=deform(joints,h,output,start);
-     const forearm=h===1?[.58,-.78,.24]:[.1,.14,-1];
+     const forearm=h===1?[.08,-.78,.64]:[.1,.14,-1];
      const f=unit(mix(mul(axis.f,-1),forearm,.78)),n=unit(cross(f,axis.w)),w=cross(n,f);
      const origin=add(axis.p,mul(axis.n,-4));
      for(let i=0;i<cloth.length;i+=10){

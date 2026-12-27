@@ -103,6 +103,21 @@ test('short and open strokes have no finger vibrato, sustained strokes vary and 
   assert.notEqual(ctx.sources[1].frequency.value, ctx.sources[4].frequency.value);
 });
 
+test('bow roll and speed change a held note without retuning or replacing it', () => {
+  const ctx = context(), audio = createSound(ctx);
+  audio.schedule('violin',69,0,5,.75,69);
+  const shelf = ctx.filters.find(f=>f.type==='highshelf' && f.frequency.value===3350);
+  const hz = ctx.sources[0].frequency.value;
+  audio.setBow(.7,30,.1,0);
+  const dark = shelf.gain.value;
+  const levels = ctx.gains.map(g=>g.gain.value);
+  audio.setBow(.7,30,.7,35);
+  assert.ok(shelf.gain.value > dark+3);
+  assert.equal(ctx.sources.length,3);
+  assert.equal(ctx.sources[0].frequency.value,hz);
+  assert.ok(ctx.gains.some((g,i)=>g.gain.value>levels[i]));
+});
+
 test('master soft ceiling preserves silence, low levels and headroom', () => {
   const ctx = context();
   createSound(ctx);
@@ -123,7 +138,8 @@ test('local arco bank, pitch compensation, live timbre and manual vibrato', asyn
   const sound = createSound(ctx);
   assert.equal(await sound.ready, true);
   assert.equal(sound.hasSamples(), true);
-  assert.deepEqual(paths, [55,57,60,64,67,69,72,76].map(root =>
+  await sound.grandReady;
+  assert.deepEqual(paths.filter(url => url.includes('/arco/')), [55,57,60,64,67,69,72,76].map(root =>
     new URL('../sandbox/violin/arco/' + root + '.wav', import.meta.url).href));
   sound.schedule('violin', 70, 0, 15, .8, 69);
   const note = ctx.sources.find(s => s.loopEnd === 3.4);

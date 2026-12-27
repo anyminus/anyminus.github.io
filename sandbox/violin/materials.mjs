@@ -79,7 +79,10 @@ vec3 stage(vec3 V){
 float band(float x,float r,float s){return 1.-smoothstep(r,r+s,abs(x));}
 void main(){
  vec3 V=normalize(eye-P);
- if(m>13.5&&m<14.5){frag=vec4(stage(V),1.);return;}
+ if(m>13.5&&m<14.5){
+   float a=1.-smoothstep(1050.,3150.,length(P.xy));
+   frag=vec4(stage(V)*a,a);return;
+ }
  if(m>=10.99&&fract(m)>hash(floor(gl_FragCoord.xy)))discard;
  float kind=m>14.5?floor(m+.001):m>=11.99?6.:m>=10.99?3.:floor(m+.5);
  vec3 N=normalize(n);

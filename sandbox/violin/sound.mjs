@@ -1,3 +1,5 @@
+import {createGrand} from './grand.mjs';
+
 // Relative harmonic magnitudes measured on four isolated, manually bowed
 // open strings at https://www.tsingular.ru/portfolio/violin/.
 const spectra = [
@@ -8,6 +10,9 @@ const spectra = [
 ];
 const unit = n => Math.min(1, Math.max(0, n));
 const strings = spectra.map(([midi]) => midi);
+// Representative transverse impedances in kg/s within Guettler's ranges.
+// The response curves below are empirical, not a friction solver.
+const impedance = [0.334,0.186,0.192,0.188];
 function bowed(midi) {
   const i = midi < 62 ? 0 : midi < 69 ? 1 : 2;
   const [a, left] = spectra[i], [b, right] = spectra[i + 1];
@@ -38,8 +43,9 @@ export function createSound(ctx) {
         const buffer = await ctx.decodeAudioData(await r.arrayBuffer());
         if (buffer.duration >= 3.4) samples.set(root, buffer);
       })).then(hasSamples);
-  let pressure = .7, distance = 30;
+  let pressure = .7, distance = 30, speed = .3, tilt = 12;
   let levels = {violin: .9, piano: .32, room: .3}, varnish = true, session;
+  const grand = createGrand(ctx, () => session.piano.input, play);
   const gain = value => {
     const node = ctx.createGain();
     node.gain.value = value;
@@ -172,19 +178,24 @@ export function createSound(ctx) {
     else source.start(start, offset);
     source.stop(end);
   }
-  function setBow(force = .7, contact = 30) {
+  function setBow(force = .7, contact = 30, velocity = .3, roll = 12) {
     const p = Number.isFinite(force) ? Math.max(.1, Math.min(2, force)) : .7;
     const d = Number.isFinite(contact) ? Math.max(10, Math.min(50, contact)) : 30;
-    if (p === pressure && d === distance) return;
+    const s = Number.isFinite(velocity) ? Math.max(.1, Math.min(.7, velocity)) : .3;
+    const angle = Number.isFinite(roll) ? Math.max(0, Math.min(35, roll)) : 12;
+    if (p === pressure && d === distance && s === speed && angle === tilt) return;
     pressure = p;
     distance = d;
+    speed = s;
+    tilt = angle;
     for (const stroke of strokes.values()) stroke.bow(true);
   }
-  function schedule(part, midi, when, duration, velocity = .75, openMidi) {
+  function schedule(part, midi, when, duration, velocity = .75, openMidi, offset = 0) {
     if (duration <= 0 || velocity <= 0) return;
     session ??= open();
     const hz = 440 * 2 ** ((midi - 69) / 12), v = unit(velocity);
     const t = Math.max(ctx.currentTime, when), end = t + duration;
+    if (part === 'piano' && grand.note({midi, velocity:v}, t, duration, offset)) return;
     const env = gain(0), a = env.gain, out = session[part].input;
     env.connect(out);
     a.setValueAtTime(0, t);
@@ -195,7 +206,9 @@ export function createSound(ctx) {
       const base = openMidi ?? strings.findLast(n => n <= midi) ?? 55;
       const length = 328 * 2 ** ((base - midi) / 12);
       const sustain = unit((duration - .09) / .38);
-      const attack = Math.min(duration * .30, (.026 + .019 * sustain) / (.65 + .27 * pressure + .28 * v));
+      const drag = Math.sqrt((impedance[strings.indexOf(base)] ?? .192) / .192);
+      const attack = Math.min(duration * .30, drag * (.024 + .018 * sustain) /
+        (.48 + .27 * pressure + .28 * v + .57 * speed));
       const peak = .185 * v, off = end + .095;
       const variation = noise();
       a.linearRampToValueAtTime(peak, t + attack);
@@ -243,7 +256,8 @@ export function createSound(ctx) {
       expression(false);
       blend.connect(color);
       blend.connect(reflected).connect(gain(-.22)).connect(color);
-      color.connect(body).connect(env);
+      const ribbon = filter('highshelf', 3350, 1);
+      color.connect(ribbon).connect(body).connect(env);
       const update = live => {
         const set = (param, value) => {
           if (live) param.setTargetAtTime(value, ctx.currentTime, .014);
@@ -252,9 +266,12 @@ export function createSound(ctx) {
         const near = 1 - unit((distance - 10) / 40), load = Math.sqrt(pressure / 2);
         set(reflected.delayTime, Math.min(.009, distance / (length * hz)));
         set(color.frequency, Math.min(.44 * rate, hz + (1250 + 4400 * near + 3400 * load) * (.64 + .48 * v)));
-        set(body.gain, .59 + .72 * load);
+        // Narrower hair contact favours higher partials. The speed affects
+        // drive and the share of friction noise without changing pitch.
+        set(ribbon.gain, 7.4 * (Math.sin(tilt * Math.PI / 180) - .208));
+        set(body.gain, (.59 + .72 * load) * Math.pow(speed / .3, .36));
         set(hiss.frequency, Math.min(.42 * rate, 1650 + 1850 * near + 510 * load));
-        set(hair.gain, .45 + .7 * pressure + .29 * near);
+        set(hair.gain, (.45 + .7 * pressure + .29 * near) * (.8 + .2 * drag) * (.74 + .26 * Math.sqrt(speed / .3)));
       };
       update(false);
       strokes.set(voice, {bow: update, expression});
@@ -314,5 +331,6 @@ export function createSound(ctx) {
     strokes.clear();
     session = null;
   }
-  return {setMix, setVarnish, setBow, setTone, setSpace, schedule, stop, ready, hasSamples};
+  return {setMix, setVarnish, setBow, setTone, setSpace, schedule, stop, ready, hasSamples,
+    grandReady: grand.ready, grandCount: grand.count};
 }
