@@ -19,3 +19,18 @@ test('room has a clear direct window, distinct channels, bounded energy and a fa
     assert.ok(Math.abs(cross)<.06);
   }
 });
+
+import {stereoPair} from '../sandbox/violin/room.mjs';
+test('the direct stereo pair has equal energy and survives a mono fold',()=>{
+ for(const sampleRate of [44100,48000,96000]){
+  const h=stereoPair({sampleRate,createBuffer(n,length){
+    const data=Array.from({length:n},()=>new Float32Array(length));
+    return {getChannelData:i=>data[i]};
+  }});
+  const l=h.getChannelData(0),r=h.getChannelData(1);
+  const energy=x=>x.reduce((s,v)=>s+v*v,0);
+  assert.ok(Math.abs(energy(l)-1)<.01&&Math.abs(energy(r)-1)<.01);
+  const mono=l.map((v,i)=>(v+r[i])*.5);
+  assert.ok(energy(mono)>.4&&energy(mono)<.6);
+ }
+});

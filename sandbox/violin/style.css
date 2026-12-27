@@ -129,3 +129,8 @@ main{container-type:inline-size}
 #panel section:has(#tone) label{min-height:39px}
 #first{margin-top:10px}
 @media(max-height:760px){#panel section:has(#tone){padding-top:8px}#panel section:has(#tone) h2{margin-bottom:7px}}
+.sound-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+#panel .sound-head h2{margin:0}
+#defaults{padding:0 10px;min-height:40px;font-size:12px;border:1px solid #ffffff24;background:#ffffff0b}
+#defaults:hover{background:#ffffff19}
+#air:disabled{opacity:.4}

@@ -240,3 +240,18 @@ test('echo times and model output survive a seek without playing a sample',()=>{
  audio.schedule('violin',69,.6,.4);
  assert.equal(ctx.delays[4].delayTime.value,.35);
 });
+
+test('concert direct width can be collapsed and reopened independently of reverb',()=>{
+ const ctx=context(),audio=createSound(ctx);
+ audio.setTone('concert');
+ audio.schedule('violin',69,0,.4);
+ const centre=ctx.gains.find(g=>Math.abs(g.gain.value-Math.sqrt(.19))<1e-6);
+ audio.setWidth(0);
+ assert.equal(centre.gain.value,1);
+ audio.setWidth(.9);
+ assert.ok(centre.gain.value<.45);
+ audio.setSpace('bridge');
+ assert.ok(centre.gain.value>.99);
+ audio.setAir(.4);
+ assert.ok(Math.abs(ctx.filters.find(f=>f.frequency.value===6100).gain.value-2.4)<.001);
+});
