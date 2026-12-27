@@ -26,3 +26,7 @@ export function checkedOrigin(value){
  if(id===undefined)return ['entry','unknown','mini-player','ready-notice','proposal-history','home','live','artist','favorites','history','search','profile','playlist','collection','public-playlist','shared-playlist','playlists','karaoke-ready','track','settings'].includes(page)?page:'unknown';
  return songOrigin({page,id,author_id:id},page==='search'?id:undefined)===value?value:'unknown';
 }
+/** @param {{id:string,query:string,token:string}|null} receipt @param {unknown} query @param {unknown} token */
+export function searchIdForSession(receipt,query,token){
+ return receipt&&typeof token==='string'&&token!==''&&receipt.token===token&&receipt.query===query&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(receipt.id)?receipt.id:null;
+}

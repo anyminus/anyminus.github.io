@@ -526,7 +526,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  },[selected?.providerTrackId,selected?.metadataUnavailable,remember]);
  function sourceOfSong(id:string,from?:string){
   if(from)return songOrigin({page:from,id:''});
-  return songOrigin(route,route.page==='search'&&catalog.items.some(t=>t.providerTrackId===id)?catalog.searchId:null);
+  return songOrigin(route,route.page==='search'&&catalog.items.some(t=>t.providerTrackId===id)?catalog.getSearchId():null);
  }
  function navigate(page:string,id='',authorId?:string,from?:string){const next=page==='artist'?'#'+artistPath(id,authorId):'#/'+page+(id?'/'+encodeURIComponent(id):'');if(location.hash!==next){if(page==='track'&&isTrackId(id))noteSong(id,sourceOfSong(id,from));saveRouteScroll();backPreviews.current.capture(edgeRoot.current,location.hash||'#/home');clearLaunch();if(page==='track'&&isTrackId(id)&&(!original.active.current||!!cache[id]?.pairOperationId)){let audio:RemoteAudio|null=new RemoteAudio();try{audio.prepare()}catch{audio.dispose();audio=null}pendingLaunch.current={id,audio}}tabHistory.current.markCurrentDetail(!!edgeRoot.current?.querySelector('[data-am-surface="song-detail"]'));tabHistory.current.push(next);location.hash=next}setShare(null)}
  // Mount and focus the real input within the trusted click, before iOS loses user activation.
