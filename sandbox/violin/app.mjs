@@ -1,5 +1,5 @@
 import { arrangement, timeAt, tickAt, changeAt } from './score.mjs';
-import { createSound } from './sound.mjs?v=studio3';
+import { createSound } from './sound.mjs?v=hall5';
 import { createScene, shots } from './scene.mjs?v=studio4';
 import { planStrokes } from './strokes.mjs';
 import { parseMidi, MAX_MIDI_BYTES } from './midi.mjs';
@@ -58,12 +58,12 @@ for(const id of [...Object.keys(controls),'mic','vibrato','varnish','pianoOn','v
 $('bowSpeed').addEventListener('input',plan);
 function toneStatus(){
  if(!sound)return;
- $('soundInfo').textContent=$('tone').value==='model'?'Модель струн':sound.hasSamples()?'VSCO · Arco':'Синтез';
+ $('soundInfo').textContent=$('tone').value==='model'?'Модель струн':sound.hasSamples()?($('tone').value==='legacy'?'VSCO · v4':'VSCO · Стереозал'):'Синтез';
 }
 $('gl').addEventListener('handerror',()=>{
  $('hands').value='robot';$('hands').options[0].disabled=true;
 });
-$('tone').onchange=()=>{levels();toneStatus();if(playing)restart(now())};
+$('tone').onchange=()=>{levels();toneStatus();if(playing)restart(now());else sound?.stop()};
 $('mute').onclick=()=>{$('pianoOn').checked=!$('pianoOn').checked;levels()};
 levels();
 function now(){return playing?Math.max(0,Math.min(sequence.duration,(ctx.currentTime-origin)*rate)):pos}
@@ -83,7 +83,7 @@ async function ready(manualOnly=false){
  }
  if(ctx.state!=='running')await ctx.resume();
  const need=[];
- if($('tone').value==='studio'&&!sound.hasSamples()&&$('violinOn').checked)need.push(sound.ready);
+ if($('tone').value!=='model'&&!sound.hasSamples()&&$('violinOn').checked)need.push(sound.ready);
  if(!manualOnly&&sequence.piano.length&&$('pianoOn').checked&&sound.grandCount()<16)need.push(sound.grandReady);
  if(need.length)await Promise.race([Promise.all(need),new Promise(resolve=>setTimeout(resolve,3200))]);
 }

@@ -145,8 +145,8 @@ test('local arco bank, pitch compensation, live timbre and manual vibrato', asyn
   const note = ctx.sources.find(s => s.loopEnd === 3.4);
   assert.ok(note.loop && note.loopStart === 1.4);
   assert.ok(Math.abs(note.playbackRate.value - 2 ** (.83 / 12)) < 1e-9);
-  const arco = ctx.gains.find(g => g.gain.value === 4.87).gain;
-  const model = ctx.gains.find(g => g.gain.value === .245).gain;
+  const arco = ctx.gains.find(g => g.gain.value === 4.55).gain;
+  const model = ctx.gains.find(g => g.gain.value === 0 && !g.gain.events.length).gain;
   sound.setTone('model');
   assert.equal(arco.value, 0);
   assert.equal(model.value, 1);
@@ -201,4 +201,26 @@ test('both instruments use bounded, equal-power wave tables with no DC', () => {
       assert.ok(Math.abs(value) * .2 < .8);
     }
   }
+});
+
+test('v5 and v4 comparison restores the earlier direct signal and reflections', async t=>{
+  const ctx=context(), rooms=[], pans=[];
+  ctx.decodeAudioData=async()=>({duration:3.6});
+  t.mock.method(globalThis,'fetch',async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(16)}));
+  const convolver=ctx.createConvolver;
+  ctx.createConvolver=()=>{const r=convolver();rooms.push(r);return r};
+  ctx.createStereoPanner=()=>{const p={...convolver(),pan:{}};pans.push(p);return p};
+  const audio=createSound(ctx);
+  await Promise.all([audio.ready,audio.grandReady]);
+  audio.schedule('violin',64,0,1);
+  assert.notEqual(rooms[0].buffer,rooms[1].buffer);
+  assert.ok(pans[0].pan.value<0 && pans[1].pan.value>0);
+  assert.equal(ctx.guards[1].oversample,'2x');
+  assert.ok(!ctx.gains.some(g=>g.gain.value===.245));
+  audio.stop();
+  audio.setTone('legacy');
+  audio.schedule('violin',64,1,1);
+  assert.equal(rooms[2].buffer,rooms[3].buffer);
+  assert.ok(ctx.gains.some(g=>g.gain.value===.245));
+  assert.ok(ctx.gains.some(g=>g.gain.value===4.87));
 });

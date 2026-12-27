@@ -85,7 +85,7 @@
     <h2>Звук</h2>
     <label><span><input type="checkbox" id="violinOn" checked> Скрипка</span><input type="range" id="violin" value="90" aria-label="Громкость скрипки"><output></output></label>
     <label><span><input type="checkbox" id="pianoOn" checked> Фортепиано</span><input type="range" id="piano" value="32" aria-label="Громкость фортепиано"><output></output></label>
-    <label class="choose">Тембр<select id="tone"><option value="studio">Живая скрипка</option><option value="model">Модель струн</option></select></label>
+    <label class="choose">Тембр<select id="tone"><option value="studio">Стереозал · v5</option><option value="legacy">Прежний звук · v4</option><option value="model">Модель струн</option></select></label>
     <label class="choose">Слушаем<select id="mic"><option value="hall">Из зала</option><option value="player">У скрипача</option><option value="bridge">У подставки</option></select></label>
     <label>Отклик зала<input type="range" id="room" value="46"><output></output></label>
     <label>Громкость<input type="range" id="volume" value="90"><output></output></label>
@@ -107,7 +107,7 @@
     <dl><dt>Ель, верх</dt><dd>400 кг/м³</dd><dt>Жёсткость</dt><dd>11,5 / 0,85 ГПа</dd>
     <dt>Клён, низ</dt><dd>600 кг/м³</dd><dt>Жёсткость</dt><dd>11,0 / 1,75 ГПа</dd><dt>Объём воздуха</dt><dd>2,06 л</dd>
     <dt>A0</dt><dd>251 Гц</dd><dt>CBR</dt><dd>385 Гц</dd><dt>B1−</dt><dd>448 Гц</dd><dt>B1+</dt><dd>540 Гц</dd></dl>
-    <p>Нажим меняет атаку и шум смычка. Положение смычка и рабочая длина струны задают задержку отражения от подставки. Параметры древесины приведены для справки. Для колебаний струны используем 12 мод. В режиме «Живая скрипка» звучат отдельные ноты <a href="https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Solo%20Violin/Arco%20Vib">VSCO 2 CE</a> (CC0). Для режима «Модель струн» мы измерили обертоны четырёх открытых струн в ручном режиме симулятора Михаила. В обоих режимах смычок и корпус влияют на тембр.</p>
+    <p>Нажим меняет атаку и шум смычка. Положение смычка и рабочая длина струны задают задержку отражения от подставки. Параметры древесины приведены для справки. Для колебаний струны используем 12 мод. В режиме «Стереозал» звучат отдельные ноты <a href="https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Solo%20Violin/Arco%20Vib">VSCO 2 CE</a> (CC0). Для режима «Модель струн» мы измерили обертоны четырёх открытых струн в ручном режиме симулятора Михаила. В «Стереозале» раздельно рассчитаны отражения для скрипки и рояля. Для сравнения выберите «Прежний звук» на вкладке «Звук».</p>
     <p>Если наклонить смычок, струны касается более узкая полоска волоса и верхние обертоны становятся ярче. Мы приблизили этот эффект фильтром по <a href="https://knutsacoustics.com/files/bow-width-smac03-.pdf">исследованию Шондервальдта, Геттлера и Аскенфельта</a>. Скорость смычка и <a href="https://knutsacoustics.com/files/Typical-string-properties.pdf">волновое сопротивление струн</a> влияют на начало звука.</p>
     <h2>Рояль Yamaha C5</h2>
     <p>Аккомпанемент собран из 16 стереозаписей отдельных клавиш <a href="https://rytmenpinne.wordpress.com/sounds-and-such/salamander-grandpiano/">Salamander Grand Piano</a>. Записал Александр Хольм (Alexander Holm). Браузер меняет яркость удара и даёт струнам немного прозвучать после отпускания клавиши. <a href="./grand/LICENSE.md">Источник и лицензия</a>.</p>
@@ -124,6 +124,6 @@
   <button id="mute" aria-pressed="true">Фортепиано</button>
   <button id="more" aria-controls="panel" aria-expanded="true">Параметры</button>
 </footer>
-<script type="module" src="app.mjs?v=studio4"></script>
+<script type="module" src="app.mjs?v=hall5"></script>
 </body>
 </html>

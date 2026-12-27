@@ -1,3 +1,4 @@
+import {roomResponse} from './room.mjs';
 import {createGrand} from './grand.mjs';
 
 // Relative harmonic magnitudes measured on four isolated, manually bowed
@@ -33,7 +34,7 @@ const spaces = {
 
 export function createSound(ctx) {
   const waves = new Map(), active = new Map(), strokes = new Map(), samples = new Map();
-  let studio = true, mic = spaces.hall, volume = .9, vibrato = true;
+  let legacy = false, studio = true, mic = spaces.hall, volume = .9, vibrato = true;
   const hasSamples = () => samples.size === roots.length;
   const ready = typeof ctx.decodeAudioData !== 'function' || typeof fetch !== 'function'
     ? Promise.resolve(false)
@@ -90,6 +91,7 @@ export function createSound(ctx) {
       x[i] += noise() * Math.exp(-5.1 * i / rate) * Math.sqrt(17 / rate);
     }
   }
+  const rooms = {violin: roomResponse(ctx,'violin'), piano: roomResponse(ctx,'piano')};
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -9;
   limiter.ratio.value = 10;
@@ -111,7 +113,7 @@ export function createSound(ctx) {
     const input = gain(1), mix = gain(levels[part]), wet = gain(levels.room);
     const reverb = ctx.createConvolver();
     reverb.normalize = false;
-    reverb.buffer = impulse;
+    reverb.buffer = legacy ? impulse : rooms[part];
     const direct = gain(1), modes = [];
     if (part === 'violin') {
       // Approximate body modes, not a physical solver. Tsingular violin, Data tab.
@@ -125,9 +127,19 @@ export function createSound(ctx) {
       const bridge = filter('peaking', 2640, 1.05);
       bridge.gain.value = 1.7;
       input.connect(bridge).connect(direct);
-    } else input.connect(direct);
+    } else if (legacy) input.connect(direct);
+    else {
+      const clarity = filter('highshelf', 2200, 1);
+      clarity.gain.value = 2.2;
+      input.connect(clarity).connect(direct);
+    }
     const amount = gain(mic.room);
-    direct.connect(mix).connect(output);
+    if (!legacy && ctx.createStereoPanner) {
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = part === 'violin' ? -.115 : .105;
+      direct.connect(pan).connect(mix);
+    } else direct.connect(mix);
+    mix.connect(output);
     direct.connect(reverb).connect(wet).connect(amount).connect(mix);
     return {input, mix, wet, modes, amount};
   }
@@ -135,9 +147,17 @@ export function createSound(ctx) {
     const output = gain(1);
     output.connect(master);
     const treble = filter('highshelf', 3000, 1), warmth = filter('peaking', 520, .75);
-    treble.gain.value = mic.treble;
-    warmth.gain.value = mic.warmth;
-    warmth.connect(treble).connect(output);
+    treble.gain.value = mic.treble + (legacy ? 0 : 4.1);
+    warmth.gain.value = mic.warmth - (legacy ? 0 : 2.8);
+    warmth.connect(treble);
+    if (legacy) treble.connect(output);
+    else {
+      // Soft tape-like compression with unity slope near silence.
+      const tape = ctx.createWaveShaper();
+      tape.oversample = '2x';
+      tape.curve = Float32Array.from({length:4097}, (_,i)=>Math.tanh(2.4*(i/2048-1))/2.4);
+      treble.connect(tape).connect(output);
+    }
     return {output, warmth, treble, violin: bus('violin', warmth), piano: bus('piano', output)};
   }
   function setSpace(position = 'hall', level = .9, vibrate = true) {
@@ -146,14 +166,15 @@ export function createSound(ctx) {
     vibrato = Boolean(vibrate);
     master.gain.setTargetAtTime(volume / .9, ctx.currentTime, .008);
     if (!session) return;
-    session.treble.gain.setTargetAtTime(mic.treble, ctx.currentTime, .018);
-    session.warmth.gain.setTargetAtTime(mic.warmth, ctx.currentTime, .018);
+    session.treble.gain.setTargetAtTime(mic.treble + (legacy ? 0 : 4.1), ctx.currentTime, .018);
+    session.warmth.gain.setTargetAtTime(mic.warmth - (legacy ? 0 : 2.8), ctx.currentTime, .018);
     for (const part of ['violin', 'piano']) {
       session[part].amount.gain.setTargetAtTime(mic.room, ctx.currentTime, .02);
     }
     for (const stroke of strokes.values()) stroke.expression(true);
   }
   function setTone(mode) {
+    legacy = mode === 'legacy';
     studio = mode !== 'model';
     for (const stroke of strokes.values()) stroke.expression(true);
   }
@@ -207,14 +228,15 @@ export function createSound(ctx) {
       const length = 328 * 2 ** ((base - midi) / 12);
       const sustain = unit((duration - .09) / .38);
       const drag = Math.sqrt((impedance[strings.indexOf(base)] ?? .192) / .192);
-      const attack = Math.min(duration * .30, drag * (.024 + .018 * sustain) /
+      const natural = !legacy && studio && (openMidi == null || vibrato) && hasSamples() && midi<=80;
+      const attack = natural ? Math.min(duration*.13,.008+.005*sustain) : Math.min(duration * .30, drag * (.024 + .018 * sustain) /
         (.48 + .27 * pressure + .28 * v + .57 * speed));
-      const peak = .185 * v, off = end + .095;
+      const peak = .185 * v, off = end + (natural ? .16 : .095);
       const variation = noise();
       a.linearRampToValueAtTime(peak, t + attack);
       a.linearRampToValueAtTime(peak * (.90 + .035 * variation), t + duration * .58);
       a.linearRampToValueAtTime(peak * (.69 + .10 * sustain), end);
-      a.setTargetAtTime(0, end, .014 + .006 * sustain);
+      a.setTargetAtTime(0, end, natural ? .024 + .006*sustain : .014 + .006 * sustain);
 
       // Two paths approximate the bow and the inverted return from the
       // bridge. Round trip = contact / (vibrating length * fundamental).
@@ -238,7 +260,9 @@ export function createSound(ctx) {
         sample.connect(arco).connect(blend);
         // Short strokes catch the attack slightly later, especially the
         // slower G4 sample. The original player's vibrato is already present.
-        play(sample, t, off, (1 - sustain) * (root === 67 ? .062 : .018));
+        const lead = (1 - sustain) * (root === 67 ? .062 : .018);
+        // Keep real bow transients and avoid identical repeated strokes.
+        play(sample, t, off, lead + (natural ? .014*(1+variation) : 0));
       }
       const expression = live => {
         const manual = openMidi != null, finger = !manual || vibrato;
@@ -248,14 +272,14 @@ export function createSound(ctx) {
           else node.gain.value = value;
         };
         // Mono arco files have 0.14 RMS, the normalized model about 0.707.
-        // Leave a little harmonic core under the real stroke for definition.
-        set(model, useSample ? .245 : 1);
-        if (arco) set(arco, useSample ? 4.87 : 0);
+        // Only the comparison preset mixes the oscillator with the recording.
+        set(model, useSample ? (legacy ? .245 : 0) : 1);
+        if (arco) set(arco, useSample ? (legacy ? 4.87 : 4.55) : 0);
         set(vibratoDepth, finger ? 1 : 0);
       };
       expression(false);
       blend.connect(color);
-      blend.connect(reflected).connect(gain(-.22)).connect(color);
+      blend.connect(reflected).connect(gain(natural ? -.065 : -.22)).connect(color);
       const ribbon = filter('highshelf', 3350, 1);
       color.connect(ribbon).connect(body).connect(env);
       const update = live => {
@@ -265,17 +289,17 @@ export function createSound(ctx) {
         };
         const near = 1 - unit((distance - 10) / 40), load = Math.sqrt(pressure / 2);
         set(reflected.delayTime, Math.min(.009, distance / (length * hz)));
-        set(color.frequency, Math.min(.44 * rate, hz + (1250 + 4400 * near + 3400 * load) * (.64 + .48 * v)));
+        set(color.frequency, Math.min(.44 * rate, hz + (natural ? 4250 : 0) + (1250 + 4400 * near + 3400 * load) * (.64 + .48 * v)));
         // Narrower hair contact favours higher partials. The speed affects
         // drive and the share of friction noise without changing pitch.
         set(ribbon.gain, 7.4 * (Math.sin(tilt * Math.PI / 180) - .208));
         set(body.gain, (.59 + .72 * load) * Math.pow(speed / .3, .36));
         set(hiss.frequency, Math.min(.42 * rate, 1650 + 1850 * near + 510 * load));
-        set(hair.gain, (.45 + .7 * pressure + .29 * near) * (.8 + .2 * drag) * (.74 + .26 * Math.sqrt(speed / .3)));
+        set(hair.gain, (natural ? .16 : 1) * (.45 + .7 * pressure + .29 * near) * (.8 + .2 * drag) * (.74 + .26 * Math.sqrt(speed / .3)));
       };
       update(false);
       strokes.set(voice, {bow: update, expression});
-      color.detune.setValueAtTime(-1150, t);
+      color.detune.setValueAtTime(natural ? -110 : -1150, t);
       color.detune.linearRampToValueAtTime(180, t + attack);
       color.detune.linearRampToValueAtTime(-240, end);
       voice.detune.setValueAtTime(-5 - 4 * variation, t);
