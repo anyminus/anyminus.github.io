@@ -394,8 +394,9 @@ function useVideoKaraokeController(props:Props){
     if(controller.signal.aborted){abort();return}
     try{native!.downloadFile!({url:media,file_name:file.name},ok=>{cleanup();resolve(typeof ok==='boolean'?ok:null)})}catch(e){cleanup();reject(e)}
    });
+   if(current())enqueueJourney(accepted===true?'video_download_accepted':accepted===false?'video_download_cancel':'video_download_unknown',String(props.trackId));
    if(current())setShareHint(trUi(accepted===true?'Запрошено скачивание видео. Проверьте папку загрузок.':accepted===false?'Скачивание отменено.':'Не удалось подтвердить скачивание видео. Повторите попытку.'));
-  }catch{if(mounted.current&&videoShareAbort.current===controller&&latest.current.accountToken===token)setShareHint(trUi(controller.signal.aborted&&controller.signal.reason?.name!=='TimeoutError'?'Скачивание отменено.':'Не удалось подготовить скачивание. Оригинал остаётся в приложении.'))}
+  }catch{if(mounted.current&&videoShareAbort.current===controller&&shareAttempt.current===attempt&&latest.current.accountToken===token){enqueueJourney(controller.signal.aborted&&controller.signal.reason?.name!=='TimeoutError'?'video_download_cancel':'video_download_error',String(props.trackId));setShareHint(trUi(controller.signal.aborted&&controller.signal.reason?.name!=='TimeoutError'?'Скачивание отменено.':'Не удалось подготовить скачивание. Оригинал остаётся в приложении.'))}}
   finally{clearTimeout(timer);if(videoShareAbort.current===controller){videoShareAbort.current=null;shareBusy.current=false;if(mounted.current){setSharing(false);setDownloadBusy(false)}}}
  }
  async function saveLocalFile(file:File){
@@ -404,14 +405,20 @@ function useVideoKaraokeController(props:Props){
   // Never substitute the desktop share menu for Save, or upload without consent.
   const picker=(window as Window&{showSaveFilePicker?:(options:{suggestedName:string})=>Promise<{createWritable:()=>Promise<{write:(data:File)=>Promise<void>;close:()=>Promise<void>}>}>}).showSaveFilePicker;
   const desktop=desktopRecording(props.telegramMode);
+  const account=props.accountToken,trackId=String(props.trackId);
+  const recordSave=(kind:Parameters<typeof enqueueJourney>[0])=>{
+   if(file===result?.file&&mounted.current&&latest.current.accountToken===account)enqueueJourney(kind,trackId);
+  };
+  recordSave('video_save_request');
   if(desktop&&(!picker||window.top!==window.self)){offerDesktopDownload(file);return}
-  if(!picker&&!canShareFile(file)){setShareHint(trUi('Сохранение файлов недоступно в этой версии Telegram. Обновите Telegram и повторите.'));return;}
+  if(!picker&&!canShareFile(file)){recordSave('video_download_error');setShareHint(trUi('Сохранение файлов недоступно в этой версии Telegram. Обновите Telegram и повторите.'));return;}
   shareBusy.current=true;setSharing(true);setShareHint(desktop?'':trUi('Выберите «Сохранить в Файлы» в системном меню.'));
   const attempt=++shareAttempt.current;
   try{
-   if(!desktop&&canShareFile(file)){await navigator.share({files:[file]});}
-   else if(picker){const handle=await picker.call(window,{suggestedName:file.name});const writable=await handle.createWritable();await writable.write(file);await writable.close();}
-  }catch(e){if(mounted.current&&shareAttempt.current===attempt&&!(e instanceof DOMException&&e.name==='AbortError')){if(desktop)offerDesktopDownload(file);else setShareHint(trUi('Не удалось открыть сохранение файла. Повторите попытку.'));}}
+   if(!desktop&&canShareFile(file)){await navigator.share({files:[file]});if(shareAttempt.current===attempt)recordSave('video_save_handoff');}
+   else if(picker){const handle=await picker.call(window,{suggestedName:file.name});const writable=await handle.createWritable();await writable.write(file);await writable.close();if(shareAttempt.current===attempt)recordSave('video_saved');}
+  }catch(e){if(shareAttempt.current===attempt){if(e instanceof DOMException&&e.name==='AbortError')recordSave('video_download_cancel');else if(!desktop)recordSave('video_download_error');}
+   if(mounted.current&&shareAttempt.current===attempt&&!(e instanceof DOMException&&e.name==='AbortError')){if(desktop)offerDesktopDownload(file);else setShareHint(trUi('Не удалось открыть сохранение файла. Повторите попытку.'));}}
   finally{if(mounted.current&&shareAttempt.current===attempt){restoreAfterFileSheet();shareBusy.current=false;setSharing(false);}}
  }
  async function sharePreparedVideo(){
@@ -420,6 +427,7 @@ function useVideoKaraokeController(props:Props){
   if(!token||!native||!supportsPreparedShare(native)){setShareHint(trUi('Для отправки видео войдите в Telegram. Оригинал можно сохранить.'));return}
   const controller=new AbortController();videoShareAbort.current=controller;const attempt=++shareAttempt.current;
   const current=()=>mounted.current&&videoShareAbort.current===controller&&shareAttempt.current===attempt&&!controller.signal.aborted&&latest.current.accountToken===token;
+  enqueueJourney('video_telegram_request',String(trackId));
   shareBusy.current=true;setSharing(true);setVideoShareBusy(true);setSocialTarget(null);setShareHint(trUi('Готовим видео для отправки…'));previewResult.current?.pause();resultThumb.current?.pause();pauseStems();
   const timer=window.setTimeout(()=>controller.abort(new DOMException('Timeout','TimeoutError')),300000);
   let stage:'compress'|'upload'|'dialog'='compress';
@@ -444,9 +452,11 @@ function useVideoKaraokeController(props:Props){
     try{sdk!.shareMessage!(prepared.messageId!,(ok)=>{cleanup();resolve(typeof ok==='boolean'?ok:null)})}catch(e){cleanup();reject(e)}
    });
    if(!current())return;
+   enqueueJourney(sent===true?'video_telegram_sent':sent===false?'video_telegram_cancel':'video_telegram_unknown',String(trackId));
    if(sent!==null){setShareHint(trUi(sent?'Видео отправлено.':'Отправка отменена. Оригинал сохранён.'));void api.shareResult(prepared.code,sent?'sent':'failed',token,controller.signal).catch(()=>{})}
    else setShareHint(trUi('Не удалось подтвердить отправку. Оригинал сохранён.'));
-  }catch(cause){if(mounted.current&&videoShareAbort.current===controller&&latest.current.accountToken===token){
+  }catch(cause){if(mounted.current&&videoShareAbort.current===controller&&shareAttempt.current===attempt&&latest.current.accountToken===token){
+   enqueueJourney(controller.signal.aborted&&controller.signal.reason?.name!=='TimeoutError'?'video_telegram_cancel':'video_telegram_error',String(trackId));
    if(controller.signal.aborted&&controller.signal.reason?.name!=='TimeoutError')setShareHint(trUi('Отправка отменена. Оригинал сохранён.'));
    else{
     const err=cause as {status?:number;apiCode?:string}|null;

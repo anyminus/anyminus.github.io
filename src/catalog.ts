@@ -1,3 +1,4 @@
+import {searchIdForSession} from './activityContext.mjs';
 import {isRadioCursor} from './readyRadio.mjs';
 import {t as trUi} from './i18n.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
@@ -27,7 +28,7 @@ export async function readReadyKaraokeFallback(signal:AbortSignal):Promise<LiveT
 }
 const deferredFormats=new Map<string,{format:'LRC'|'TEXT'|'NONE';expires:number}>();
 export async function enrichDeferredSearch(tracks:LiveTrack[],signal:AbortSignal,getToken:()=>string|null|undefined,publish:(id:string,format:'LRC'|'TEXT'|'NONE')=>void,collection=false){
- const candidates=tracks.filter(t=>!t.pairOperationId&&!t.providerLyricsFormat);
+ const candidates=tracks.filter(t=>t.playbackBlockedReason!=='non_music'&&!t.pairOperationId&&!t.providerLyricsFormat);
  const pending=collection?candidates:candidates.slice(0,15);
  if(!pending.length||signal.aborted)return !signal.aborted;
  // Collections use the route lifetime, not the short search enrichment budget.
@@ -48,7 +49,7 @@ export async function enrichDeferredSearch(tracks:LiveTrack[],signal:AbortSignal
       const meta=await getMetadata(t.providerTrackId,token,AbortSignal.any([deadline,AbortSignal.timeout(28000)]));
       if(deadline.aborted)break;
       failures=0;
-      if(meta?.providerTrackId!==t.providerTrackId)break;
+      if(meta?.providerTrackId!==t.providerTrackId||meta.playbackBlockedReason==='non_music'||meta.metadataStatus==='non_music')break;
       const format=providerLyricsHint(meta);
       if(format!=='LRC'&&format!=='TEXT'&&format!=='NONE')break;
       if(deferredFormats.size>=500)deferredFormats.delete(deferredFormats.keys().next().value!);
@@ -72,6 +73,7 @@ export function isTrackId(id:unknown):id is string{return typeof id==='string'&&
 export function useCatalog(query:string|null,artist:string|null=null,authorId?:string,onSearchRequest?:(query:string)=>void,getTelegramToken?:()=>string|null){
  const [items,setItems]=useState<LiveTrack[]>([]),[cursor,setCursor]=useState<string|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(query===null&&artist===null),[retry,setRetry]=useState(0);
  const [artists,setArtists]=useState<ArtistCredit[]>([]);
+ const [searchReceipt,setSearchReceipt]=useState<{id:string;query:string;token:string}|null>(null);
  const [catalogOnly,setCatalogOnly]=useState(false);
  const [paging,setPaging]=useState(false);
  const ctrl=useRef<AbortController|null>(null);
@@ -121,7 +123,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
  }
  useEffect(()=>{
   const c=new AbortController();ctrl.current=c;moreBusy.current=false;setPaging(false);
-  seenHomeCursors.current.clear();setArtists([]);setCatalogOnly(false);setError('');
+  seenHomeCursors.current.clear();setArtists([]);setSearchReceipt(null);setCatalogOnly(false);setError('');
   const saved=artistSnapshot.current;
   if(artist!==null&&saved?.key===artistKey&&Date.now()-saved.at<60000){
    setItems(saved.items);setCursor(null);setLoading(false);
@@ -144,14 +146,18 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
     if(artist!==null){await loadArtist(c.signal);return}
     if(query!==null)onSearchRequest?.(query);
     const report=(message:string)=>{if(!c.signal.aborted){setLoading(false);setError(trUi(message))}};
+    const searchToken=query!==null?getTelegramToken?.()??null:null;
     const r=query===null?await readHomeWithReconnect(local=>api.catalog(null,local,seed,homePageSize),{
      signal:c.signal,retryable:e=>transient(e)||(e instanceof ApiError&&e.status===429)||e instanceof TypeError,
      timeoutError:()=>new ApiError(408,0,'/demo/catalog'),offlineError:()=>new ApiError(0,0,'/demo/catalog'),
      onSlow:()=>report('Загрузка занимает больше времени. Проверяем соединение…'),
      onWaiting:e=>report((e instanceof ApiError&&e.networkState==='offline')||(!(e instanceof ApiError)||e.networkState==='unknown')&&navigator.onLine===false?'Похоже, интернет недоступен. Продолжаем попытки…':'Не удалось загрузить каталог. Продолжаем попытки…')
-    }):await boundedRead(local=>api.search(query,local,getTelegramToken?.()??undefined),c.signal,12000,'/demo/search',true);
+    }):await boundedRead(local=>api.search(query,local,searchToken??undefined),c.signal,12000,'/demo/search',true);
     if(c.signal.aborted)return;
     setError('');
+    const lookup=(r as {searchId?:unknown}).searchId;
+    // Bind the search receipt to the exact account and query; never carry a former account's receipt across login changes.
+    setSearchReceipt(query!==null&&searchToken&&searchToken===getTelegramToken?.()&&typeof lookup==='string'?{id:lookup,query,token:searchToken}:null);
     setCatalogOnly(query!==null&&r.catalogOnly===true);
    const tracks=normalizeTracks(r,query===null,true) as LiveTrack[];
     const next=home&&isTrackId(r.nextCursor)?r.nextCursor:null;
@@ -202,7 +208,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
   return()=>{cancel();document.removeEventListener('visibilitychange',schedule)};
  },[query,artist,cursor,loading,error,loadMore]);
  const warmup=!!(query===null&&artist===null&&cursor&&homeSnapshot.current&&homeSnapshot.current.pages<3&&!homeSnapshot.current.prefetchStopped);
- return {items,artists,catalogOnly,cursor,error,loading,paging,warmup,retry:()=>{if(query===null&&artist===null){if(cursor&&homeSnapshot.current){void more();return}homeSnapshot.current=null}setRetry(v=>v+1)},more};
+ return {items,artists,getSearchId:()=>searchIdForSession(searchReceipt,query,getTelegramToken?.()),catalogOnly,cursor,error,loading,paging,warmup,retry:()=>{if(query===null&&artist===null){if(cursor&&homeSnapshot.current){void more();return}homeSnapshot.current=null}setRetry(v=>v+1)},more};
 }
 function transient(e:unknown){return e instanceof ApiError&&(e.status===0||e.status===408||[500,502,503,504].includes(e.status))}
 function delay(ms:number,signal:AbortSignal){return new Promise<void>((resolve,reject)=>{if(signal.aborted){reject(signal.reason);return}const abort=()=>{clearTimeout(timer);reject(signal.reason)};const timer=window.setTimeout(()=>{signal.removeEventListener('abort',abort);resolve()},ms);signal.addEventListener('abort',abort,{once:true})})}
