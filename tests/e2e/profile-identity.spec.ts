@@ -91,7 +91,7 @@ test('two isolated browser contexts share identity and do not overwrite untouche
  }finally{await Promise.all([a.close(),b.close()])}
 });
 
-test('profile hides invitation menu and keeps history removal hidden without changing consent',async({page})=>{
+test('profile hides invitation menu and can revoke existing analytics without enabling it',async({page})=>{
  await mockApi(page,'accepted');
  const writes:unknown[]=[];
  let enabled=true;
@@ -105,13 +105,15 @@ test('profile hides invitation menu and keeps history removal hidden without cha
  await page.goto('/#/profile');
  const revoke=page.getByRole('button',{name:'Отключить и удалить историю аналитики',exact:true});
  const menu=page.getByRole('button',{name:'Конфиденциальность и приглашения',exact:true});
- await expect(page.locator('.profile-card h2')).toHaveText('Test Telegram');
- await expect(revoke).toHaveCount(0);
+ await expect(revoke).toBeVisible();
  await expect(menu).toHaveCount(0);
  expect(writes).toEqual([]);
+ await revoke.click();
+ await expect(revoke).toHaveCount(0);
+ expect(writes).toEqual([{enabled:false}]);
  await page.reload();
  await expect(page.locator('.profile-card h2')).toHaveText('Test Telegram');
  await expect(menu).toHaveCount(0);
  await expect(revoke).toHaveCount(0);
- expect(writes).toEqual([]);
+ expect(writes).toEqual([{enabled:false}]);
 });
