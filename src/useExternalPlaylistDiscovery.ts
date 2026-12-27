@@ -6,7 +6,7 @@ export type ExternalPlaylistCandidate={id:string;title:string;ticket:string;cove
 export type VerifiedExternalPlaylist=ExternalPlaylistCandidate&{musicCount?:number};
 export type ExternalPlaylistRow=ExternalPlaylistCandidate;
 type Snapshot={key:string;rows:ExternalPlaylistRow[];phase:'loading'|'ready'|'unavailable'};
-const MAX_SEARCH_RETRY_MS=30_000, MIN_SEARCH_RETRY_MS=3_000;
+const MAX_SEARCH_RETRY_MS=4_000, MIN_SEARCH_RETRY_MS=3_000;
 const GET_TTL=40000;
 const CACHE_LIMIT=8;
 const queryKey=(query:string|null)=>{
@@ -65,7 +65,7 @@ export function useExternalPlaylistDiscovery(query:string|null){
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
  const [retryVersion,setRetryVersion]=useState(0);
  const [resumeVersion,setResumeVersion]=useState(0);
- const searchCooldownUntil=useRef(0);
+
  const cache=useRef(new Map<string,{until:number;rows:ExternalPlaylistRow[]}>());
  useEffect(()=>{
   let hidden=document.hidden;
@@ -102,9 +102,11 @@ export function useExternalPlaylistDiscovery(query:string|null){
     publish('loading');
     const path='/demo/playlists/external/search?'+new URLSearchParams({q:key}).toString();
     let found=false;
+    // Retry-After belongs to this query. Changing the term aborts its timer.
+    let retryAt=0;
     await delay(200,signal);
     for(let attempt=0;attempt<2&&!signal.aborted;attempt++){
-     const remaining=searchCooldownUntil.current-Date.now();
+     const remaining=retryAt-Date.now();
      if(remaining>MAX_SEARCH_RETRY_MS)break;
      if(remaining>0)await delay(remaining,signal);
      if(signal.aborted)return;
@@ -121,10 +123,10 @@ export function useExternalPlaylistDiscovery(query:string|null){
       }
       if(![429,502,503,504].includes(response.status))break;
       const retry=externalRetryAfter(response.headers.get('retry-after'));
-      searchCooldownUntil.current=Date.now()+Math.max(MIN_SEARCH_RETRY_MS,retry);
+      retryAt=Date.now()+Math.max(MIN_SEARCH_RETRY_MS,retry);
      }catch{
       if(signal.aborted)return;
-      searchCooldownUntil.current=Date.now()+MIN_SEARCH_RETRY_MS;
+      retryAt=Date.now()+MIN_SEARCH_RETRY_MS;
      }
     }
     if(!found){publish('unavailable');return;}

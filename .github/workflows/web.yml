@@ -49,3 +49,11 @@ jobs:
           GITHUB_RUN_NUMBER=$((2000 + GITHUB_RUN_NUMBER)) npm run test:e2e -- --grep-invert "$video" --fully-parallel --workers=2 --shard="$SHARD/4" --output=test-results/regular || status=$?
           GITHUB_RUN_NUMBER=$((2000 + GITHUB_RUN_NUMBER)) npm run test:e2e -- --grep "$video" --fully-parallel --workers=1 --shard="$SHARD/4" --output=test-results/video || status=$?
           exit "$status"
+      - name: Retain verified web output for the app candidate
+        if: github.event_name == 'push' && matrix.suite == 'unit'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: miniapp-web
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
