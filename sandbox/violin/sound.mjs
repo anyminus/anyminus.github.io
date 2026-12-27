@@ -1,8 +1,9 @@
-import {bowedString} from './bow.mjs?v=7';
+import {bowedString} from './bow.mjs?v=9';
 import {partials,contours} from './timbre.mjs';
 import {roomResponse,stereoPair} from './room.mjs?v=7';
 import {hallResponse,hallBands,hallProfile,hallTrim} from './hall.mjs?v=8';
-import {createGrand} from './grand.mjs';
+import {createGrand} from './grand.mjs?v=9';
+import {openStrings,phrasing} from './piano-physics.mjs?v=9';
 
 // Relative harmonic magnitudes measured on four isolated, manually bowed
 // open strings at https://www.tsingular.ru/portfolio/violin/.
@@ -41,7 +42,8 @@ export function createSound(ctx) {
   let brilliance=.58,matched=false,recital=false,concertHall;
   let physical = false, legacy = false, studio = true, mic = spaces.hall, volume = .9, vibrato = true;
   const hasSamples = () => samples.size === roots.length;
-  const ready = typeof ctx.decodeAudioData !== 'function' || typeof fetch !== 'function'
+  let ready;
+  const loadViolin = () => ready ??= typeof ctx.decodeAudioData !== 'function' || typeof fetch !== 'function'
     ? Promise.resolve(false)
     : Promise.allSettled(roots.map(async ([root]) => {
         const r = await fetch(new URL('./arco/' + root + '.wav', import.meta.url));
@@ -51,7 +53,19 @@ export function createSound(ctx) {
       })).then(hasSamples);
   let pressure = .7, distance = 30, speed = .3, tilt = 12;
   let levels = {violin: .9, piano: .32, room: .3}, varnish = true, session;
-  const grand = createGrand(ctx, () => session.piano.input, play);
+  let pianoMode='old', pedal=.64, resonance=.58, register;
+  const resonanceLevel=()=>pedal*resonance*.91;
+  function setPiano(mode='grand',depth=.64,ring=.58){
+    pianoMode=['grand','physical'].includes(mode)?mode:'old';
+    pedal=unit(depth);resonance=unit(ring);
+    session?.piano.strings?.gain.setTargetAtTime(resonanceLevel(),ctx.currentTime,.018);
+  }
+  const pianoSources=new Set();
+  function playKey(source,start,end,offset){
+    pianoSources.add(source);
+    play(source,start,end,offset);
+  }
+  const grand = createGrand(ctx, () => session.piano.input, playKey);
   const gain = value => {
     const node = ctx.createGain();
     node.gain.value = value;
@@ -119,10 +133,13 @@ export function createSound(ctx) {
     const input = gain(1), mix = gain(levels[part]), wet = gain(levels.room);
     const reverb = ctx.createConvolver();
     reverb.normalize = false;
-    const soloHall=recital && part==='violin';
-    reverb.buffer = soloHall ? (concertHall ??= hallResponse(ctx)) : legacy ? impulse : rooms[part];
+    const rich=part==='piano' && pianoMode!=='old';
+    const soloHall=(recital||physical) && part==='violin';
+    reverb.buffer = soloHall || rich ? (concertHall ??= hallResponse(ctx)) : legacy ? impulse : rooms[part];
     if(soloHall) wet.gain.value=roomSend(levels.room);
+    if(rich) wet.gain.value=levels.room*1.16;
     const direct = gain(1), modes = [];
+    let strings;
     if (part === 'violin') {
       // Approximate body modes, not a physical solver. Tsingular violin, Data tab.
       const response = gain(.16);
@@ -134,7 +151,34 @@ export function createSound(ctx) {
       response.connect(direct);
       const bridge = filter('peaking', 2640, 1.05);
       bridge.gain.value = 1.7;
-      input.connect(bridge).connect(direct);
+      if(physical){
+        const edge=filter('peaking',3860,1.3);
+        edge.gain.value=6;
+        input.connect(bridge).connect(edge).connect(direct);
+      }else input.connect(bridge).connect(direct);
+    } else if(rich){
+      const highpass=filter('highpass',34,-3), bass=filter('lowshelf',145,1);
+      const body=filter('peaking',320,.95),presence=filter('peaking',1650,.73);
+      const lid=filter('highshelf',3200,1);
+      bass.gain.value=1.4;
+      body.gain.value=-1.45;
+      presence.gain.value=2.3;
+      lid.gain.value=3.1;
+      // The dry synthetic bridge has no recorded body radiation. Couple it
+      // to short, lossy board modes. The C5 samples already include theirs.
+      if(pianoMode==='physical'){
+        const board=gain(.41);
+        for(const [freq,q] of [[91,15],[133,18],[213,25],[317,18],[472,22],[743,13],[1170,11],[2180,7]]){
+          input.connect(filter('bandpass',freq,q)).connect(board);
+        }
+        board.connect(highpass);
+      }
+      input.connect(highpass).connect(bass).connect(body).connect(presence).connect(lid).connect(direct);
+      const resonator=ctx.createConvolver();
+      resonator.normalize=false;
+      resonator.buffer=register??=openStrings(ctx);
+      strings=gain(resonanceLevel());
+      lid.connect(resonator).connect(strings).connect(direct);
     } else if (legacy) input.connect(direct);
     else {
       const clarity = filter('highshelf', 2200, 1);
@@ -144,7 +188,7 @@ export function createSound(ctx) {
     const amount = gain(mic.room);
     let centre, sides;
     if(matched && part==='violin'){
-      const spread=width*mic.room*(recital ? .91 : 1);
+      const spread=width*mic.room*(recital ? .91 : physical ? .87 : 1);
       centre=gain(Math.sqrt(1-spread*spread));
       sides=gain(spread);
       const stereo=ctx.createConvolver();
@@ -152,7 +196,7 @@ export function createSound(ctx) {
       stereo.buffer=pair;
       direct.connect(centre).connect(mix);
       direct.connect(stereo).connect(sides).connect(mix);
-    }else if (!legacy && ctx.createStereoPanner) {
+    }else if (!rich && !legacy && ctx.createStereoPanner) {
       const pan = ctx.createStereoPanner();
       pan.pan.value = part === 'violin' ? -.115 : .105;
       direct.connect(pan).connect(mix);
@@ -170,7 +214,7 @@ export function createSound(ctx) {
         taps.push({i,delay:d,level});
       }
     }
-    return {input, mix, wet, modes, amount, taps, centre, sides};
+    return {input, mix, wet, modes, amount, taps, centre, sides, strings};
   }
   // Three finite repeats avoid feedback loops persisting after a seek.
   let echo=.1, delay=.132, repeats=.34;
@@ -188,13 +232,17 @@ export function createSound(ctx) {
     width=Math.min(.96,unit(value));
     const bus=session?.violin;
     if(!bus?.sides)return;
-    const spread=width*mic.room*(recital ? .91 : 1);
+    const spread=width*mic.room*(recital ? .91 : physical ? .87 : 1);
     bus.sides.gain.setTargetAtTime(spread,ctx.currentTime,.018);
     bus.centre.gain.setTargetAtTime(Math.sqrt(1-spread*spread),ctx.currentTime,.018);
   }
   function setAir(value=.58){
     brilliance=unit(value);
     if(session)session.airBand.gain.setTargetAtTime(matched?brilliance*6:0,ctx.currentTime,.018);
+  }
+  function prepare(){
+    if(recital || physical || pianoMode!=='old')concertHall??=hallResponse(ctx);
+    if(pianoMode!=='old')register??=openStrings(ctx);
   }
   function open() {
     const output = gain(1);
@@ -245,7 +293,8 @@ export function createSound(ctx) {
     if (!session) return;
     for (const part of ['violin', 'piano']) {
       session[part].mix.gain.setTargetAtTime(levels[part], ctx.currentTime, .006);
-      const send = recital && part==='violin' ? roomSend(levels.room) : levels.room;
+      const send = part==='violin' && (recital||physical) ? roomSend(levels.room)
+        : part==='piano' && pianoMode!=='old' ? levels.room*1.16 : levels.room;
       session[part].wet.gain.setTargetAtTime(send, ctx.currentTime, .009);
     }
   }
@@ -257,7 +306,7 @@ export function createSound(ctx) {
   }
   function play(source, start, end, offset) {
     active.set(source, start);
-    source.onended = () => { active.delete(source); strokes.delete(source); source.disconnect(); };
+    source.onended = () => { active.delete(source); pianoSources.delete(source); strokes.delete(source); source.disconnect(); };
     if (offset == null) source.start(start);
     else source.start(start, offset);
     source.stop(end);
@@ -274,13 +323,18 @@ export function createSound(ctx) {
     tilt = angle;
     for (const stroke of strokes.values()) stroke.bow(true);
   }
-  function schedule(part, midi, when, duration, velocity = .75, openMidi, offset = 0) {
+  function schedule(part, midi, when, duration, velocity = .75, openMidi, offset = 0, motion) {
     if (duration <= 0 || velocity <= 0) return;
     if(session?.released)stop();
     session ??= open();
     const hz = 440 * 2 ** ((midi - 69) / 12), v = unit(velocity);
     const t = Math.max(ctx.currentTime, when), end = t + duration;
-    if (part === 'piano' && grand.note({midi, velocity:v}, t, duration, offset)) return;
+    if(part==='piano'){
+      if(when+duration<=ctx.currentTime)return;
+      if(grand.note({midi,velocity:v,mode:pianoMode,pedal,motion},when,duration,offset))return;
+      // Do not retrigger a synthetic attack on a silent, expired key.
+      if(offset+t-when>.005)return;
+    }
     const env = gain(0), a = env.gain, out = session[part].input;
     env.connect(out);
     a.setValueAtTime(0, t);
@@ -295,7 +349,7 @@ export function createSound(ctx) {
         }
         stage.connect(dest);
       }
-      const target=recital ? hallProfile(midi) : bowed(midi);
+      const target=recital||physical ? hallProfile(midi) : bowed(midi);
       const voice = physical ? ctx.createBufferSource() : ctx.createOscillator(), lfo = ctx.createOscillator();
       const base = openMidi ?? strings.findLast(n => n <= midi) ?? 55;
       const length = 328 * 2 ** ((base - midi) / 12);
@@ -303,8 +357,16 @@ export function createSound(ctx) {
         const buffer=ctx.createBuffer(1,Math.ceil(rate*Math.min(duration+.12,2.4)),rate);
         bowedString(buffer.getChannelData(0),rate,hz,distance/length,pressure,speed,
           impedance[strings.indexOf(base)]??.199,tilt,base!==midi);
+        if(duration>2.25){
+          const x=buffer.getChannelData(0),start=Math.round(.8*rate);
+          const finish=start+Math.round(Math.round(hz)*rate/hz),fade=Math.round(.024*rate);
+          for(let i=0;i<fade;i++){
+            const w=.5-.5*Math.cos(Math.PI*i/(fade-1));
+            x[finish-fade+i]=(1-w)*x[finish-fade+i]+w*x[start-fade+i];
+          }
+          voice.loop=true;voice.loopStart=start/rate;voice.loopEnd=finish/rate;
+        }
         voice.buffer=buffer;
-        if(duration>2.25){voice.loop=true;voice.loopStart=.8;voice.loopEnd=.8+Math.round(hz)/hz}
       }else{
         voice.setPeriodicWave(wave(recital ? 'hall'+midi : midi, target));
         voice.frequency.value=hz;
@@ -465,7 +527,7 @@ export function createSound(ctx) {
         voice.frequency.value = hz;
         voice.detune.value = cents;
         voice.connect(gain(.5)).connect(color);
-        play(voice, t, end + .22);
+        playKey(voice, t, end + .22);
       }
     }
   }
@@ -475,11 +537,11 @@ export function createSound(ctx) {
     if(!session)return;
     session.released=true;
     const t=ctx.currentTime;
-    for(const part of ['violin','piano']){
-      const param=session[part].input.gain;
-      param.setTargetAtTime(0,t,.016);
+    session.violin.input.gain.setTargetAtTime(0,t,.016);
+    for(const [source,start] of active){
+      if(start>=t)source.stop(t);
+      else if(!pianoSources.has(source))source.stop(t+.12);
     }
-    for(const [source,start] of active)source.stop(start>=t ? t : t+.12);
   }
   function stop() {
     if (!session) return;
@@ -488,9 +550,11 @@ export function createSound(ctx) {
     old.gain.linearRampToValueAtTime(0, cut);
     for (const [source, start] of active) source.stop(start >= now ? now : cut);
     active.clear();
+    pianoSources.clear();
     strokes.clear();
     session = null;
   }
-  return {setWidth, setAir, setEcho, setMix, setVarnish, setBow, setTone, setSpace, schedule, release, stop, ready, hasSamples,
-    grandReady: grand.ready, grandCount: grand.count};
+  return {prepare,setPiano,phrasing,setWidth, setAir, setEcho, setMix, setVarnish, setBow, setTone, setSpace, schedule, release, stop, hasSamples,
+    get ready(){return loadViolin()},
+    get grandReady(){return grand.ready}, grandCount: grand.count};
 }
