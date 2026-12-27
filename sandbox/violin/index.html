@@ -6,13 +6,13 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Скрипка и «Фраер» · AnyMinus</title>
-<meta name="description" content="Струны скрипки колеблются по законам физики. Ты не колеблись — пой Михаила Круга в караоке!">
+<meta name="description" content="Оригинал — Михаил Малышев (Tsingular). Скрипка играет Михаила Круга. С тебя — караоке!">
 <link rel="canonical" href="https://anyminus.github.io/sandbox/violin/">
 <meta property="og:locale" content="ru_RU">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AnyMinus">
 <meta property="og:title" content="Кто пустил «Фраера» в филармонию?">
-<meta property="og:description" content="Струны скрипки колеблются по законам физики. Ты не колеблись — пой Михаила Круга в караоке!">
+<meta property="og:description" content="Оригинал — Михаил Малышев (Tsingular). Скрипка играет Михаила Круга. С тебя — караоке!">
 <meta property="og:url" content="https://anyminus.github.io/sandbox/violin/">
 <meta property="og:image" content="https://anyminus.github.io/sandbox/violin/fraer-violin-v1.jpg">
 <meta property="og:image:secure_url" content="https://anyminus.github.io/sandbox/violin/fraer-violin-v1.jpg">
@@ -22,15 +22,14 @@
 <meta property="og:image:alt" content="«Фраер» для скрипки и караоке. Робот ведёт смычком по струнам рядом с вокальным микрофоном.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Кто пустил «Фраера» в филармонию?">
-<meta name="twitter:description" content="Струны скрипки колеблются по законам физики. Ты не колеблись — пой Михаила Круга в караоке!">
+<meta name="twitter:description" content="Оригинал — Михаил Малышев (Tsingular). Скрипка играет Михаила Круга. С тебя — караоке!">
 <meta name="twitter:image" content="https://anyminus.github.io/sandbox/violin/fraer-violin-v1.jpg">
 <meta name="twitter:image:alt" content="«Фраер» для скрипки и караоке. Робот ведёт смычком по струнам рядом с вокальным микрофоном.">
-<link rel="stylesheet" href="style.css?v=karaoke2">
+<link rel="stylesheet" href="style.css?v=studio1">
 </head>
 <body>
-<div class="floor"></div>
 <main>
-  <canvas id="gl" aria-label="Скрипка. Поверните инструмент перетаскиванием, измените масштаб колесом мыши."></canvas>
+  <canvas id="gl" aria-label="Скрипка. Поверните инструмент перетаскиванием, измените масштаб двумя пальцами или колесом мыши. Двойное нажатие сбрасывает ракурс."></canvas>
   <header><h1 id="title">Скрипка и «Фраер»</h1>
     <p id="byline">Михаил Круг · Скрипка и фортепиано</p>
     <a class="credit" href="https://www.tsingular.ru/portfolio/violin/" target="_blank" rel="noopener noreferrer">Идея и великолепная реализация оригинала —<br><b>Михаил Малышев, Tsingular ↗</b></a>
@@ -101,7 +100,7 @@
     <dl><dt>Ель, верх</dt><dd>400 кг/м³</dd><dt>Жёсткость</dt><dd>11,5 / 0,85 ГПа</dd>
     <dt>Клён, низ</dt><dd>600 кг/м³</dd><dt>Жёсткость</dt><dd>11,0 / 1,75 ГПа</dd><dt>Объём воздуха</dt><dd>2,06 л</dd>
     <dt>A0</dt><dd>251 Гц</dd><dt>CBR</dt><dd>385 Гц</dd><dt>B1−</dt><dd>448 Гц</dd><dt>B1+</dt><dd>540 Гц</dd></dl>
-    <p>Параметры древесины приведены для справки. Для колебаний струны используем 12 мод. Тембр скрипки синтезирован по спектрам отдельных нот <a href="https://github.com/sgossner/VSCO-2-CE">VSCO 2 CE</a> (CC0). Геометрия, движения и звук приближённые.</p>
+    <p>Нажим меняет атаку и шум смычка. Положение смычка и рабочая длина струны задают задержку отражения от подставки. Параметры древесины приведены для справки. Для колебаний струны используем 12 мод. Тембр скрипки синтезирован по спектрам отдельных нот <a href="https://github.com/sgossner/VSCO-2-CE">VSCO 2 CE</a> (CC0). Геометрия, движения и звук приближённые.</p>
     <p>На создание этой версии нас вдохновила <a href="https://www.tsingular.ru/portfolio/violin/" target="_blank" rel="noopener noreferrer">«Скрипка и Маленькая ночная серенада» Михаила Малышева (Tsingular)</a>. В AnyMinus мы создали собственную 3D-сцену и синтезатор, перенесли вокальную мелодию «Фраера» на скрипку и добавили партию фортепиано.</p>
   </section>
 </aside>
@@ -113,6 +112,6 @@
   <button id="mute" aria-pressed="true">Фортепиано</button>
   <button id="more" aria-controls="panel" aria-expanded="true">Параметры</button>
 </footer>
-<script type="module" src="app.mjs?v=karaoke1"></script>
+<script type="module" src="app.mjs?v=studio1"></script>
 </body>
 </html>
