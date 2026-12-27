@@ -67,10 +67,17 @@ test('leaving search resets the field and results even after scrolling',async({p
 });
 
 
-test('opening a song clears the query but preserves submitted search history',async({page})=>{
+test('back from a song restores the same results without another search',async({page})=>{
  await mockApi(page);await page.goto('/#/search');const input=page.getByRole('textbox',{name:'Поиск песни'});
- await input.fill('Test song');await page.getByRole('button',{name:'Test song two',exact:true}).click();await expect(page).toHaveURL(/#\/track\/102$/);
- await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(input).toHaveValue('');await expect(page.locator('.track-row')).toHaveCount(0);
+ let searches=0;page.on('request',r=>{if(new URL(r.url()).pathname==='/demo/search')searches++});
+ await input.fill('Test song');
+ const rows=page.locator('.track-row');
+ await expect(page.getByRole('button',{name:'Test song two',exact:true})).toBeVisible();
+ const titles=await rows.allTextContents();
+await page.getByRole('button',{name:'Test song two',exact:true}).click();await expect(page).toHaveURL(/#\/track\/102$/);
+ await page.getByRole('button',{name:'Назад',exact:true}).click();
+ await expect(input).toHaveValue('Test song');await expect(rows).toHaveText(titles);
+ await page.getByRole('button',{name:'Очистить',exact:true}).click();expect(searches).toBe(1);
  await page.getByRole('region',{name:'История поиска'}).getByRole('button',{name:'Test song',exact:true}).click();await expect(input).toHaveValue('Test song');await expect(page.getByRole('button',{name:'Test song two',exact:true})).toBeVisible();
 });
 

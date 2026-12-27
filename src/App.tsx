@@ -143,8 +143,8 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  useEffect(()=>{if(route.page!=='settings')return;let live=true;void cacheStats().then(value=>{if(live)setStemCacheInfo(value)});return()=>{live=false}},[route.page]);
  async function emptyCache(){setCacheBusy(true);setCacheError(false);const ok=await clearStemCache();setStemCacheInfo(await cacheStats());setCacheError(!ok);setCacheBusy(false);}const searchInput=useRef<HTMLInputElement>(null);
  function focusSearch(){const input=searchInput.current;if(input){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length)}}
- // Search is transient to its page; keep submitted history and route ancestry independently.
- useLayoutEffect(()=>{if(route.page==='search')focusSearch();else setQuery('')},[route.page,setQuery]);
+
+
  const [storedSearchHistory,setSearchHistory]=useStored<string[]>('search-history-v1',[]);
  const searchHistory=normalizeSearchHistory(storedSearchHistory);
  const searchHistoryWriter=useRef(setSearchHistory);searchHistoryWriter.current=setSearchHistory;
@@ -279,6 +279,11 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const [editingFavorites,setEditingFavorites]=useState(false),[favoriteTab,setFavoriteTab]=useState<'songs'|'playlists'>('songs'),[playlistMode,setPlaylistMode]=useState(()=>{try{return sessionStorage.getItem('anyminus:playlist-mode')==='1'}catch{return false}});
  const [promotion,setPromotion]=useState<{placement:SharePlacement;trackId?:string;file?:File;navigation?:string;collection?:CollectionSharePreview}|null>(null);
  const [share,setShare]=useState<Entity|null>(null),[toast,setToast]=useState(''),[lookupError,setLookupError]=useState(''),[lookupRetry,setLookupRetry]=useState(0);const [navigation]=useState(()=>createTabHistory(location.hash,restoreNavigation&&telegram.mode!=='browser'?window.history.state?.anyminusNavigation??null:null));const tabHistory=useRef(navigation),backPreviews=useRef(createBackPreviews()),profileTaps=useRef({count:0,startedAt:0}),toastTimer=useRef(0);
+ const keepSearch=route.page==='search'||(navigation.active==='search'&&['track','player','prepare'].includes(route.page));
+ useLayoutEffect(()=>{
+  if(!keepSearch)setQuery('');
+  else if(route.page==='search'&&!query)focusSearch();
+ },[route.page,keepSearch,query,setQuery]);
  useEffect(()=>{if(share)enqueueJourney('share_open',share.type==='track'?String(share.id):null)},[share]);
  // A native WebView reload keeps its current history entry, not React refs.
  // Save only route hashes and ordinary-detail indices (no credentials, audio or profile data).
@@ -312,7 +317,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
   const previous=wasShortcutTrack.current;wasShortcutTrack.current=trackPage;
   setShortcutAfterExit(previous&&!trackPage);
  },[route.page,route.id,trackPage]);
- const catalog=useCatalog(route.page==='home'||route.page==='live'?null:route.page==='search'?query:'',route.page==='artist'?route.id:null,route.author_id,recordSearch,telegram.getToken);
+ const catalog=useCatalog(route.page==='home'||route.page==='live'?null:keepSearch?query:'',route.page==='artist'?route.id:null,route.author_id,recordSearch,telegram.getToken);
  const [artistTabs,setArtistTabs]=useStored<Record<string,'ready'|'popular'>>('artist-tabs-v1',{});
  const artistTabKey=JSON.stringify([route.author_id??null,route.id]);
  const artistTab=artistTabs?.[artistTabKey]==='ready'?'ready':'popular';
