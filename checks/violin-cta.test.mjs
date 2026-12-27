@@ -20,6 +20,7 @@ test('credit and large social preview are present before scripts run', async () 
   const tags = Object.fromEntries([...head.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]+)"/g)].map(m=>m.slice(1)));
   assert.ok(html.split('</header>')[0].includes('href="https://www.tsingular.ru/portfolio/violin/"'));
   assert.match(html.split('</header>')[0], /Михаил Малышев/);
+  assert.doesNotMatch(html.split('</header>')[0], /Песочница AnyMinus|href="\.\.\/"/);
   assert.equal(tags['og:url'],'https://anyminus.github.io/sandbox/violin/');
   assert.equal(tags['twitter:card'],'summary_large_image');
   for(const tag of ['title','description','image','image:alt']){
@@ -27,6 +28,7 @@ test('credit and large social preview are present before scripts run', async () 
     assert.equal(tags['twitter:'+tag],tags['og:'+tag]);
   }
   assert.match(tags['og:description'], /Михаила Круга.*караоке/);
+  assert.equal(tags.description, tags['og:description']);
   const file = 'fraer-violin-v1.jpg';
   assert.equal(tags['og:image'],tags['og:url']+file);
   assert.equal(tags['og:image:type'],'image/jpeg');

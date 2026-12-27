@@ -13,15 +13,13 @@ h2{font-size:30px;margin:2px 0 14px}
 p{color:#c5cbd4;margin:10px 0 14px}
 header p{font-size:16px;margin:8px 0 12px}
 a{color:#d4e2ff}
-.back,#bookmark{display:inline-block;text-decoration:none;padding:9px 13px;border:1px solid #ffffff24;border-radius:9px;background:#10161cbb;color:#eff3fb;pointer-events:auto}
-.back{font-size:13px}
-#bookmark{cursor:grab;background:#343d4a}
+#bookmark{display:inline-block;text-decoration:none;padding:9px 13px;border:1px solid #ffffff24;border-radius:9px;background:#343d4a;color:#eff3fb;pointer-events:auto;cursor:grab}
 #error{position:absolute;top:44%;left:10%;max-width:80%;background:#211016eb;border:1px solid #ff95a7;border-radius:12px;padding:14px}
 nav,aside,footer{background:var(--glass);backdrop-filter:blur(11px);border-radius:15px}
 nav,#tabs,#strings,footer{display:flex;gap:4px;align-items:center}
 nav{position:absolute;left:var(--space);bottom:0;max-width:calc(100% - 24px);overflow:auto;padding:4px;scrollbar-width:none}
 button,select{font:inherit;font-weight:550;cursor:pointer;padding:0 14px;border:0;border-radius:9px;color:#d3d9e3;background:#ffffff0e;min-height:42px;white-space:nowrap}
-button:hover,.back:hover{background:#ffffff24}
+button:hover{background:#ffffff24}
 button[aria-pressed=true],#more[aria-expanded=true]{color:#171a21;background:#ebeff6}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #ffbb65;outline-offset:-2px}
 nav button,#tabs button{background:transparent;color:#bdc5d0}
@@ -54,7 +52,7 @@ footer{position:absolute;bottom:var(--space);left:var(--space);right:var(--space
  :root{--space:10px;--dock:68px}
  main{right:0;bottom:calc(var(--dock) + 18px)}
  header{left:16px}aside{bottom:calc(var(--dock) + 18px);background:#10141af7;max-width:calc(100% - 20px)}
- header p{font-size:14px}.back{font-size:12px;padding:6px 9px}
+ header p{font-size:14px}
  nav{max-width:calc(100% - 20px)}nav button{padding:0 10px;font-size:13px}
  footer{gap:10px;padding:8px 10px}#play{height:46px;width:46px;padding:10px}
 }
@@ -64,7 +62,7 @@ footer{position:absolute;bottom:var(--space);left:var(--space);right:var(--space
  #play{grid-row:1/3}.track{grid-column:2/4}footer button{font-size:12px;min-height:34px}
  .track div{font-size:11px}h1{font-size:32px}nav{bottom:3px}#gl{top:6%;height:94%}
 }
-@media(max-height:500px){header p,.back{display:none}h1{font-size:24px}nav button{min-height:32px}nav{padding:2px}#gl{height:98%}}
+@media(max-height:500px){header p{display:none}h1{font-size:24px}nav button{min-height:32px}nav{padding:2px}#gl{height:98%}}
 
 /* The invitation stays centred in the window until the settings panel needs room. */
 main{container-type:inline-size}
@@ -100,12 +98,10 @@ main{container-type:inline-size}
  .credit b{white-space:nowrap}
 }
 @container (max-width:590px){
- header{top:12px;left:14px;max-width:calc(100% - 28px);padding-left:42px}
+ header{top:12px;left:14px;max-width:calc(100% - 28px)}
  h1{font-size:clamp(23px,7.4cqw,32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  header p{font-size:12px;margin:3px 0}
  .credit{max-width:100%;font-size:11px;line-height:1.4;margin:2px 0}
- .back{position:absolute;top:0;left:0;width:34px;height:34px;display:grid;place-items:center;padding:0;font-size:25px;line-height:1}
- .back span{display:none}
  #sing{top:112px;right:50%;transform:translateX(50%);width:min(340px,calc(100% - 24px));justify-content:center}
 }
 @media(max-height:610px){
