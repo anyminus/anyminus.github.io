@@ -59,6 +59,37 @@ test('fullscreen video capture keeps controls above camera and exports a file',a
  await expect(page.getByLabel('Предпросмотр камеры')).toHaveCount(0);
  expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
 });
+
+test('camera teleprompter defaults to top, moves the camera tools, and remembers bottom during recording',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await mockApi(page,'guest',false,undefined,undefined,undefined,30);
+ await page.addInitScript(()=>{
+  const clear=CanvasRenderingContext2D.prototype.clearRect,fill=CanvasRenderingContext2D.prototype.fillText;
+  const rows:{text:string;top:number;bottom:number}[]=[];Reflect.set(window,'__teleprompterRows',rows);
+  CanvasRenderingContext2D.prototype.clearRect=function(...args:Parameters<CanvasRenderingContext2D['clearRect']>){if(this.canvas.classList.contains('fullscreen-video-display'))rows.length=0;return clear.apply(this,args)};
+  CanvasRenderingContext2D.prototype.fillText=function(...args:Parameters<CanvasRenderingContext2D['fillText']>){if(this.canvas.classList.contains('fullscreen-video-display')&&this.globalAlpha>0){const box=this.canvas.getBoundingClientRect(),scale=box.height/this.canvas.height,size=Number(this.font.match(/([0-9.]+)px/)?.[1]??0);rows.push({text:args[0],top:box.top+args[2]*scale,bottom:box.top+(args[2]+size)*scale})}return fill.apply(this,args)};
+ });
+ await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:[{text:'First verse',startMs:0,endMs:20000,startOrigin:'source'},{text:'Next verse',startMs:20000,endMs:25000,startOrigin:'source'},{text:'Third verse',startMs:25000,endMs:30000,startOrigin:'source'}]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
+ const enter=async(reload=false)=>{if(reload)await page.reload();else await page.goto('/#/track/101');await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(page.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled();await page.getByRole('slider',{name:'Позиция песни'}).press('Home');};
+ await enter();
+ const settings=page.getByRole('button',{name:'Настройки звука',exact:true}),close=page.getByRole('button',{name:'Закрыть настройки звука'}),position=page.getByRole('checkbox',{name:'Текст наверху'});
+ const layout=()=>page.evaluate(()=>{
+  const rows=Reflect.get(window,'__teleprompterRows') as {text:string;top:number;bottom:number}[],header=document.querySelector('.karaoke-header')!.getBoundingClientRect(),toolbar=document.querySelector('.video-camera-toolbar')!.getBoundingClientRect(),dock=document.querySelector('.karaoke-dock')!.getBoundingClientRect();
+  const first=rows.find(r=>r.text==='First verse'),last=rows.find(r=>r.text==='Third verse');
+  return {top:!!first&&!!last&&first.top>=header.bottom-1&&first.top-header.bottom<35&&last.bottom<=toolbar.top&&toolbar.bottom<=dock.top,bottom:!!first&&!!last&&toolbar.top-header.bottom<35&&first.top>toolbar.bottom&&last.bottom<=dock.top&&dock.top-last.bottom<50};
+ });
+ await expect.poll(async()=>(await layout()).top).toBe(true);
+ await settings.click();await expect(position).toBeChecked();
+ await expect(page.locator('#video-sync-settings .video-overlay-option').first().getByRole('checkbox')).toHaveAttribute('id','recording-lyrics-at-top');
+ await position.uncheck();await close.click();await expect.poll(async()=>(await layout()).bottom).toBe(true);
+ // Reload rather than merely remounting the setting; both authenticated and guest clients use local display preference.
+ await enter(true);await expect.poll(async()=>(await layout()).bottom).toBe(true);await settings.click();await expect(position).not.toBeChecked();await position.check();await close.click();
+ await expect.poll(async()=>(await layout()).top).toBe(true);
+ await page.setViewportSize({width:320,height:844});await expect.poll(async()=>(await layout()).top).toBe(true);
+ await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByRole('timer').filter({hasText:/^REC \d+:\d{2}$/})).toBeVisible({timeout:20000});
+ await settings.click();await expect(position).toBeChecked();await position.uncheck();await close.click();await expect.poll(async()=>(await layout()).bottom).toBe(true);
+ await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
+});
+
 test('camera denial restores ordinary playback',async({page})=>{
  await page.addInitScript(()=>{Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{throw new DOMException('denied','NotAllowedError')}})});
  await mockApi(page);await page.goto('/');
@@ -610,6 +641,8 @@ test('optional listening boost stays outside recording mix and restores normal o
 
 test('recorded and display canvases reveal first lyric with 5 4 3 2 1 and retain its active size',async({page})=>{
  await page.addInitScript(()=>{
+  // Retain the previous bottom-position regression; upper positioning has its own test.
+  localStorage.setItem('anyminus:video-lyrics-at-top-v1','false');
   localStorage.setItem('anyminus.video.sync.v1',JSON.stringify({mode:'off',manualMs:150}));
   localStorage.setItem('anyminus:prototype:smart-latency-v1','false');
   const fill=CanvasRenderingContext2D.prototype.fillText,clear=CanvasRenderingContext2D.prototype.clearRect,start=MediaRecorder.prototype.start,capture=HTMLCanvasElement.prototype.captureStream;

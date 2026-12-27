@@ -888,6 +888,7 @@ const dictionary={
  "Начать запись": ["Start recording","Aufnahme starten","Empezar grabación","Έναρξη εγγραφής"],
  "Текст на видео": ["Lyrics on video","Liedtext im Video","Letra en vídeo","Στίχοι στο βίντεο"],
  "Текст в видео": ["Video lyrics","Video-Liedtext","Letra del vídeo","Στίχοι στο βίντεο"],
+ "Текст наверху": ["Lyrics at the top","Liedtext oben","Letra arriba","Στίχοι στο επάνω μέρος"],
  "Предпросмотр камеры": ["Camera preview","Kameravorschau","Vista de cámara","Προεπισκόπηση κάμερας"],
  "Наложение не поддерживается": ["Overlay unavailable","Texteinblendung nicht verfügbar","Superposición no disponible","Η επικάλυψη δεν υποστηρίζεται"],
  "Нужен синхронный текст": ["Timed lyrics required","Synchronisierter Text erforderlich","Se necesita letra sincronizada","Απαιτούνται συγχρονισμένοι στίχοι"],
