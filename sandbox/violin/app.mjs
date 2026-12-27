@@ -1,5 +1,5 @@
 import { arrangement, timeAt, tickAt, changeAt } from './score.mjs';
-import { createSound } from './sound.mjs?v=air7';
+import { createSound } from './sound.mjs?v=hall8';
 import { createScene, shots } from './scene.mjs?v=studio4';
 import { planStrokes } from './strokes.mjs';
 import { parseMidi, MAX_MIDI_BYTES } from './midi.mjs';
@@ -12,6 +12,7 @@ const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const pressed=(el,on)=>el.setAttribute('aria-pressed',String(on));
 function report(e){$('error').hidden=false;$('error').textContent=e.message}
 let scene,core,ctx,sound,sequence=score,origin=0,pos=0,rate=1,playing=false,cursor={},manual=null;
+let pendingKey=null;
 let string=2, pitch=69, lastDemo=-1, auto=false, shot=0, stroke=0, pending=0;
 try{scene=createScene($('gl'))}catch(e){report(e)}
 fetch('./string.wasm').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b)).then(r=>{
@@ -54,7 +55,7 @@ function levels(){
  sound?.setTone($('tone').value);
  sound?.setWidth(level('width'));
  sound?.setAir(level('air'));
- $('width').disabled=$('air').disabled=!['concert','bow'].includes($('tone').value);
+ $('width').disabled=$('air').disabled=!['hall','concert','bow'].includes($('tone').value);
  sound?.setVarnish($('varnish').checked);
  pressed($('mute'),$('pianoOn').checked);
 }
@@ -62,17 +63,19 @@ for(const id of [...Object.keys(controls),'mic','vibrato','varnish','pianoOn','v
 $('bowSpeed').addEventListener('input',plan);
 function toneStatus(){
  if(!sound)return;
- $('soundInfo').textContent=$('tone').value==='bow'?'Волновод':$('tone').value==='model'?'Модель струн':sound.hasSamples()?($('tone').value==='legacy'?'VSCO · v4':$('tone').value==='concert'?'VSCO · v7':'VSCO · Стереозал'):'Синтез';
+ const mode=$('tone').value;
+ const labels={hall:'VSCO · v8',concert:'VSCO · v7',studio:'VSCO · Стереозал',legacy:'VSCO · v4'};
+ $('soundInfo').textContent=mode==='bow'?'Волновод':mode==='model'?'Модель струн':sound.hasSamples()?labels[mode]:'Синтез';
 }
 $('gl').addEventListener('handerror',()=>{
  $('hands').value='robot';$('hands').options[0].disabled=true;
 });
-$('tone').onchange=()=>{levels();toneStatus();if(playing)restart(now());else sound?.stop()};
+$('tone').onchange=()=>{levels();toneStatus();if(playing)restart(now());else pause()};
 $('mute').onclick=()=>{$('pianoOn').checked=!$('pianoOn').checked;levels()};
 levels();
 $('defaults').onclick=()=>{
  const position=now();
- if(manual)pause();
+ if(!playing)pause();
  for(const id of Object.keys(controls))$(id).value=$(id).defaultValue;
  for(const id of ['violinOn','pianoOn','vibrato','varnish'])$(id).checked=$(id).defaultChecked;
  for(const id of ['tone','mic','hands'])$(id).selectedIndex=Array.from($(id).options).findIndex(o=>!o.disabled);
@@ -98,14 +101,14 @@ async function ready(manualOnly=false){
  }
  if(ctx.state!=='running')await ctx.resume();
  const need=[];
- if(['concert','studio','legacy'].includes($('tone').value)&&!sound.hasSamples()&&$('violinOn').checked)need.push(sound.ready);
+ if(['hall','concert','studio','legacy'].includes($('tone').value)&&!sound.hasSamples()&&$('violinOn').checked)need.push(sound.ready);
  if(!manualOnly&&sequence.piano.length&&$('pianoOn').checked&&sound.grandCount()<16)need.push(sound.grandReady);
  if(need.length)await Promise.race([Promise.all(need),new Promise(resolve=>setTimeout(resolve,3200))]);
 }
 function schedule(){
  if(!playing)return;
  const t=now();
- if(t>=sequence.duration){pause();return}
+ if(t>=sequence.duration){release();return}
  for(const part of ['violin','piano']){
    const events=sequence[part];
    while(cursor[part]<events.length && events[cursor[part]].start<=t+.28*rate){
@@ -116,13 +119,18 @@ function schedule(){
 }
 function restart(t){
  pos=Math.min(sequence.duration,Math.max(0,t));
- if(!playing)return;
+ if(!playing){if(!manual)sound?.stop();return}
  sound.stop();cursor={violin:0,piano:0};origin=ctx.currentTime+.035-pos/rate;schedule();
 }
+function release(){
+ if($('tone').value!=='hall')return pause();
+ pendingKey=null;pending++;pos=now();playing=false;manual=null;sound?.release();indicator();
+}
 function pause(){
- pending++;pos=now();playing=false;manual=null;sound?.stop();indicator();
+ pendingKey=null;pending++;pos=now();playing=false;manual=null;sound?.stop();indicator();
 }
 async function start(){
+ pendingKey=null;
  const token=++pending;
  $('play').setAttribute('aria-busy','true');
  try{await ready()}catch(e){report(e);return}
@@ -184,16 +192,20 @@ select(69);
 Array.from($('strings').children).forEach((b,i)=>b.onclick=()=>{pause();select(open[i],i)});
 $('note').oninput=()=>{pause();select(open[string]+Number($('note').value),string)};
 async function down(id,n,s){
- pause();const token=pending;select(n,s);
+ pause();pendingKey=id;const token=pending;select(n,s);
  try{await ready(true)}catch(e){report(e);return}
  if(token!==pending)return;
- manual={id,t:ctx.currentTime};sound.schedule('violin',pitch,manual.t,15,Math.min(.98,.5+Number($('force').value)*.4),open[string]);
+ pendingKey=null;manual={id,t:ctx.currentTime};sound.schedule('violin',pitch,manual.t,15,Math.min(.98,.5+Number($('force').value)*.4),open[string]);
+}
+function lift(id){
+ if(manual?.id===id)release();
+ else if(pendingKey===id)pause();
 }
 const hold=$('manual');
 hold.onpointerdown=e=>{hold.setPointerCapture(e.pointerId);down('pointer',pitch,string)};
-hold.onlostpointercapture=()=>{if(manual?.id==='pointer'||!manual&&!playing)pause()};
+hold.onlostpointercapture=()=>lift('pointer');
 hold.onkeydown=e=>{if(!e.repeat&&['Space','Enter'].includes(e.code)){e.preventDefault();down('button',pitch,string)}};
-hold.onkeyup=()=>{if(manual?.id==='button')pause()};
+hold.onkeyup=e=>{if(['Space','Enter'].includes(e.code))lift('button')};
 const keyboard='zsxdcvgbhnjmq2w3er5t6y7uiop';
 window.addEventListener('keydown',e=>{
  if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||/INPUT|SELECT/.test(e.target.tagName))return;
@@ -203,9 +215,9 @@ window.addEventListener('keydown',e=>{
  }
  const k=keyboard.indexOf(e.code.replace(/^(Key|Digit)/,'').toLowerCase());if(k>=0)down(e.code,55+k+(k>22?k-23:0));
 });
-window.addEventListener('keyup',e=>{if(manual?.id===e.code)pause()});
+window.addEventListener('keyup',e=>lift(e.code));
 window.addEventListener('pagehide',pause);
-window.addEventListener('blur',()=>{if(manual)pause()});
+window.addEventListener('blur',()=>{if(manual||pendingKey)pause()});
 
 function plot(id,fn){
  const el=$(id),ctx=el.getContext('2d'),w=el.width,h=el.height;
@@ -220,7 +232,7 @@ function frame(ms){
  if(auto&&playing&&lastDemo!==Math.floor(t/6)){
    lastDemo=Math.floor(t/6);view([0,1,2,3,6,4,7,5][lastDemo%8],true);
  }
- if(manual&&ctx.currentTime-manual.t>=15)pause();
+ if(manual&&ctx.currentTime-manual.t>=15)release();
  const list=sequence.violin;
  let lo=0,hi=list.length;
  while(lo<hi){const mid=(lo+hi)>>1;if(list[mid].start<=t)lo=mid+1;else hi=mid}
