@@ -1,9 +1,9 @@
-import {decodeHand} from './skin.mjs?v=studio3';
-import {leftPose,rightPose} from './pose.mjs';
+import {decodeHand} from './skin.mjs?v=studio4';
+import {leftPose,rightPose} from './pose.mjs?v=studio4';
 import {mesh,add,mul,cross,mix,stringPoint} from './geometry.mjs';
 import {buildBody} from './body.mjs?v=studio2';
 import {createPerformer} from './performer.mjs?v=studio3';
-import {vertex,fragment,shadowVertex,shadowFragment} from './materials.mjs?v=studio3';
+import {vertex,fragment,shadowVertex,shadowFragment} from './materials.mjs?v=studio4';
 import {bindGestures} from './gestures.mjs?v=studio2';
 const {cos,sin,PI,min,max}=Math;
 

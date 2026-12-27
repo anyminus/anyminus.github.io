@@ -1,6 +1,6 @@
 import { arrangement, timeAt, tickAt, changeAt } from './score.mjs';
 import { createSound } from './sound.mjs?v=studio3';
-import { createScene, shots } from './scene.mjs?v=studio3';
+import { createScene, shots } from './scene.mjs?v=studio4';
 import { planStrokes } from './strokes.mjs';
 import { parseMidi, MAX_MIDI_BYTES } from './midi.mjs';
 import { makeBookmark } from './original.mjs';

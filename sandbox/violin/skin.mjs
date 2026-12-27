@@ -48,14 +48,13 @@ export function decodeHand(bytes){
    const p=mul(Array.from(pos.subarray(i*3,i*3+3)),1000),id=p.map(v=>v.toFixed(3)).join();
    if(!map.has(id)){
      const parts=[];
-     let warmth=0,nail=0,crease=0;
+     let warmth=0,crease=0,primary=0,weight=0;
      for(let j=i*4;j<i*4+4;j++)if(weights[j]>.0001){
        const b=bones[j],a=base[b],r=sub(p,a.p),t=dot(r,a.f)/a.len,u=dot(r,a.w),v=dot(r,a.n);
        const w=weights[j];
+       if(w>weight){weight=w;primary=b}
        parts.push({b,t,u,v,w});
        if(tipIds.includes(b+1)){
-         const x=Math.abs(u)/((b===3?7:5.8)),y=Math.abs(t-1.05)/.64;
-         nail+=w*clamp(4*(1-x**3-y**3))*clamp((v-1.4)*.48);
          warmth+=w*.98;
        }else if(b>4&&b%5!==0){
          warmth+=w*clamp(1.2-3*Math.abs(t-.07));
@@ -63,7 +62,13 @@ export function decodeHand(bytes){
        }else if(b===1||b===2)warmth+=w*.35;
      }
      map.set(id,points.length);
-     points.push({parts,colour:[.89+.083*warmth+.055*nail-.032*crease,.637-.055*warmth+.16*nail-.05*crease,.493-.031*warmth+.205*nail-.04*crease]});
+     // Nail coordinates on the *rest* mesh stay attached as the fingers
+     // curl. The fourth component limits the lacquer to the dorsal side.
+     const tip=tipIds.find(id=>id>=primary),a=base[tip-1],r=sub(p,a.p);
+     const x=dot(r,a.w)/(tip===4?6.2:tip===24?4.25:4.95);
+     const y=(dot(r,a.f)/a.len-1.09)/.605;
+     const dorsal=clamp((dot(r,a.n)-1.55)*.48);
+     points.push({parts,colour:[x,y,warmth-.68*crease,17+.9*dorsal]});
    }
    ids.push(map.get(id));
  }
@@ -85,15 +90,15 @@ export function decodeHand(bytes){
  }
  const raw=new Float32Array(points.length*3);
  const xyz=new Float32Array((points.length+midpoints.length)*3);
- const normals=new Float32Array(xyz.length),colors=new Float32Array(xyz.length);
+ const normals=new Float32Array(xyz.length),colors=new Float32Array(xyz.length/3*4);
  const adj=neighbours.map(s=>Array.from(s));
- for(let i=0;i<points.length;i++)colors.set(points[i].colour,i*3);
+ for(let i=0;i<points.length;i++)colors.set(points[i].colour,i*4);
  for(let i=0;i<midpoints.length;i++){
-   const [p,q]=midpoints[i];colors.set(mix(points[p].colour,points[q].colour,.5),3*(points.length+i));
+   const [p,q]=midpoints[i];colors.set(mix(points[p].colour,points[q].colour,.5),4*(points.length+i));
  }
  const stream=new Float32Array(faces.length*10);
  for(let i=0;i<faces.length;i++){
-   stream.set(colors.subarray(faces[i]*3,faces[i]*3+3),i*10+6);stream[i*10+9]=15;
+   stream.set(colors.subarray(faces[i]*4,faces[i]*4+4),i*10+6);
  }
  function deform(joints,hand,dst,offset){
    const axes=frames(joints,hand);

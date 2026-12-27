@@ -83,7 +83,7 @@ void main(){
    float a=1.-smoothstep(1050.,3150.,length(P.xy));
    frag=vec4(stage(V)*a,a);return;
  }
- if(m>=10.99&&fract(m)>hash(floor(gl_FragCoord.xy)))discard;
+ if(m>=10.99&&m<16.995&&fract(m)>hash(floor(gl_FragCoord.xy)))discard;
  float kind=m>14.5?floor(m+.001):m>=11.99?6.:m>=10.99?3.:floor(m+.5);
  vec3 N=normalize(n);
  if(dot(N,V)<0.)N=-N;
@@ -92,14 +92,26 @@ void main(){
  float vis=.29+.71*shadow(P+vec3(0.,0.,.38)+N*.43,.44);
  float gloss=.14,spec=60.,fres=.13;
  vec3 base=c;
- if(kind==15.){
+ if(kind==15.||kind==17.){
    // Wrapped warm key, cooler bounce, a subdued oily highlight and
    // colour bleeding through the thinner silhouettes of the fingers.
    vec3 H=normalize(V+L);
    float key=clamp((dot(N,L)+.31)/1.31,0.,1.);
    float fill=max(0.,dot(N,K));
-   float sheen=pow(max(dot(H,N),0.),32.)*.098*vis+.033*pow(1.-nv,3.);
+   float sheen=pow(max(dot(H,N),0.),30.)*.099*vis+.033*pow(1.-nv,3.);
    float through=pow(1.-nv,2.)*(1.-front);
+   if(kind==17.){
+     vec2 p=abs(c.xy);
+     float d=pow(p.x*p.x*p.x+p.y*p.y*p.y,1./3.);
+     float highlight=smoothstep(.53,.88,m-17.);
+     float nail=highlight*(1.-smoothstep(.92,1.02,d));
+     float rim=highlight*(1.-smoothstep(.02,.14,abs(d-1.03)));
+     float tip=smoothstep(.69,.85,c.y+.15*c.x*c.x);
+     base=vec3(.885,.628,.505)+vec3(.048,-.073,-.042)*max(0.,c.z)+min(0.,c.z)*vec3(.058,.087,.075);
+     base=mix(base,mix(vec3(.973,.724,.671),vec3(.978,.862,.798),tip),nail);
+     base-=vec3(.067,.086,.078)*rim;
+     sheen+=nail*(.06+.25*pow(max(dot(H,N),0.),79.)*vis);
+   }
    vec3 diff=vec3(.43,.39,.395)+vis*key*vec3(.59,.612,.655)+fill*vec3(.195,.22,.268);
    vec3 skin=base*diff+vec3(.108,.022,.009)*through+sheen;
    float micro=hash(floor(gl_FragCoord.xy))-.5;
