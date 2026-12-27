@@ -1,5 +1,6 @@
-import {bowedString} from './bow.mjs';
-import {roomResponse} from './room.mjs';
+import {bowedString} from './bow.mjs?v=7';
+import {partials,contours} from './timbre.mjs';
+import {roomResponse,stereoPair} from './room.mjs?v=7';
 import {createGrand} from './grand.mjs';
 
 // Relative harmonic magnitudes measured on four isolated, manually bowed
@@ -35,6 +36,8 @@ const spaces = {
 
 export function createSound(ctx) {
   const waves = new Map(), active = new Map(), strokes = new Map(), samples = new Map();
+  const profiles=new Map();
+  let brilliance=.58,matched=false;
   let physical = false, legacy = false, studio = true, mic = spaces.hall, volume = .9, vibrato = true;
   const hasSamples = () => samples.size === roots.length;
   const ready = typeof ctx.decodeAudioData !== 'function' || typeof fetch !== 'function'
@@ -92,6 +95,7 @@ export function createSound(ctx) {
       x[i] += noise() * Math.exp(-5.1 * i / rate) * Math.sqrt(17 / rate);
     }
   }
+  const pair=stereoPair(ctx);
   const rooms = {violin: roomResponse(ctx,'violin'), piano: roomResponse(ctx,'piano')};
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -9;
@@ -135,7 +139,17 @@ export function createSound(ctx) {
       input.connect(clarity).connect(direct);
     }
     const amount = gain(mic.room);
-    if (!legacy && ctx.createStereoPanner) {
+    let centre, sides;
+    if(matched && part==='violin'){
+      const spread=width*mic.room;
+      centre=gain(Math.sqrt(1-spread*spread));
+      sides=gain(spread);
+      const stereo=ctx.createConvolver();
+      stereo.normalize=false;
+      stereo.buffer=pair;
+      direct.connect(centre).connect(mix);
+      direct.connect(stereo).connect(sides).connect(mix);
+    }else if (!legacy && ctx.createStereoPanner) {
       const pan = ctx.createStereoPanner();
       pan.pan.value = part === 'violin' ? -.115 : .105;
       direct.connect(pan).connect(mix);
@@ -153,7 +167,7 @@ export function createSound(ctx) {
         taps.push({i,delay:d,level});
       }
     }
-    return {input, mix, wet, modes, amount, taps};
+    return {input, mix, wet, modes, amount, taps, centre, sides};
   }
   // Three finite repeats avoid feedback loops persisting after a seek.
   let echo=.1, delay=.132, repeats=.34;
@@ -166,13 +180,28 @@ export function createSound(ctx) {
       tap.level.gain.setTargetAtTime(legacy?0:echo*repeats**(tap.i-1),ctx.currentTime,.012);
     }
   }
+  let width=.9;
+  function setWidth(value=.9){
+    width=Math.min(.96,unit(value));
+    const bus=session?.violin;
+    if(!bus?.sides)return;
+    const spread=width*mic.room;
+    bus.sides.gain.setTargetAtTime(spread,ctx.currentTime,.018);
+    bus.centre.gain.setTargetAtTime(Math.sqrt(1-spread*spread),ctx.currentTime,.018);
+  }
+  function setAir(value=.58){
+    brilliance=unit(value);
+    if(session)session.airBand.gain.setTargetAtTime(matched?brilliance*6:0,ctx.currentTime,.018);
+  }
   function open() {
     const output = gain(1);
     output.connect(master);
     const treble = filter('highshelf', 3000, 1), warmth = filter('peaking', 520, .75);
     treble.gain.value = mic.treble + (legacy ? 0 : 4.1);
     warmth.gain.value = mic.warmth - (legacy ? 0 : 2.8);
-    warmth.connect(treble);
+    const airBand=filter('highshelf',6100,1);
+    airBand.gain.value=matched?brilliance*6:0;
+    warmth.connect(airBand).connect(treble);
     if (legacy) treble.connect(output);
     else {
       // Soft tape-like compression with unity slope near silence.
@@ -181,7 +210,7 @@ export function createSound(ctx) {
       tape.curve = Float32Array.from({length:4097}, (_,i)=>Math.tanh(2.4*(i/2048-1))/2.4);
       treble.connect(tape).connect(output);
     }
-    return {output, warmth, treble, violin: bus('violin', warmth), piano: bus('piano', output)};
+    return {output, warmth, treble, airBand, violin: bus('violin', warmth), piano: bus('piano', output)};
   }
   function setSpace(position = 'hall', level = .9, vibrate = true) {
     mic = Object.hasOwn(spaces, position) ? spaces[position] : spaces.hall;
@@ -189,6 +218,7 @@ export function createSound(ctx) {
     vibrato = Boolean(vibrate);
     master.gain.setTargetAtTime(volume / .9, ctx.currentTime, .008);
     if (!session) return;
+    setWidth(width);
     session.treble.gain.setTargetAtTime(mic.treble + (legacy ? 0 : 4.1), ctx.currentTime, .018);
     session.warmth.gain.setTargetAtTime(mic.warmth - (legacy ? 0 : 2.8), ctx.currentTime, .018);
     for (const part of ['violin', 'piano']) {
@@ -197,6 +227,7 @@ export function createSound(ctx) {
     for (const stroke of strokes.values()) stroke.expression(true);
   }
   function setTone(mode) {
+    matched = mode === 'concert' || mode === 'bow';
     legacy = mode === 'legacy';
     physical = mode === 'bow';
     studio = !physical && mode !== 'model';
@@ -245,15 +276,25 @@ export function createSound(ctx) {
     env.connect(out);
     a.setValueAtTime(0, t);
     if (part === 'violin') {
+      function shape(source,profile,dest){
+        let stage=source;
+        for(const band of contours(profile,bowed(midi),hz)){
+          if(band.hz>=rate*.44)continue;
+          const eq=filter('peaking',band.hz,band.q);
+          eq.gain.value=band.gain;
+          stage=stage.connect(eq);
+        }
+        stage.connect(dest);
+      }
       const voice = physical ? ctx.createBufferSource() : ctx.createOscillator(), lfo = ctx.createOscillator();
       const base = openMidi ?? strings.findLast(n => n <= midi) ?? 55;
       const length = 328 * 2 ** ((base - midi) / 12);
       if(physical){
-        const buffer=ctx.createBuffer(1,Math.ceil(rate*Math.min(duration+.12,16)),rate);
+        const buffer=ctx.createBuffer(1,Math.ceil(rate*Math.min(duration+.12,2.4)),rate);
         bowedString(buffer.getChannelData(0),rate,hz,distance/length,pressure,speed,
           impedance[strings.indexOf(base)]??.199,tilt,base!==midi);
         voice.buffer=buffer;
-        if(duration>15.9){voice.loop=true;voice.loopStart=2;voice.loopEnd=2+Math.round(hz)/hz}
+        if(duration>2.25){voice.loop=true;voice.loopStart=.8;voice.loopEnd=.8+Math.round(hz)/hz}
       }else{
         voice.setPeriodicWave(wave(midi, bowed(midi)));
         voice.frequency.value=hz;
@@ -275,7 +316,9 @@ export function createSound(ctx) {
       const reflected = ctx.createDelay(.01), body = gain(1), hair = gain(1);
       const color = filter('lowpass', 0, -3), hiss = filter('bandpass', 0, 1.1);
       const blend = gain(1), model = gain(1), vibratoDepth = gain(1);
-      voice.connect(model).connect(blend);
+      if(physical)shape(voice,partials(voice.buffer.getChannelData(0),rate,hz,12),model);
+      else voice.connect(model);
+      model.connect(blend);
       // Use the closest isolated note. Fall back to the harmonic model for
       // missing samples and the high register, rather than speeding up the bow.
       const [root, correction] = roots.reduce((best, item) =>
@@ -289,12 +332,22 @@ export function createSound(ctx) {
         sample.loopStart = 1.4;
         sample.loopEnd = 3.4;
         sample.playbackRate.value = 2 ** ((midi - root - correction / 100) / 12);
-        sample.connect(arco).connect(blend);
+        if(matched&&recording.getChannelData){
+          if(!profiles.has(root)){
+            const data=recording.getChannelData(0);
+            profiles.set(root,partials(data.subarray(Math.floor(rate*.18),Math.floor(rate*1.35)),rate,
+              440*2**((root+correction/100-69)/12),12));
+          }
+          shape(sample,profiles.get(root),arco);
+        }else sample.connect(arco);
+        arco.connect(blend);
         // Short strokes catch the attack slightly later, especially the
         // slower G4 sample. The original player's vibrato is already present.
         const lead = (1 - sustain) * (root === 67 ? .062 : .018);
         // Keep real bow transients and avoid identical repeated strokes.
-        play(sample, t, off, lead + (natural ? .014*(1+variation) : 0));
+        const alternate = matched && offset<.005 && duration<.36 && variation>.15;
+        const entry=alternate ? .15+.31*variation : lead+(natural ? .014*(1+variation) : 0);
+        play(sample, t, off, entry);
       }
       const expression = live => {
         const manual = openMidi != null, finger = !manual || vibrato;
@@ -387,6 +440,6 @@ export function createSound(ctx) {
     strokes.clear();
     session = null;
   }
-  return {setEcho, setMix, setVarnish, setBow, setTone, setSpace, schedule, stop, ready, hasSamples,
+  return {setWidth, setAir, setEcho, setMix, setVarnish, setBow, setTone, setSpace, schedule, stop, ready, hasSamples,
     grandReady: grand.ready, grandCount: grand.count};
 }

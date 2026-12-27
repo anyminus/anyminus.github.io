@@ -1,5 +1,5 @@
 import { arrangement, timeAt, tickAt, changeAt } from './score.mjs';
-import { createSound } from './sound.mjs?v=bow6';
+import { createSound } from './sound.mjs?v=air7';
 import { createScene, shots } from './scene.mjs?v=studio4';
 import { planStrokes } from './strokes.mjs';
 import { parseMidi, MAX_MIDI_BYTES } from './midi.mjs';
@@ -41,7 +41,7 @@ view(0,false);
 $('demo').onclick=()=>{view(shot,!auto);lastDemo=-1;if(auto&&!playing)start()};
 let bowPath;
 function plan(){bowPath=planStrokes(sequence.violin,$('bowSpeed').valueAsNumber,rate)}
-const controls={force:' Н',contact:' мм',bowSpeed:' м/с',tilt:'°',violin:' %',piano:' %',room:' %',echo:' %',delay:' мс',feedback:' %',volume:' %',speed:' %'};
+const controls={force:' Н',contact:' мм',bowSpeed:' м/с',tilt:'°',violin:' %',piano:' %',width:' %',air:' %',room:' %',echo:' %',delay:' мс',feedback:' %',volume:' %',speed:' %'};
 function levels(){
  for(const [id,suffix] of Object.entries(controls)){
    const el=$(id);el.nextElementSibling.textContent=el.value.replace('.',',')+suffix;
@@ -52,6 +52,9 @@ function levels(){
  sound?.setBow($('force').valueAsNumber,$('contact').valueAsNumber,$('bowSpeed').valueAsNumber,$('tilt').valueAsNumber);
  sound?.setSpace($('mic').value,level('volume'),$('vibrato').checked);
  sound?.setTone($('tone').value);
+ sound?.setWidth(level('width'));
+ sound?.setAir(level('air'));
+ $('width').disabled=$('air').disabled=!['concert','bow'].includes($('tone').value);
  sound?.setVarnish($('varnish').checked);
  pressed($('mute'),$('pianoOn').checked);
 }
@@ -59,7 +62,7 @@ for(const id of [...Object.keys(controls),'mic','vibrato','varnish','pianoOn','v
 $('bowSpeed').addEventListener('input',plan);
 function toneStatus(){
  if(!sound)return;
- $('soundInfo').textContent=$('tone').value==='bow'?'Волновод':$('tone').value==='model'?'Модель струн':sound.hasSamples()?($('tone').value==='legacy'?'VSCO · v4':'VSCO · Стереозал'):'Синтез';
+ $('soundInfo').textContent=$('tone').value==='bow'?'Волновод':$('tone').value==='model'?'Модель струн':sound.hasSamples()?($('tone').value==='legacy'?'VSCO · v4':$('tone').value==='concert'?'VSCO · v7':'VSCO · Стереозал'):'Синтез';
 }
 $('gl').addEventListener('handerror',()=>{
  $('hands').value='robot';$('hands').options[0].disabled=true;
@@ -67,6 +70,17 @@ $('gl').addEventListener('handerror',()=>{
 $('tone').onchange=()=>{levels();toneStatus();if(playing)restart(now());else sound?.stop()};
 $('mute').onclick=()=>{$('pianoOn').checked=!$('pianoOn').checked;levels()};
 levels();
+$('defaults').onclick=()=>{
+ const position=now();
+ if(manual)pause();
+ for(const id of Object.keys(controls))$(id).value=$(id).defaultValue;
+ for(const id of ['violinOn','pianoOn','vibrato','varnish'])$(id).checked=$(id).defaultChecked;
+ for(const id of ['tone','mic','hands'])$(id).selectedIndex=Array.from($(id).options).findIndex(o=>!o.disabled);
+ rate=$('speed').valueAsNumber/100;
+ plan();levels();toneStatus();response();restart(position);
+ $('defaults').textContent='Параметры сброшены';
+ setTimeout(()=>{$('defaults').textContent='Сбросить параметры'},1400);
+};
 function now(){return playing?Math.max(0,Math.min(sequence.duration,(ctx.currentTime-origin)*rate)):pos}
 function indicator(){
  $('play').setAttribute('aria-label',playing?'Пауза':'Играть');
@@ -84,7 +98,7 @@ async function ready(manualOnly=false){
  }
  if(ctx.state!=='running')await ctx.resume();
  const need=[];
- if(['studio','legacy'].includes($('tone').value)&&!sound.hasSamples()&&$('violinOn').checked)need.push(sound.ready);
+ if(['concert','studio','legacy'].includes($('tone').value)&&!sound.hasSamples()&&$('violinOn').checked)need.push(sound.ready);
  if(!manualOnly&&sequence.piano.length&&$('pianoOn').checked&&sound.grandCount()<16)need.push(sound.grandReady);
  if(need.length)await Promise.race([Promise.all(need),new Promise(resolve=>setTimeout(resolve,3200))]);
 }

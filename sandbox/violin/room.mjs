@@ -29,3 +29,21 @@ export function roomResponse(ctx, part) {
   }
   return impulse;
 }
+
+// Short diffuse arrivals for a stereo pair. Each all-pass stage changes
+// timing without imposing a fixed comb on the source magnitude spectrum.
+export function stereoPair(ctx){
+  const rate=ctx.sampleRate, ir=ctx.createBuffer(2,Math.ceil(rate*.082),rate);
+  for(let c=0;c<2;c++){
+    const x=ir.getChannelData(c);
+    x[Math.round(rate*(c ? .00181 : .00063))]=1;
+    const delays=c?[.83,1.97,3.83,6.17]:[1.13,2.67,4.43,5.21];
+    for(const [j,ms] of delays.entries()){
+      const n=Math.round(ms*rate/1000),g=[.53,-.42,.49,.37][j];
+      const input=x.slice();
+      for(let i=0;i<x.length;i++)
+        x[i]=-g*input[i]+(i<n?0:input[i-n]+g*x[i-n]);
+    }
+  }
+  return ir;
+}
