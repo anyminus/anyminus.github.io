@@ -25,7 +25,7 @@
 <meta name="twitter:description" content="Оригинал — Михаил Малышев (Tsingular). Скрипка играет Михаила Круга. С тебя — караоке!">
 <meta name="twitter:image" content="https://anyminus.github.io/sandbox/violin/fraer-violin-v1.jpg">
 <meta name="twitter:image:alt" content="«Фраер» для скрипки и караоке. Робот ведёт смычком по струнам рядом с вокальным микрофоном.">
-<link rel="stylesheet" href="style.css?v=air7">
+<link rel="stylesheet" href="style.css?v=grand9">
 </head>
 <body>
 <main>
@@ -85,7 +85,12 @@
     <div class="sound-head"><h2>Звук</h2><button id="defaults" type="button" aria-live="polite">Сбросить параметры</button></div>
     <label><span><input type="checkbox" id="violinOn" checked> Скрипка</span><input type="range" id="violin" value="90" aria-label="Громкость скрипки"><output></output></label>
     <label><span><input type="checkbox" id="pianoOn" checked> Фортепиано</span><input type="range" id="piano" value="32" aria-label="Громкость фортепиано"><output></output></label>
-    <label class="choose">Тембр<select id="tone"><option value="hall">Камерный зал · v8</option><option value="concert">Концерт · v7</option><option value="studio">Стереозал · v6</option><option value="bow">Физика смычка</option><option value="legacy">Прежний звук · v4</option><option value="model">Модель струн</option></select></label>
+    <label class="choose">Скрипка<select id="tone"><option value="hall">Камерный зал · v8</option><option value="concert">Концерт · v7</option><option value="studio">Стереозал · v6</option><option value="bow">Физика смычка · v9</option><option value="legacy">Прежний звук · v4</option><option value="model">Модель струн</option></select></label>
+    <label class="choose" id="pianoChoice">Рояль<select id="pianoTone"><option value="grand">Концертный C5</option><option value="physical">Физика рояля</option><option value="old">Прежний C5</option></select></label>
+    <div id="pianoSettings">
+      <label>Педаль<input type="range" id="pedal" value="64" aria-label="Правая педаль рояля"><output></output></label>
+      <label>Резонанс струн<input type="range" id="resonance" value="58" aria-label="Резонанс струн рояля"><output></output></label>
+    </div>
     <label class="choose">Слушаем<select id="mic"><option value="hall">Из зала</option><option value="player">У скрипача</option><option value="bridge">У подставки</option></select></label>
     <label>Ширина скрипки<input type="range" id="width" max="96" value="90"><output></output></label>
     <label>Воздух<input type="range" id="air" value="58"><output></output></label>
@@ -114,12 +119,14 @@
     <dt>A0</dt><dd>251 Гц</dd><dt>CBR</dt><dd>385 Гц</dd><dt>B1−</dt><dd>448 Гц</dd><dt>B1+</dt><dd>540 Гц</dd></dl>
     <p>Нажим меняет атаку и шум смычка. Положение смычка и рабочая длина струны задают задержку отражения от подставки. Параметры древесины приведены для справки. Для колебаний струны используем 12 мод. В режиме «Стереозал» звучат отдельные ноты <a href="https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Solo%20Violin/Arco%20Vib">VSCO 2 CE</a> (CC0). Для режима «Модель струн» мы измерили обертоны четырёх открытых струн в ручном режиме симулятора Михаила. В «Стереозале» раздельно рассчитаны отражения для скрипки и рояля. Для сравнения выберите «Прежний звук» на вкладке «Звук».</p>
     <p>Если наклонить смычок, струны касается более узкая полоска волоса и верхние обертоны становятся ярче. Мы приблизили этот эффект фильтром по <a href="https://knutsacoustics.com/files/bow-width-smac03-.pdf">исследованию Шондервальдта, Геттлера и Аскенфельта</a>. Скорость смычка и <a href="https://knutsacoustics.com/files/Typical-string-properties.pdf">волновое сопротивление струн</a> влияют на начало звука.</p>
-    <p>В режиме «Физика смычка» звук рождается в <a href="https://www.dsprelated.com/freebooks/pasp/Bowed_Strings.html">цифровом волноводе</a>. На каждом штрихе считаем сцепление и проскальзывание для шести групп волоса и отражения от подставки и порожка или пальца. Кручение приближено одним резонансом, трение зависит от предшествующего скольжения. Температура в градусах не вычисляется. <a href="https://dael.euracoustics.org/landing_pages/aaua/52262.html">Mansour, Woodhouse, Scavone</a>.</p>
-    <p>В «Камерном зале» мы настроили тембр отдельных нот VSCO по обертонам скрипки из <a href="https://www.tsingular.ru/portfolio/violin/">проекта Михаила Малышева</a>. По затуханию последней ноты оценили, как звучит зал. Нижние частоты держатся дольше, верхние быстрее затихают. Отражения рассчитываются в браузере. Чтобы услышать их отдельно, на вкладке «Смычок» сыграйте ноту и отпустите кнопку.</p>
-    <p>«Концерт» сохраняет атаку и вибрато записанных нот VSCO. В этом режиме и в «Физике смычка» корректируем обертоны по четырём открытым струнам симулятора Михаила. Между ними используем интерполяцию. «Ширина скрипки» меняет пространственное звучание прямого сигнала. В положении «Из зала» эффект сильнее всего. «Воздух» подчёркивает верхние частоты от 6,1 кГц.</p>
+    <p>В режиме «Физика смычка» звук рождается в <a href="https://www.dsprelated.com/freebooks/pasp/Bowed_Strings.html">цифровом волноводе</a>. Струна колеблется в двух направлениях. Они связаны через подставку. Вибрация волоса смычка меняет силу прижима, а вместе с ней и трение шести групп волоса о струну. Параметры волоса приближённо взяты из модели виолончельного смычка. Кручение приближено одним резонансом, трение зависит от предшествующего скольжения. Температура в градусах не вычисляется. <a href="https://dael.euracoustics.org/landing_pages/aaua/52262.html">Mansour, Woodhouse, Scavone</a>.</p>
+    <p>В «Камерном зале» мы настроили тембр отдельных нот VSCO, а в режиме «Физика смычка» — тембр расчётной струны по обертонам скрипки из <a href="https://www.tsingular.ru/portfolio/violin/">проекта Михаила Малышева</a>. По затуханию последней ноты оценили, как звучит зал. Нижние частоты держатся дольше, верхние быстрее затихают. Отражения рассчитываются в браузере. Чтобы услышать их отдельно, на вкладке «Смычок» сыграйте ноту и отпустите кнопку.</p>
+    <p>«Концерт» сохраняет атаку и вибрато записанных нот VSCO. В этом режиме корректируем обертоны по четырём открытым струнам симулятора Михаила. Между ними используем интерполяцию. «Ширина скрипки» меняет пространственное звучание прямого сигнала. В положении «Из зала» эффект сильнее всего. «Воздух» подчёркивает верхние частоты от 6,1 кГц.</p>
     <p>Реверберация работает для обоих инструментов. Эхо добавляет к скрипке до трёх отражений, дилей задаёт интервал между ними, «Повторы» — громкость каждого следующего относительно предыдущего. В режиме v4 эхо отключено.</p>
-    <h2>Рояль Yamaha C5</h2>
-    <p>Аккомпанемент собран из 16 стереозаписей отдельных клавиш <a href="https://rytmenpinne.wordpress.com/sounds-and-such/salamander-grandpiano/">Salamander Grand Piano</a>. Записал Александр Хольм (Alexander Holm). Браузер меняет яркость удара и даёт струнам немного прозвучать после отпускания клавиши. <a href="./grand/LICENSE.md">Источник и лицензия</a>.</p>
+    <h2>Рояль</h2>
+    <p>«Концертный C5» сочетает записи Yamaha с расчётным резонансом струн. Педаль продлевает звучание после отпускания клавиш. Перед сменой баса или повторным ударом демпферы возвращаются раньше. «Резонанс струн» регулирует, насколько громко откликаются остальные струны при нажатой педали.</p>
+    <p>В режиме «Физика рояля» браузер рассчитывает сжатие войлока молоточка и колебания двух слегка расстроенных струн с учётом их жёсткости. Тембр настроен по обертонам C5. Это упрощённая модель. Для отклика 88 клавиш мы используем набор затухающих резонансов. <a href="https://doi.org/10.1121/1.4809649">Модель рояля Шабассье и соавторов</a> · <a href="https://www.dafx.de/paper-archive/2008/papers/dafx08_37.pdf">Модель педали Замбона и соавторов</a>.</p>
+    <p>Для режимов «Концертный C5» и «Прежний C5» использованы 16 стереозаписей отдельных клавиш <a href="https://rytmenpinne.wordpress.com/sounds-and-such/salamander-grandpiano/">Salamander Grand Piano</a>. Записал Александр Хольм (Alexander Holm). Браузер меняет яркость удара и даёт струнам немного прозвучать после отпускания клавиши. <a href="./grand/LICENSE.md">Источник и лицензия</a>.</p>
     <h2>Руки скрипача</h2>
     <p>Кисти созданы на основе модели <a href="https://github.com/immersive-web/webxr-input-profiles/tree/f4992299601614adbfefd398dc8e281556bb7444/packages/assets/profiles/generic-hand">WebXR Generic Hand</a> (Amazon, <a href="./hand/LICENSE.md">MIT</a>). У каждой кисти 25 опорных точек. Положение пальцев рассчитывается по нотам, форма и деформация кожи приближённые.</p>
     <p>На создание этой версии нас вдохновила <a href="https://www.tsingular.ru/portfolio/violin/" target="_blank" rel="noopener noreferrer">«Скрипка и Маленькая ночная серенада» Михаила Малышева (Tsingular)</a>. В AnyMinus мы создали собственную 3D-сцену и синтезатор, перенесли вокальную мелодию «Фраера» на скрипку и добавили партию фортепиано.</p>
@@ -133,6 +140,6 @@
   <button id="mute" aria-pressed="true">Фортепиано</button>
   <button id="more" aria-controls="panel" aria-expanded="true">Параметры</button>
 </footer>
-<script type="module" src="app.mjs?v=hall8"></script>
+<script type="module" src="app.mjs?v=grand9"></script>
 </body>
 </html>

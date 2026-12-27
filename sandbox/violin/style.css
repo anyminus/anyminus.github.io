@@ -134,3 +134,8 @@ main{container-type:inline-size}
 #defaults{padding:0 10px;min-height:40px;font-size:12px;border:1px solid #ffffff24;background:#ffffff0b}
 #defaults:hover{background:#ffffff19}
 #air:disabled{opacity:.4}
+
+#pianoSettings{margin:4px 0 6px;padding:2px 0;border-block:1px solid #ffffff14}
+#pianoSettings label{color:#d7deea}
+#pianoSettings label:has(input:disabled){opacity:.48}
+#pianoChoice select,#tone{font-size:clamp(12px,1vw,13px)}

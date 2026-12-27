@@ -25,7 +25,10 @@ function context() {
     createWaveShaper() {const g = {...node}; guards.push(g); return g;},
     createOscillator: source, createBufferSource: source,
     createPeriodicWave(re, im) {const w = [...re, ...im]; waves.push(w); return w;},
-    createBuffer: (_, n) => ({getChannelData: () => new Float32Array(n)}),
+    createBuffer(numberOfChannels,length,sampleRate) {
+      const data=Array.from({length:numberOfChannels},()=>new Float32Array(length));
+      return {getChannelData:c=>data[c],duration:length/sampleRate,length,sampleRate,numberOfChannels};
+    },
     createConvolver: () => ({...node}),
     createBiquadFilter() {
       const f = {...node, frequency: param(), Q: param(), gain: param(), detune: param()};
@@ -264,7 +267,8 @@ test('hall keeps the room on bow lift, but seek cuts the tail and restores input
   ctx.currentTime=.5;
   audio.release();
   assert.ok(ctx.sources.every(source=>source.to===.62));
-  assert.equal(ctx.gains.filter(g=>g.gain.events.at(-1)?.constant===.016).length,2);
+  // Releasing the bow leaves the independent piano dampers and room active.
+  assert.equal(ctx.gains.filter(g=>g.gain.events.at(-1)?.constant===.016).length,1);
   assert.ok(!ctx.gains.some(g=>g.gain.events.at(-1)?.time===.512));
   audio.stop();
   assert.ok(ctx.gains.some(g=>g.gain.events.at(-1)?.time===.512));
@@ -294,4 +298,31 @@ test('hall links adjacent steps only, honours seek and keeps the v7 comparison s
   audio.schedule('violin',69,2,.2);
   audio.setMix(.9,.32,1);
   assert.ok(!ctx.gains.some(g=>g.gain.value===1.49));
+});
+
+test('physical duet fetches no audio, seeks past the hammer and preserves piano tails until stop',t=>{
+  const ctx=context(),requests=[];
+  ctx.decodeAudioData=async()=>({duration:3.6});
+  t.mock.method(globalThis,'fetch',async url=>{requests.push(url);return {ok:false}});
+  const audio=createSound(ctx);
+  audio.setTone('bow');
+  audio.setPiano('physical',.7,.5);
+  audio.prepare();
+  ctx.currentTime=2.05;
+  audio.schedule('piano',60,2,1,.6,undefined,.3);
+  assert.equal(ctx.sources.length,1);
+  const key=ctx.sources[0],end=key.to;
+  assert.ok(Math.abs(key.offset-.35)<1e-7);
+  assert.equal(key.from,2.05);
+  assert.ok(end>3.25);
+  audio.schedule('piano',60,2,1,.6,undefined,4);
+  audio.schedule('piano',60,1,.2,.6);
+  assert.equal(ctx.sources.length,1);
+  audio.schedule('violin',69,2.1,.5);
+  assert.deepEqual(requests,[]);
+  ctx.currentTime=3;
+  audio.release();
+  assert.equal(key.to,end);
+  audio.stop();
+  assert.equal(key.to,3.012);
 });

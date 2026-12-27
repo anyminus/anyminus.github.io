@@ -106,3 +106,26 @@ test('missing, silent and corrupt files preserve the synth fallback for those no
   assert.equal(played.length, 0);
   assert.equal(grand.note({midi:60}, 0, .5), true);
 });
+
+test('physical pedal extends key decay, caches strikes and never fetches the bank', t=>{
+  const {grand,played,calls}=fixture(t);
+  const key={mode:'physical',midi:60,velocity:.75};
+  for(const pedal of [0,1])assert.ok(grand.note({...key,pedal},0,.5));
+  assert.equal(played.length,4);
+  assert.equal(played[0].source.buffer,played[2].source.buffer);
+  assert.equal(played[1].source.buffer,played[3].source.buffer);
+  assert.ok(played[0].end+.4<played[2].end);
+  assert.equal(calls.length,0);
+});
+
+test('concert voice keeps working per key when the recording is unavailable',async t=>{
+  const {grand,played}=fixture(t,true);
+  await grand.ready;
+  for(const midi of [39,60])assert.ok(grand.note({mode:'grand',midi},0,.3));
+  assert.equal(played.length,4);
+  assert.ok(played[0].source.buffer.duration<3);
+  assert.equal(played[2].source.buffer.duration,3.75);
+  assert.equal(played[3].end,.32);
+  assert.ok(grand.note({mode:'grand',midi:60},1,.2,.12));
+  assert.equal(played.length,5);
+});
