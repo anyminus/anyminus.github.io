@@ -7,7 +7,7 @@ import {getPromoOrigin,githubPromoOrigin} from './promo-origin.mjs';
 const origin=getPromoOrigin();
 const dir=new URL('../dist/',import.meta.url);await mkdir(dir,{recursive:true});
 const brand=await readFile(new URL('../brand.svg',import.meta.url));
-for(const name of ['brand.svg','.nojekyll','404.html'])await copyFile(new URL('../'+name,import.meta.url),new URL(name,dir));
+for(const name of ['brand.svg','.nojekyll','404.html','LICENSE.txt'])await copyFile(new URL('../'+name,import.meta.url),new URL(name,dir));
 await cp(new URL('../room/',import.meta.url),new URL('room/',dir),{recursive:true});
 await cp(new URL('../terms/',import.meta.url),new URL('terms/',dir),{recursive:true});
 const assets=new URL('assets/',dir);
