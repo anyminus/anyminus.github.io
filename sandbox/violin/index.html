@@ -25,7 +25,7 @@
 <meta name="twitter:description" content="Оригинал — Михаил Малышев (Tsingular). Скрипка играет Михаила Круга. С тебя — караоке!">
 <meta name="twitter:image" content="https://anyminus.github.io/sandbox/violin/fraer-violin-v1.jpg">
 <meta name="twitter:image:alt" content="«Фраер» для скрипки и караоке. Робот ведёт смычком по струнам рядом с вокальным микрофоном.">
-<link rel="stylesheet" href="style.css?v=studio1">
+<link rel="stylesheet" href="style.css?v=studio2">
 </head>
 <body>
 <main>
@@ -83,12 +83,16 @@
     <h2>Звук</h2>
     <label><span><input type="checkbox" id="violinOn" checked> Скрипка</span><input type="range" id="violin" value="90" aria-label="Громкость скрипки"><output></output></label>
     <label><span><input type="checkbox" id="pianoOn" checked> Фортепиано</span><input type="range" id="piano" value="32" aria-label="Громкость фортепиано"><output></output></label>
-    <label>Отклик зала<input type="range" id="room" value="30"><output></output></label>
+    <label class="choose">Тембр<select id="tone"><option value="studio">Живая скрипка</option><option value="model">Модель струн</option></select></label>
+    <label class="choose">Слушаем<select id="mic"><option value="hall">Из зала</option><option value="player">У скрипача</option><option value="bridge">У подставки</option></select></label>
+    <label>Отклик зала<input type="range" id="room" value="46"><output></output></label>
+    <label>Громкость<input type="range" id="volume" value="90"><output></output></label>
     <label>Темп<input type="range" id="speed" min="50" max="150" value="100" step="5"><output></output></label>
-    <label class="check"><input id="robot" type="checkbox" checked> Руки скрипача</label>
+    <label class="choose">Руки скрипача<select id="hands"><option value="skin">Человек</option><option value="robot">Робот</option><option value="off">Скрыть</option></select></label>
+    <label class="check"><input id="vibrato" type="checkbox" checked> Вибрато при ручной игре</label>
     <label class="check"><input id="varnish" type="checkbox" checked> Грунт и лак</label>
-    <dl><dt>Колебания струны</dt><dd id="wasm">Загрузка…</dd><dt>Синтез звука</dt><dd>Web Audio</dd></dl>
     <button id="first">С первой ноты скрипки</button>
+    <dl><dt>Колебания струны</dt><dd id="wasm">Загрузка…</dd><dt>Звук</dt><dd id="soundInfo" role="status">Web Audio</dd></dl>
   </section>
   <section hidden>
     <h2>Спасибо, Михаил!</h2>
@@ -100,7 +104,8 @@
     <dl><dt>Ель, верх</dt><dd>400 кг/м³</dd><dt>Жёсткость</dt><dd>11,5 / 0,85 ГПа</dd>
     <dt>Клён, низ</dt><dd>600 кг/м³</dd><dt>Жёсткость</dt><dd>11,0 / 1,75 ГПа</dd><dt>Объём воздуха</dt><dd>2,06 л</dd>
     <dt>A0</dt><dd>251 Гц</dd><dt>CBR</dt><dd>385 Гц</dd><dt>B1−</dt><dd>448 Гц</dd><dt>B1+</dt><dd>540 Гц</dd></dl>
-    <p>Нажим меняет атаку и шум смычка. Положение смычка и рабочая длина струны задают задержку отражения от подставки. Параметры древесины приведены для справки. Для колебаний струны используем 12 мод. Тембр скрипки синтезирован по спектрам отдельных нот <a href="https://github.com/sgossner/VSCO-2-CE">VSCO 2 CE</a> (CC0). Геометрия, движения и звук приближённые.</p>
+    <p>Нажим меняет атаку и шум смычка. Положение смычка и рабочая длина струны задают задержку отражения от подставки. Параметры древесины приведены для справки. Для колебаний струны используем 12 мод. В режиме «Живая скрипка» звучат отдельные ноты <a href="https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Solo%20Violin/Arco%20Vib">VSCO 2 CE</a> (CC0). Для режима «Модель струн» мы измерили обертоны четырёх открытых струн в ручном режиме симулятора Михаила. В обоих режимах смычок и корпус влияют на тембр.</p>
+    <p>Кисти созданы на основе модели <a href="https://github.com/immersive-web/webxr-input-profiles/tree/f4992299601614adbfefd398dc8e281556bb7444/packages/assets/profiles/generic-hand">WebXR Generic Hand</a> (Amazon, <a href="./hand/LICENSE.md">MIT</a>). У каждой кисти 25 опорных точек. Положение пальцев рассчитывается по нотам, форма и деформация кожи приближённые.</p>
     <p>На создание этой версии нас вдохновила <a href="https://www.tsingular.ru/portfolio/violin/" target="_blank" rel="noopener noreferrer">«Скрипка и Маленькая ночная серенада» Михаила Малышева (Tsingular)</a>. В AnyMinus мы создали собственную 3D-сцену и синтезатор, перенесли вокальную мелодию «Фраера» на скрипку и добавили партию фортепиано.</p>
   </section>
 </aside>
@@ -112,6 +117,6 @@
   <button id="mute" aria-pressed="true">Фортепиано</button>
   <button id="more" aria-controls="panel" aria-expanded="true">Параметры</button>
 </footer>
-<script type="module" src="app.mjs?v=studio1"></script>
+<script type="module" src="app.mjs?v=studio2"></script>
 </body>
 </html>
