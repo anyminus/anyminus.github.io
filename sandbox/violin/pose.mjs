@@ -36,9 +36,9 @@ export function rightPose(stroke=0,force=.7){
   const joints=[wrist];
   // Thumb opposes the middle finger at the end of the leather winding.
   curl(joints,[261+3*roll,-55+2*roll,45-2*roll-load],
-    [252,-6.5,6],[-.25,-.55,-1],[28,27,13],1.15);
+    [252,-7.1,6],[-.25,-.55,-1],[28,27,13],1.15);
   const roots=[[234,-17,55],[255,-11,57],[275,-11,54],[294,-19,51]];
-  const tips=[[221,11,11],[253,11.5,4],[273,12,7],[294,1,27]];
+  const tips=[[221,9.3,11.5],[253,11.5,4],[273,12,7],[294,1.4,26.6]];
   for(let i=0;i<4;i++){
     const [x,y,z]=roots[i];
     const root=[x+2*roll,y+2*roll,z+roll*(i-1.5)-load*(1.55-.4*i)];
