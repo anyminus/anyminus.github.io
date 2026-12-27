@@ -1,3 +1,4 @@
+import {DeveloperUsageCount} from '../../DeveloperUsageCount';
 import {LiquidSurface,LiquidGlassPolicy} from '../liquid/LiquidSurface';
 import {usePlayerEdgeBackground} from './hooks/playerEdgeBackground';
 import {LyricsRecheckControl} from '../../LyricsRecheckControl';
@@ -88,6 +89,7 @@ export function renderDefaultLiveCatalog(model:LiveCatalogViewModel){
   {key:'pitch',label:trUi('Тональность'),value:pitch>0?'+'+pitch:String(pitch)},
   {key:'speed',label:trUi('Скорость'),value:speed.toFixed(1)+'×'}
  ].map(({key,label,value})=><div key={key} data-parameter={key}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+ {developerMode&&recordingAccountToken&&playerReady&&!privateReview&&!videoMode&&!comparisonModeEnabled&&<DeveloperUsageCount kind="karaoke" id={selected.providerTrackId} token={recordingAccountToken}/>}
  </div>
  {lyricPair&&playerReady&&!loadingAudio&&!videoMode&&!comparisonModeEnabled&&<KaraokeFeedback key={lyricPair+':'+(recordingAccountToken??'guest')} trackId={selected.providerTrackId} pairId={lyricPair} title={selected.title} artist={selected.artist} getPosition={getPlaybackPositionMs} getToken={getTelegramToken} onLogin={onTelegramLogin} send={karaokeFeedback}/>}
  {!privateReview&&playerReady&&!loadingAudio&&!videoMode&&!songEnded&&<PlayerCoach hasCover={!!coverSource} timed={lyrics.length>0} pitchAvailable={pitchAvailable} mixerExpanded={!focus||coachMixer} onMixer={setCoachMixer}/>}

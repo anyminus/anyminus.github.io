@@ -1,3 +1,4 @@
+import {DeveloperUsageCount} from '../../DeveloperUsageCount';
 import {showTour} from '../../karaokeTour.mjs';
 import '../../karaokeTour.css';
 import {hideMissingSong,requestLyricsFields} from '../../listLyrics';
@@ -60,6 +61,7 @@ export function renderDefaultApp(model:AppViewModel & ExternalPlaylistViewAction
  const {isExternalPlaylistFavorite,toggleExternalPlaylistFavorite,shareExternalPlaylist,savedExternalPlaylists=[],openSavedExternalPlaylist,externalPlaylistResolving,externalPlaylistResolveFailed,retryExternalPlaylist}=model;
  const proposalHistorySession=(lyricsReviewToken||publicationAdminScope||canViewArchitecture)?telegram.session:null;
  const externalArt=externalSelection as (typeof externalSelection & ExternalPlaylistViewArtwork);
+ const collectionUsage=developerMode&&model.openedCollectionReady&&model.openedCollectionId&&telegram.session?.token?<DeveloperUsageCount key={model.openedCollectionId} kind="collection" id={model.openedCollectionId} token={telegram.session.token} refresh={model.collectionOpenRecorded}/>:null;
  const externalDetail=route.page==='collection'&&/^external-ym-[1-9][0-9]{0,19}-[1-9][0-9]{0,19}$/.test(route.id);
  const externalTitle=collection?.name||model.externalHeader?.title||savedExternalPlaylists.find(p=>'external-'+p.id===route.id)?.name||trUi('Плейлист');
  function externalTrackRow(item:NonNullable<typeof externalArt>['tracks'][number]){
@@ -118,7 +120,7 @@ export function renderDefaultApp(model:AppViewModel & ExternalPlaylistViewAction
  </>}
  {route.page==='collection'&&<>
   {externalDetail?<CollectionDetailView header={header(trUi('Подборка'))} id={route.id} title={externalTitle} coverUrl={externalArt?.coverUrl??model.externalHeader?.coverUrl}
-   summary={externalArt&&collection?trUi('В источнике:')+' '+externalArt.sourceCount+' · '+trUi('Готово к караоке:')+' '+collection.trackIds.length:null}
+   summary={<>{externalArt&&collection?trUi('В источнике:')+' '+externalArt.sourceCount+' · '+trUi('Готово к караоке:')+' '+collection.trackIds.length:null}{collectionUsage}</>}
    favorite={!!isExternalPlaylistFavorite} actionsDisabled={!externalArt} onFavorite={toggleExternalPlaylistFavorite} onShare={shareExternalPlaylist}
    feedback={<>{externalPlaylistResolving&&<div className="ds-loading am-collection-loading-overlay am-collection-loading-caption" role="status"><LoaderCircle size={30} aria-hidden="true"/><span>{trUi('Загрузка…')}</span></div>}
     {externalPlaylistResolveFailed&&<><ErrorState>{trUi('Подборка недоступна.')}</ErrorState>{retryExternalPlaylist&&<Button variant="secondary" onClick={retryExternalPlaylist}>{trUi('Повторить запрос')}</Button>}</>}</>}
@@ -131,7 +133,7 @@ export function renderDefaultApp(model:AppViewModel & ExternalPlaylistViewAction
   </>}
  </>}
  {route.page==='public-playlist'&&(publishedCollection?<CollectionDetailView header={header(trUi('Подборка'))} id={publishedCollection.id} title={publishedCollection.title} coverUrl={publishedCollection.coverUrl}
-   summary={(publishedCollection.complete===true?((publishedTrackPages.view?.page??-1)>=0?publishedTrackPages.view!.sourceCount:publishedCollection.musicCount):publishedCollection.trackIds.length)+trUi(' треков')}
+   summary={<>{(publishedCollection.complete===true?((publishedTrackPages.view?.page??-1)>=0?publishedTrackPages.view!.sourceCount:publishedCollection.musicCount):publishedCollection.trackIds.length)+trUi(' треков')}{collectionUsage}</>}
    favorite={favoritePlaylists.includes('public-'+publishedCollection.id)} onFavorite={()=>togglePlaylistFavorite('public-'+publishedCollection.id)} onShare={model.sharePublishedPlaylist}>
    {publishedCollection.complete===true?<section className="section" aria-label={trUi('Песни плейлиста')}>
     {publishedTrackPages.loading&&!publishedRows.length&&collectionSpinner}
