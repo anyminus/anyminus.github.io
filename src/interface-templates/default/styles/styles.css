@@ -765,6 +765,8 @@ html[data-telegram-fullscreen] .karaoke-screen.karaoke-video-mode{padding-top:ca
 /* One 9:16 camera composition on every screen. Keep the existing controls
    accessible even on narrow phones; desktop controls stay around the portrait frame. */
 .karaoke-screen.karaoke-capture-active .video-capture-panel .video-karaoke-preview{inset:50% auto auto 50%;width:min(100vw,56.25vh);height:min(100vh,177.7777778vw);width:min(100vw,56.25dvh);height:min(100dvh,177.7777778vw);aspect-ratio:9/16;transform:translate(-50%,-50%);background:#101019}
+/* Top teleprompter: align the fixed-ratio live camera and transparent overlay together near the lens. Bottom mode retains the centered preview; export dimensions are unchanged. */
+.karaoke-screen.karaoke-capture-active .video-capture-panel.lyrics-at-top .video-karaoke-preview{top:0;transform:translateX(-50%)}
 @media(orientation:landscape){.karaoke-screen.karaoke-capture-active{width:min(100vw,max(360px,56.25vh));width:min(100vw,max(360px,56.25dvh));left:0;right:0;margin-inline:auto;column-gap:0}}
 
 /* Recording result is a full player overlay. Old technical panel is staff-only. */

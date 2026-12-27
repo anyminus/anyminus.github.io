@@ -35,7 +35,7 @@ function cached<K,V>(cache:Map<K,V>,key:K,compute:()=>V){const hit=cache.get(key
 export function resetVideoMotion(canvas:HTMLCanvasElement|null){if(canvas){motionByCanvas.delete(canvas);layoutsByCanvas.delete(canvas);labelsByCanvas.delete(canvas);}}
 function blendColor(a:string,b:string,t:number){if(!/^#[0-9a-f]{6}$/i.test(a)||!/^#[0-9a-f]{6}$/i.test(b))return t<.5?a:b;const x=parseInt(a.slice(1),16),y=parseInt(b.slice(1),16);return 'rgb('+[16,8,0].map(shift=>Math.round(((x>>shift)&255)*(1-t)+((y>>shift)&255)*t)).join(',')+')';}
 export type CameraLayout={mirror:boolean;fixedSize?:{width:number;height:number};pip?:{video:HTMLVideoElement;mirror:boolean}};
-export type DisplayViewport={width:number;height:number;top:number;bottom:number};
+export type DisplayViewport={width:number;height:number;top:number;bottom:number;lyricsAtTop?:boolean};
 export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement,lines:readonly TimedLine[],seconds:number,metadata:VideoMetadata,template:VideoTemplate=classicVideoTemplate,revision=0,now=performance.now(),animate=true,rate=1,mask?:(ctx:CanvasRenderingContext2D,video:HTMLVideoElement,w:number,h:number,now:number)=>void,display?:DisplayViewport,cameras?:CameraLayout){
  if(video.readyState<2||!video.videoWidth||!video.videoHeight)return false;
  if(!display&&watermarkLogo&&!watermarkLogo.complete)return false;
@@ -132,7 +132,7 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
   // Match the main player's typography: active and adjacent at 100%, distant at 75%.
   // Freeze wraps at the full-size layout, then scale glyphs continuously; changing
   // wrapping mid-transition caused jumps. Outgoing and entering never coexist.
-  const available=bottom-headerEnd,compactGap=Math.max(2,unit*.009),lineSpacing=1.25;
+  const available=bottom-headerEnd-(display.lyricsAtTop?gap:0),compactGap=Math.max(2,unit*.009),lineSpacing=1.25;
   const intro=index<0,reserveCountdown=hasIntroCountdown(firstStart,rate); // Stable fit: no font jump when the countdown disappears.
   const fit=Math.min(1,Math.max(.05,(available-(reserveCountdown?3:2)*compactGap)/((2*2.75+(reserveCountdown?1:0))*activeSize*lineSpacing)));
   const currentPx=Math.max(1,activeSize*fit);
@@ -165,9 +165,13 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
   let cursor=bottom;
   const rows=visibleRows.filter(row=>row.item.rows.length).reverse().map(row=>{const height=row.item.rows.length*row.item.size*lineSpacing;cursor-=height*row.space;const positioned={...row,y:cursor};cursor-=compactGap*row.space;return positioned;}).reverse();
   const firstY=rows[0]?.y??bottom,countdownY=firstY-(countdownItem?countdownItem.size*lineSpacing+compactGap:0);
+   // Translate only the on-screen stack. The exported video keeps its original bottom composition.
+   // Reserve the countdown font size for stable typography, but do not leave
+   // an empty countdown row above the lyrics when no countdown is painted.
+   const offset=display.lyricsAtTop?headerEnd+gap-(countdown!==null&&countdownItem?countdownY:firstY):0;
   ctx.save();ctx.beginPath();ctx.rect(0,headerEnd,w,Math.max(0,bottom-headerEnd+1));ctx.clip();ctx.textAlign=template.lyrics.align;ctx.textBaseline='top';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=Math.max(2,unit*.008);
-  if(countdown!==null&&countdownItem){ctx.font=font(countdownItem.weight,countdownItem.size);ctx.fillStyle=activeColor;paintCountdown(String(countdown),countdownItem.size,countdownY,1);}
-  for(const row of rows){if(row.alpha<=0)continue;ctx.globalAlpha=row.alpha;ctx.font=font(row.item.weight,row.item.size);ctx.fillStyle=row.color;let y=row.y;for(const text of row.item.rows){ctx.fillText(text,x(template.lyrics.align),y,width);y+=row.item.size*lineSpacing;}}
+  if(countdown!==null&&countdownItem){ctx.font=font(countdownItem.weight,countdownItem.size);ctx.fillStyle=activeColor;paintCountdown(String(countdown),countdownItem.size,countdownY+offset,1);}
+  for(const row of rows){if(row.alpha<=0)continue;ctx.globalAlpha=row.alpha;ctx.font=font(row.item.weight,row.item.size);ctx.fillStyle=row.color;let y=row.y+offset;for(const text of row.item.rows){if(!display.lyricsAtTop||y+row.item.size<=bottom+1)ctx.fillText(text,x(template.lyrics.align),y,width);y+=row.item.size*lineSpacing;}}
   ctx.restore();return true;
  }
  const height=(item:ReturnType<typeof layout>)=>item.rows.length*item.size*1.24;

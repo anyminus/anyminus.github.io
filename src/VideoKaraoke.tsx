@@ -24,7 +24,7 @@ import {loadSmartVocal,saveSmartVocal,type SmartVocalSettings,type SmartVocalRea
 import {loadSync,saveSync,loadMonitorBoost,saveMonitorBoost,delayedClock,loadRecordingLevels,saveRecordingLevels,loadVoiceEffects,saveVoiceEffects,boundedVoiceEffects,type VoiceEffects,type RecordingLevels,type SyncSettings,type AudioDiagnostics,type ClockSample} from './recordingSync';
 import {drawKaraokeFrame,overlaySupported,resetVideoMotion,type TimedLine,type CameraLayout} from './videoOverlay';
 import {createFaceMask,type FaceMask,type MaskStatus} from './faceMask';
-import {VIDEO_CAPTURE_RATIO,portraitCaptureSize} from './videoCapturePolicy';
+import {VIDEO_CAPTURE_RATIO,portraitCaptureSize,topLyricsToolsY,readLyricsAtTop,saveLyricsAtTop} from './videoCapturePolicy';
 import {startStemCapture,type StemKind} from './recordingStems';
 import {loadBleedMode,saveBleedMode,micPreferences,type BleedMode} from './musicBleed';
 const noVideoLyrics:readonly TimedLine[]=[];
@@ -212,6 +212,8 @@ function useVideoKaraokeController(props:Props){
  const maskActive=phase==='preview'||phase==='starting'||phase==='recording'||phase==='finishing';
  useEffect(()=>{if(!maskEnabled||!maskActive)return;const mask=createFaceMask(setMaskStatus);faceMask.current=mask;return()=>{mask.dispose();if(faceMask.current===mask)faceMask.current=null;};},[maskEnabled,maskActive]);
  const [includeLyrics,setIncludeLyrics]=useState(()=>accountInitial?.includeLyrics??readGuestVideoOptions().includeLyrics);
+ const [lyricsAtTop,setLyricsAtTop]=useState(readLyricsAtTop);
+ function updateLyricsAtTop(value:boolean){setLyricsAtTop(value);saveLyricsAtTop(value);}
  function updateVideoOptions(value:{maskEnabled?:boolean;includeLyrics?:boolean}){if(value.maskEnabled!==undefined)setMaskEnabled(value.maskEnabled);if(value.includeLyrics!==undefined)setIncludeLyrics(value.includeLyrics);if(!account.patch(value))saveGuestVideoOptions(value)}const recordLyrics=useRef(false);const [unsupported,setUnsupported]=useState(false);const apple=appleMobile(),missingMP4=apple&&!mp4Available(),missingCanvas=!overlaySupported();const supported=basicSupport()&&!unsupported&&!missingMP4&&!missingCanvas;
  const displayCanvas=useRef<HTMLCanvasElement|null>(null);
  const previewResult=useRef<HTMLVideoElement|null>(null),resultThumb=useRef<HTMLVideoElement|null>(null);const canvas=useRef<HTMLCanvasElement|null>(null),canvasStream=useRef<MediaStream|null>(null);
@@ -288,11 +290,29 @@ function useVideoKaraokeController(props:Props){
    const cv=canvas.current,vid=preview.current,p=latest.current;
    if(vid&&cv&&now+1>=nextFrame){nextFrame=nextFrame===0?now+period:nextFrame+Math.max(1,Math.floor((now+1-nextFrame)/period)+1)*period;try{const sample=delayedClock(clockHistory.current,{time:now,position:p.audio.current?.position??0,revision:p.seekRevision.current},phase==='preview'?0:recordDelay.current);drawKaraokeFrame(cv,vid,visibleLyrics(p,phase==='preview'),sample.position,{title:p.title,artist:p.artist},undefined,sample.revision,now,(p.playing||phase==='finishing')&&!reduced.matches,p.audio.current?.speed??1,primaryMask(),undefined,cameraLayout());}catch{/* temporary missing camera frame */}}
    const screen=displayCanvas.current,displayPeriod=1000/60;
-   if(screen&&vid&&now+1>=nextDisplay){nextDisplay=nextDisplay===0?now+displayPeriod:nextDisplay+Math.max(1,Math.floor((now+1-nextDisplay)/displayPeriod)+1)*displayPeriod;try{const box=screen.getBoundingClientRect(),root=screen.closest('[data-am-surface="player"]'),top=root?.querySelector('[data-am-video-boundary="top"]')?.getBoundingClientRect(),dock=root?.querySelector('[data-am-video-boundary="bottom"]')?.getBoundingClientRect();if(box.width>0&&box.height>0)drawKaraokeFrame(screen,vid,p.lyrics,p.audio.current?.position??0,{title:p.title,artist:p.artist},undefined,p.seekRevision.current,now,(p.playing||phase==='finishing')&&!reduced.matches,p.audio.current?.speed??1,primaryMask(),{width:box.width,height:box.height,top:Math.max(0,(top?.bottom??box.top)-box.top),bottom:Math.max(0,box.bottom-(dock?.top??box.bottom))},cameraLayout());}catch{/* temporary missing camera frame */}}
+   if(screen&&vid&&now+1>=nextDisplay){
+    nextDisplay=nextDisplay===0?now+displayPeriod:nextDisplay+Math.max(1,Math.floor((now+1-nextDisplay)/displayPeriod)+1)*displayPeriod;
+    try{
+     const box=screen.getBoundingClientRect(),root=screen.closest('[data-am-surface="player"]'),top=root?.querySelector('[data-am-video-boundary="top"]')?.getBoundingClientRect(),dock=root?.querySelector('[data-am-video-boundary="bottom"]')?.getBoundingClientRect();
+     const tools=root?.querySelector<HTMLElement>('.video-camera-tools'),header=root?.querySelector('.karaoke-header')?.getBoundingClientRect();
+     let lyricsTop=top?.bottom??box.top,lyricsBottom=dock?.top??box.bottom;
+     // Keep the existing flow and close/record buttons unchanged: move only the relative camera tools.
+     // Reserve one stable lyric region (not dependent on wrapping or song progress).
+     if(lyricsAtTop&&p.lyrics.length>0&&tools&&header&&tools.offsetHeight>0&&(phase==='preview'||phase==='recording')){
+      const previousOffset=parseFloat(tools.style.top)||0,normalTop=tools.getBoundingClientRect().top-previousOffset;
+      lyricsTop=Math.max(box.top,header.bottom);
+      const target=topLyricsToolsY(box.width,lyricsTop,normalTop,Math.min(box.bottom,lyricsBottom),tools.offsetHeight);
+      const offset=Math.max(0,Math.floor(target-normalTop)),cssTop=offset+'px';
+      if(tools.style.top!==cssTop)tools.style.top=cssTop;
+      lyricsBottom=Math.min(lyricsBottom,normalTop+offset);
+     }else if(tools?.style.top){tools.style.removeProperty('top');}
+     if(box.width>0&&box.height>0)drawKaraokeFrame(screen,vid,p.lyrics,p.audio.current?.position??0,{title:p.title,artist:p.artist},undefined,p.seekRevision.current,now,(p.playing||phase==='finishing')&&!reduced.matches,p.audio.current?.speed??1,primaryMask(),{width:box.width,height:box.height,top:Math.max(0,lyricsTop-box.top),bottom:Math.max(0,box.bottom-lyricsBottom),lyricsAtTop},cameraLayout());
+    }catch{/* temporary missing camera frame */}
+   }
    raf=requestAnimationFrame(tick);
   }
   raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf);
- },[showOverlay,phase,includeLyrics]);
+ },[showOverlay,phase,includeLyrics,lyricsAtTop]);
  useEffect(()=>{const hidden=()=>{if(!document.hidden)return;setSurveyOpen(false);if(recorder.current)finish(trUi('Запись остановлена: приложение свернули.'));else if(camera.current){cancel();setError(trUi('Камера отключена: приложение свернули.'));}};document.addEventListener('visibilitychange',hidden);return()=>document.removeEventListener('visibilitychange',hidden);},[]);
  async function enable(){
   setError('');setMicProcessingWarning(false);setBleedWarning('');setSyncOpen(false);setDiagnostics(null);setAppliedDelay(0);clearResult();if(!supported){setError(trUi('Ваш телефон или браузер не поддерживает видеокараоке. Откройте AnyMinus в актуальном Chrome или Safari.'));return;}
@@ -545,7 +565,7 @@ function useVideoKaraokeController(props:Props){
  const storyPremiumBlocked=props.telegramMode==='mini'&&!recordingStoryAllowed(nativeShareClient(),resultAdmin);
  const canShareRecording=(file:File)=>props.telegramMode==='mini'&&supportsPreparedShare(nativeShareClient())||(!apple||file.type==='video/mp4')&&canShareFile(file);
  const openSocialExternal=(href:string)=>tryOpenExternalInMiniApp(href,props.telegramMode??'browser');
- return {storyPremiumBlocked,canShareRecording,openSocialExternal,props,frameStyle,recordingStartedAt,reportTextArea,phase,error,result,viewOpen,setViewOpen,surveyOpen,stemFiles,stemsPending,pauseStems,viewer,viewButton,levels,monitorBoost,mastering,masterProgress,masterStats,masterMessage,masterTarget,updateMasterTarget,updateMastering,cancelMastering,vocalMonitor,vocalMonitorVolume,vocalMonitorPreferred,applyVocalMonitor,hifi,activeHiFi,sessionType,updateHiFi,voiceEffects,smartLatency,latencyState,updateSmartLatency,smart,smartReading,updateSmart,meter,updateVoiceEffects,updateMonitorBoost,updateLevels,micProcessingWarning,bleedMode,bleedWarning,updateBleed,settingsDialog,syncOpen,setSyncOpen,syncSettings,diagnostics,outputName,appliedDelay,updateSync,refreshDiagnostics,facing,pipOn,cameraChanging,dualAvailable,pipPreview,flipCamera,toggleDualCamera,sharing,shareHint,socialTarget,videoShareBusy,downloadBusy,downloadConsent,setDownloadConsent,adminResultOpen,storyBusy,storyProgress,storyStage,storyHint,setStoryHint,resultAdmin,maskStatus,maskEnabled,maskLabel,includeLyrics,updateVideoOptions,apple,supported,missingMP4,missingCanvas,displayCanvas,previewResult,resultThumb,canvas,canIncludeLyrics,showOverlay,preview,account,recordingReportText,saveDiagnosticReport,copyDiagnosticReport,closeViewer,cancel,downloadDesktopVideo,saveLocalFile,share,cancelStory,publishRecordingStory,active,answerHeadphones,opposite,canShareFile,appleMobile,desktopRecording,openSurvey,forceFinish,cancelVideoTransfer,closeResult,openAdminResult,closeAdminResult,shareSong,attachStemPlayer,hasTakeReport,getPresetValues};
+ return {storyPremiumBlocked,canShareRecording,openSocialExternal,props,frameStyle,recordingStartedAt,reportTextArea,phase,error,result,viewOpen,setViewOpen,surveyOpen,stemFiles,stemsPending,pauseStems,viewer,viewButton,levels,monitorBoost,mastering,masterProgress,masterStats,masterMessage,masterTarget,updateMasterTarget,updateMastering,cancelMastering,vocalMonitor,vocalMonitorVolume,vocalMonitorPreferred,applyVocalMonitor,hifi,activeHiFi,sessionType,updateHiFi,voiceEffects,smartLatency,latencyState,updateSmartLatency,smart,smartReading,updateSmart,meter,updateVoiceEffects,updateMonitorBoost,updateLevels,micProcessingWarning,bleedMode,bleedWarning,updateBleed,settingsDialog,syncOpen,setSyncOpen,syncSettings,diagnostics,outputName,appliedDelay,updateSync,refreshDiagnostics,facing,pipOn,cameraChanging,dualAvailable,pipPreview,flipCamera,toggleDualCamera,sharing,shareHint,socialTarget,videoShareBusy,downloadBusy,downloadConsent,setDownloadConsent,adminResultOpen,storyBusy,storyProgress,storyStage,storyHint,setStoryHint,resultAdmin,maskStatus,maskEnabled,maskLabel,includeLyrics,updateVideoOptions,lyricsAtTop,updateLyricsAtTop,apple,supported,missingMP4,missingCanvas,displayCanvas,previewResult,resultThumb,canvas,canIncludeLyrics,showOverlay,preview,account,recordingReportText,saveDiagnosticReport,copyDiagnosticReport,closeViewer,cancel,downloadDesktopVideo,saveLocalFile,share,cancelStory,publishRecordingStory,active,answerHeadphones,opposite,canShareFile,appleMobile,desktopRecording,openSurvey,forceFinish,cancelVideoTransfer,closeResult,openAdminResult,closeAdminResult,shareSong,attachStemPlayer,hasTakeReport,getPresetValues};
 }
 export type VideoKaraokeViewModel=ReturnType<typeof useVideoKaraokeController>;
 export function VideoKaraoke(props:Props){
