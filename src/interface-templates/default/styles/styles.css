@@ -833,3 +833,12 @@ html[data-telegram-fullscreen] .karaoke-screen.karaoke-video-mode{padding-top:ca
 /* Developer-only readouts inherit the existing theme/hero metadata treatment. */
 .developer-usage-count{display:block;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .developer-karaoke-count{text-align:center}
+
+/* Let the live camera cover tall phones independently of the 9:16 overlay and export. */
+@media (max-aspect-ratio:9/16){
+ .karaoke-screen.karaoke-capture-active .video-capture-panel .video-karaoke-preview{overflow:visible}
+ .karaoke-screen.karaoke-capture-active .video-capture-panel .video-karaoke-preview>video{
+  height:100vh;height:100dvh;top:calc(50% - 50vh);top:calc(50% - 50dvh);bottom:auto;object-fit:cover;object-position:center
+ }
+ .karaoke-screen.karaoke-capture-active .video-capture-panel.lyrics-at-top .video-karaoke-preview>video{top:0}
+}
