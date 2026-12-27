@@ -4,25 +4,31 @@ import {createSound} from '../sandbox/violin/sound.mjs';
 
 // Check Web Audio scheduling without a device. This is not an audio rendering test.
 function context() {
-  const sources = [], filters = [], gains = [], waves = [];
-  const assign = function(value) { assert.ok(Number.isFinite(value)); this.value = value; };
-  const param = () => ({value: 0, setTargetAtTime: assign, setValueAtTime: assign,
+  const sources = [], filters = [], gains = [], waves = [], delays = [], guards = [];
+  const assign = function(value, time, constant) {
+    assert.ok(Number.isFinite(value) && Number.isFinite(time));
+    this.value = value;
+    this.events.push({value, time, constant});
+  };
+  const param = () => ({events: [], value: 0, setTargetAtTime: assign, setValueAtTime: assign,
     linearRampToValueAtTime: assign, exponentialRampToValueAtTime: assign});
   const node = {connect: dest => dest, disconnect() {}};
   function source() {
     const s = {...node, frequency: param(), detune: param(), setPeriodicWave(w) {this.wave = w;},
-      start(t) {this.from = t;}, stop(t) {this.to = t;}};
+      start(t, offset) {this.from = t; this.offset = offset;}, stop(t) {this.to = t;}};
     sources.push(s);
     return s;
   }
-  return {sources, filters, gains, waves, currentTime: 0, sampleRate: 48000, destination: {},
+  return {sources, filters, gains, waves, delays, guards, currentTime: 0, sampleRate: 48000, destination: {},
     createGain() {const g = {...node, gain: param()}; gains.push(g); return g;},
+    createDelay() {const d = {...node, delayTime: param()}; delays.push(d); return d;},
+    createWaveShaper() {const g = {...node}; guards.push(g); return g;},
     createOscillator: source, createBufferSource: source,
     createPeriodicWave(re, im) {const w = [...re, ...im]; waves.push(w); return w;},
     createBuffer: (_, n) => ({getChannelData: () => new Float32Array(n)}),
     createConvolver: () => ({...node}),
     createBiquadFilter() {
-      const f = {...node, frequency: param(), Q: param()};
+      const f = {...node, frequency: param(), Q: param(), gain: param(), detune: param()};
       filters.push(f);
       return f;
     },
@@ -48,6 +54,63 @@ test('separate faders, resonance Q, cancellation and immediate restart', () => {
   assert.ok(ctx.sources.at(-1).to > .25);
   audio.stop();
   audio.stop();
+});
+
+test('bow position changes the bridge reflection and held timbre without restarting notes', () => {
+  const ctx = context(), audio = createSound(ctx);
+  audio.setBow(.1, 50);
+  audio.schedule('violin', 69, 0, 1);
+  const delay = ctx.delays[0].delayTime;
+  assert.ok(Math.abs(delay.value - 50 / (328 * 440)) < 1e-9);
+  const color = ctx.filters.find(f => f.type === 'lowpass' && f.frequency.value > 100);
+  const first = color.frequency.value;
+  ctx.currentTime = .14;
+  audio.setBow(2, 10);
+  assert.equal(ctx.sources.length, 3);
+  assert.deepEqual(delay.events.at(-1), {value: 10 / (328 * 440), time: .14, constant: .014});
+  assert.ok(color.frequency.value > first);
+  audio.setBow(4, -3);
+  assert.equal(delay.events.length, 1);
+  audio.setBow(.7, 30);
+  audio.schedule('violin', 69, 1, 1, .8, 62);
+  assert.ok(ctx.delays[1].delayTime.value > delay.value);
+  ctx.sources[0].onended();
+  audio.setBow(.9, 17);
+  assert.equal(delay.events.length, 2);
+  const held = ctx.delays[1].delayTime;
+  audio.stop();
+  audio.setBow(.6, 15);
+  assert.equal(held.events.length, 1);
+});
+
+test('short and open strokes have no finger vibrato, sustained strokes vary and tails are bounded', () => {
+  const vibrato = (midi, duration) => {
+    const ctx = context(), audio = createSound(ctx);
+    audio.schedule('violin', midi, 0, duration);
+    const depth = ctx.gains.find(g => g.gain.events.length === 3).gain.events;
+    assert.ok(depth[0].time < depth[1].time && depth[1].time < depth[2].time);
+    assert.equal(depth[2].time, duration);
+    assert.ok(ctx.sources.every(s => s.to <= duration + .1));
+    return depth[1].value;
+  };
+  assert.equal(vibrato(69, 1), 0);
+  assert.equal(vibrato(70, .07), 0);
+  assert.ok(vibrato(70, 1) > 12);
+  const ctx = context(), audio = createSound(ctx);
+  audio.schedule('violin', 70, 0, 1);
+  audio.schedule('violin', 70, 1, 1);
+  assert.notEqual(ctx.sources[2].offset, ctx.sources[5].offset);
+  assert.notEqual(ctx.sources[1].frequency.value, ctx.sources[4].frequency.value);
+});
+
+test('master soft ceiling preserves silence, low levels and headroom', () => {
+  const ctx = context();
+  createSound(ctx);
+  const curve = ctx.guards[0].curve;
+  assert.ok(curve[0] > -.96 && curve.at(-1) < .96);
+  assert.equal(curve[1024], 0);
+  assert.equal(curve[1536], .5);
+  assert.ok(curve.every((v, i) => !i || v >= curve[i - 1]));
 });
 
 test('both instruments use bounded, equal-power wave tables with no DC', () => {

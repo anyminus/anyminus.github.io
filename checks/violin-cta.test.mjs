@@ -28,6 +28,7 @@ test('credit and large social preview are present before scripts run', async () 
     assert.equal(tags['twitter:'+tag],tags['og:'+tag]);
   }
   assert.match(tags['og:description'], /Михаила Круга.*караоке/);
+  assert.match(tags['og:description'], /^Оригинал — Михаил Малышев \(Tsingular\)/);
   assert.equal(tags.description, tags['og:description']);
   const file = 'fraer-violin-v1.jpg';
   assert.equal(tags['og:image'],tags['og:url']+file);

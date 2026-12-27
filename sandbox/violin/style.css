@@ -1,11 +1,9 @@
 *{box-sizing:border-box} [hidden]{display:none!important}
 :root{color-scheme:dark;--panel:clamp(335px,29vw,405px);--glass:rgba(15,19,25,.88);--red:#e6334d;--space:16px;--dock:76px}
 body{margin:0;height:100dvh;overflow:hidden;background:radial-gradient(ellipse at 43% 18%,#39302e 0%,#211f22 43%,#12121c 68%);color:#f4f5f7;font:14px/1.45 system-ui,sans-serif}
-.floor{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at 28% 75%,#140f0fd6,transparent 30%),radial-gradient(ellipse at 90% 60%,#a1b1d460,transparent 35%)}
-.floor:after{content:"";position:absolute;inset:39% -50% -48%;transform:perspective(360px) rotateX(54deg) rotateZ(16deg);background:repeating-linear-gradient(106deg,#0d0b0a33 0 2px,transparent 3px 45px,#06060955 46px 47px,#e3af8f13 48px 112px),repeating-linear-gradient(106deg,#8c695d11 0 4px,#44353155 5px 6px),linear-gradient(110deg,transparent 28%,#221919 29%,#281e1f 36%,transparent 37%,transparent 54%,#190e0e 55%),#604c46;mask-image:linear-gradient(transparent,#000 30%);opacity:.73}
 main{position:absolute;inset:0 calc(var(--panel) + 24px) calc(var(--dock) + 28px) 0}
 .wide main{right:0}
-#gl{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#gl{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 #gl:active{cursor:grabbing}
 header{position:absolute;top:var(--space);left:24px;text-shadow:0 2px 8px #000;pointer-events:none}
 h1,h2{font:normal clamp(34px,3.8vw,56px)/1.03 Georgia,serif;margin:0;letter-spacing:-.035em}
