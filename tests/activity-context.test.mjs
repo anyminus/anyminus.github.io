@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkedOrigin,listId,songOrigin} from '../src/activityContext.mjs';
+import {checkedOrigin,listId,searchIdForSession,songOrigin} from '../src/activityContext.mjs';
 test('song source retains public IDs and drops names and snapshot payloads',()=>{
  const uuid='12345678-1234-4234-8234-123456789012';
  assert.equal(listId('public-'+uuid),uuid);
@@ -59,4 +59,11 @@ test('already vetoed nonmusic never enters deferred lyrics calls; metadata veto 
  await runInNewContext(stripTypeScriptTypes(body).replace(/^export /,'')+'\nenrichDeferredSearch(tracks,signal,()=> "synthetic",publish)',context);
  assert.deepEqual(calls.sort(),['2','3']);
  assert.deepEqual(hints,[['3','NONE']]);
+});
+test('search source cannot identify a former session or a different search',()=>{
+ const receipt={id:'12345678-1234-4234-8234-123456789012',query:'synthetic query',token:'synthetic A'};
+ assert.equal(searchIdForSession(receipt,'synthetic query','synthetic A'),receipt.id);
+ assert.equal(searchIdForSession(receipt,'synthetic query','synthetic B'),null);
+ assert.equal(searchIdForSession(receipt,'new query','synthetic A'),null);
+ assert.equal(searchIdForSession(receipt,'synthetic query',null),null);
 });
