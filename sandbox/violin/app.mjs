@@ -1,5 +1,5 @@
 import { arrangement, timeAt, tickAt, changeAt } from './score.mjs';
-import { createSound } from './sound.mjs?v=hall5';
+import { createSound } from './sound.mjs?v=bow6';
 import { createScene, shots } from './scene.mjs?v=studio4';
 import { planStrokes } from './strokes.mjs';
 import { parseMidi, MAX_MIDI_BYTES } from './midi.mjs';
@@ -41,13 +41,14 @@ view(0,false);
 $('demo').onclick=()=>{view(shot,!auto);lastDemo=-1;if(auto&&!playing)start()};
 let bowPath;
 function plan(){bowPath=planStrokes(sequence.violin,$('bowSpeed').valueAsNumber,rate)}
-const controls={force:' Н',contact:' мм',bowSpeed:' м/с',tilt:'°',violin:' %',piano:' %',room:' %',volume:' %',speed:' %'};
+const controls={force:' Н',contact:' мм',bowSpeed:' м/с',tilt:'°',violin:' %',piano:' %',room:' %',echo:' %',delay:' мс',feedback:' %',volume:' %',speed:' %'};
 function levels(){
  for(const [id,suffix] of Object.entries(controls)){
    const el=$(id);el.nextElementSibling.textContent=el.value.replace('.',',')+suffix;
  }
  const level=id=>($(id+'On')?.checked??true)?$(id).valueAsNumber/100:0;
  sound?.setMix(level('violin'),level('piano'),$('room').valueAsNumber/100);
+ sound?.setEcho(level('echo'),$('delay').valueAsNumber,level('feedback'));
  sound?.setBow($('force').valueAsNumber,$('contact').valueAsNumber,$('bowSpeed').valueAsNumber,$('tilt').valueAsNumber);
  sound?.setSpace($('mic').value,level('volume'),$('vibrato').checked);
  sound?.setTone($('tone').value);
@@ -58,7 +59,7 @@ for(const id of [...Object.keys(controls),'mic','vibrato','varnish','pianoOn','v
 $('bowSpeed').addEventListener('input',plan);
 function toneStatus(){
  if(!sound)return;
- $('soundInfo').textContent=$('tone').value==='model'?'Модель струн':sound.hasSamples()?($('tone').value==='legacy'?'VSCO · v4':'VSCO · Стереозал'):'Синтез';
+ $('soundInfo').textContent=$('tone').value==='bow'?'Волновод':$('tone').value==='model'?'Модель струн':sound.hasSamples()?($('tone').value==='legacy'?'VSCO · v4':'VSCO · Стереозал'):'Синтез';
 }
 $('gl').addEventListener('handerror',()=>{
  $('hands').value='robot';$('hands').options[0].disabled=true;
@@ -83,7 +84,7 @@ async function ready(manualOnly=false){
  }
  if(ctx.state!=='running')await ctx.resume();
  const need=[];
- if($('tone').value!=='model'&&!sound.hasSamples()&&$('violinOn').checked)need.push(sound.ready);
+ if(['studio','legacy'].includes($('tone').value)&&!sound.hasSamples()&&$('violinOn').checked)need.push(sound.ready);
  if(!manualOnly&&sequence.piano.length&&$('pianoOn').checked&&sound.grandCount()<16)need.push(sound.grandReady);
  if(need.length)await Promise.race([Promise.all(need),new Promise(resolve=>setTimeout(resolve,3200))]);
 }

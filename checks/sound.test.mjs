@@ -224,3 +224,19 @@ test('v5 and v4 comparison restores the earlier direct signal and reflections', 
   assert.ok(ctx.gains.some(g=>g.gain.value===.245));
   assert.ok(ctx.gains.some(g=>g.gain.value===4.87));
 });
+
+test('echo times and model output survive a seek without playing a sample',()=>{
+ const ctx=context();
+ ctx.createStereoPanner=()=>({...ctx.createConvolver(),pan:{}});
+ const audio=createSound(ctx);
+ audio.setTone('bow');
+ audio.setEcho(.15,180,.5);
+ audio.schedule('violin',69,0,.4);
+ assert.ok(ctx.sources[0].buffer && !ctx.sources[0].wave);
+ assert.deepEqual(ctx.delays.slice(0,3).map(d=>Math.round(d.delayTime.value*1000)),[180,360,540]);
+ audio.setEcho(0,350,0);
+ assert.equal(ctx.delays[1].delayTime.value,.7);
+ audio.stop();
+ audio.schedule('violin',69,.6,.4);
+ assert.equal(ctx.delays[4].delayTime.value,.35);
+});

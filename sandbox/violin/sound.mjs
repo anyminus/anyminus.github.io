@@ -1,3 +1,4 @@
+import {bowedString} from './bow.mjs';
 import {roomResponse} from './room.mjs';
 import {createGrand} from './grand.mjs';
 
@@ -34,7 +35,7 @@ const spaces = {
 
 export function createSound(ctx) {
   const waves = new Map(), active = new Map(), strokes = new Map(), samples = new Map();
-  let legacy = false, studio = true, mic = spaces.hall, volume = .9, vibrato = true;
+  let physical = false, legacy = false, studio = true, mic = spaces.hall, volume = .9, vibrato = true;
   const hasSamples = () => samples.size === roots.length;
   const ready = typeof ctx.decodeAudioData !== 'function' || typeof fetch !== 'function'
     ? Promise.resolve(false)
@@ -141,7 +142,29 @@ export function createSound(ctx) {
     } else direct.connect(mix);
     mix.connect(output);
     direct.connect(reverb).connect(wet).connect(amount).connect(mix);
-    return {input, mix, wet, modes, amount};
+    const taps=[];
+    if(part==='violin' && ctx.createStereoPanner){
+      for(let i=1;i<=3;i++){
+        const d=ctx.createDelay(2),level=gain(legacy?0:echo*repeats**(i-1));
+        d.delayTime.value=delay*i;
+        const pan=ctx.createStereoPanner();
+        pan.pan.value=i%2?.54:-.48;
+        direct.connect(d).connect(filter('lowpass',5500/i,-3)).connect(level).connect(pan).connect(mix);
+        taps.push({i,delay:d,level});
+      }
+    }
+    return {input, mix, wet, modes, amount, taps};
+  }
+  // Three finite repeats avoid feedback loops persisting after a seek.
+  let echo=.1, delay=.132, repeats=.34;
+  function setEcho(level=.1,ms=132,feedback=.34){
+    echo=Math.min(.65,unit(level));
+    delay=Math.max(.045,Math.min(.6,ms/1000));
+    repeats=Math.min(.75,unit(feedback));
+    for(const tap of session?.violin.taps??[]){
+      tap.delay.delayTime.setTargetAtTime(delay*tap.i,ctx.currentTime,.034);
+      tap.level.gain.setTargetAtTime(legacy?0:echo*repeats**(tap.i-1),ctx.currentTime,.012);
+    }
   }
   function open() {
     const output = gain(1);
@@ -175,7 +198,8 @@ export function createSound(ctx) {
   }
   function setTone(mode) {
     legacy = mode === 'legacy';
-    studio = mode !== 'model';
+    physical = mode === 'bow';
+    studio = !physical && mode !== 'model';
     for (const stroke of strokes.values()) stroke.expression(true);
   }
   function setMix(violin = .9, piano = .32, room = .3) {
@@ -221,11 +245,19 @@ export function createSound(ctx) {
     env.connect(out);
     a.setValueAtTime(0, t);
     if (part === 'violin') {
-      const voice = ctx.createOscillator(), lfo = ctx.createOscillator();
-      voice.setPeriodicWave(wave(midi, bowed(midi)));
-      voice.frequency.value = hz;
+      const voice = physical ? ctx.createBufferSource() : ctx.createOscillator(), lfo = ctx.createOscillator();
       const base = openMidi ?? strings.findLast(n => n <= midi) ?? 55;
       const length = 328 * 2 ** ((base - midi) / 12);
+      if(physical){
+        const buffer=ctx.createBuffer(1,Math.ceil(rate*Math.min(duration+.12,16)),rate);
+        bowedString(buffer.getChannelData(0),rate,hz,distance/length,pressure,speed,
+          impedance[strings.indexOf(base)]??.199,tilt,base!==midi);
+        voice.buffer=buffer;
+        if(duration>15.9){voice.loop=true;voice.loopStart=2;voice.loopEnd=2+Math.round(hz)/hz}
+      }else{
+        voice.setPeriodicWave(wave(midi, bowed(midi)));
+        voice.frequency.value=hz;
+      }
       const sustain = unit((duration - .09) / .38);
       const drag = Math.sqrt((impedance[strings.indexOf(base)] ?? .192) / .192);
       const natural = !legacy && studio && (openMidi == null || vibrato) && hasSamples() && midi<=80;
@@ -248,7 +280,7 @@ export function createSound(ctx) {
       // missing samples and the high register, rather than speeding up the bow.
       const [root, correction] = roots.reduce((best, item) =>
         Math.abs(item[0] - midi) < Math.abs(best[0] - midi) ? item : best);
-      const recording = Math.abs(midi - root) <= 4 && samples.get(root);
+      const recording = !physical && Math.abs(midi - root) <= 4 && samples.get(root);
       const arco = recording ? gain(0) : null;
       if (arco) {
         const sample = ctx.createBufferSource();
@@ -355,6 +387,6 @@ export function createSound(ctx) {
     strokes.clear();
     session = null;
   }
-  return {setMix, setVarnish, setBow, setTone, setSpace, schedule, stop, ready, hasSamples,
+  return {setEcho, setMix, setVarnish, setBow, setTone, setSpace, schedule, stop, ready, hasSamples,
     grandReady: grand.ready, grandCount: grand.count};
 }
