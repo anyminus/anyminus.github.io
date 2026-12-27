@@ -1,5 +1,6 @@
 import {useEffect,useRef} from 'react';
 import {journeyRoute} from './journeyRoute.mjs';
+import {checkedOrigin,listId} from './activityContext.mjs';
 import {api} from './catalog';
 type Event={playbackId:string;trackId:string;mode:'original'|'karaoke';kind:'start'|'complete'};
 type PendingEvent={event:Event;token:string|null};
@@ -92,8 +93,9 @@ export function useSessionAnalytics(token:string|null|undefined){
 
 // Optional consented journey, sent in order with the captured verified token.
 // The server owns consent; no device identifier or raw query is transmitted.
-type JourneyKind='video_started'|'video_recorded'|'video_interrupted'|'video_create_click'|'mixer_open'|'artist_open'|'song_open'|'collection_open'|'playlist_open'|'search_open'|'favorites_open'|'profile_open'|'home_open'|'settings_open'|'player_open'|'video_open'|'recordings_open'|'share_open'|'track_selected'|'generation_requested'|'generation_accepted'|'generation_ready'|'generation_error'|'playback_error'|'share_copy'|'share_reported';
-type JourneyEvent={eventId:string;kind:JourneyKind;trackId:string|null}|{eventId:string;kind:'context';device:'mobile'|'desktop'|'unknown';language:string};
+type JourneyKind='favorite_add'|'favorite_remove'|'list_favorite_add'|'list_favorite_remove'|'video_save_request'|'video_saved'|'video_save_handoff'|'video_download_accepted'|'video_download_cancel'|'video_download_unknown'|'video_download_error'|'video_telegram_request'|'video_telegram_sent'|'video_telegram_cancel'|'video_telegram_unknown'|'video_telegram_error'|'video_started'|'video_recorded'|'video_interrupted'|'video_create_click'|'mixer_open'|'artist_open'|'song_open'|'collection_open'|'playlist_open'|'search_open'|'favorites_open'|'profile_open'|'home_open'|'settings_open'|'player_open'|'video_open'|'recordings_open'|'share_open'|'track_selected'|'generation_requested'|'generation_accepted'|'generation_ready'|'generation_error'|'playback_error'|'share_copy'|'share_reported';
+type ListAction='list_favorite_add'|'list_favorite_remove'|'collection_open'|'playlist_open';
+type JourneyEvent={eventId:string;kind:ListAction;listId:string}|{eventId:string;kind:'track_selected'|'song_open';trackId:string;origin:string}|{eventId:string;kind:'ui_click';screen:string;control:string}|{eventId:string;kind:JourneyKind;trackId:string|null}|{eventId:string;kind:'context';device:'mobile'|'desktop'|'unknown';language:string};
 const journeyPending:{event:JourneyEvent;token:string}[]=[];
 let journeyAllowed:string|null=null;
 let journeyTimer:ReturnType<typeof setTimeout>|undefined,journeyBusy=false,journeyDelay=1000;
@@ -118,8 +120,33 @@ function queueJourney(event:JourneyEvent){
  journeyPending.push({event,token});if(event.kind==='video_recorded')void flushJourney();else scheduleJourney();
 }
 export function enqueueJourney(kind:JourneyKind,trackId:string|null=null){countAction(kind);try{queueJourney({eventId:crypto.randomUUID(),kind,trackId:trackId&&/^\d{1,20}$/.test(trackId)?trackId:null})}catch{/* optional */}}
+export function listAction(kind:ListAction,id:string){
+ countAction(kind);
+ try{const key=listId(id);if(key)queueJourney({eventId:crypto.randomUUID(),kind,listId:key});
+ else if(kind==='collection_open'||kind==='playlist_open')queueJourney({eventId:crypto.randomUUID(),kind,trackId:null})}catch{/* optional */}
+}
+export function songAction(kind:'track_selected'|'song_open',trackId:string,origin:string){
+ countAction(kind);
+ try{if(/^\d{1,20}$/.test(trackId))queueJourney({eventId:crypto.randomUUID(),kind,trackId,origin:checkedOrigin(origin)})}catch{/* optional */}
+}
 export function useJourneyContext(token:string|null|undefined,route:{page:string;id:string;author_id?:string}){
+ const screenList=useRef('');
+ const pendingSong=useRef<{id:string;origin:string;account:typeof token}|null>(null);
+ const source=useRef<{origin:string;account:typeof token}|null>(null);
+ const previousRoute=useRef<string|null>(null);
  const screen=useRef<ReturnType<typeof journeyRoute>>(null);
+ function recordScreen(){
+  const item=screen.current;if(!item)return;
+  try{
+   if(item.kind==='song_open'&&item.trackId){
+    const origin=source.current?.account===token?source.current?.origin??'unknown':'unknown';
+    queueJourney({eventId:crypto.randomUUID(),kind:item.kind,trackId:item.trackId,origin});return;
+   }
+   const key=(item.kind==='collection_open'||item.kind==='playlist_open')?listId(screenList.current):null;
+   if(key&&(item.kind==='collection_open'||item.kind==='playlist_open'))queueJourney({eventId:crypto.randomUUID(),kind:item.kind,listId:key});
+   else queueJourney({eventId:crypto.randomUUID(),...item});
+  }catch{/* optional */}
+ }
  useEffect(()=>{
   if(!productionAnalytics()||typeof document==='undefined')return;
   function countControl(event:MouseEvent){
@@ -131,21 +158,42 @@ export function useJourneyContext(token:string|null|undefined,route:{page:string
   return ()=>document.removeEventListener('click',countControl,true);
  },[]);
  useEffect(()=>{
-  const next=journeyRoute(route);
-  if(next&&(next.kind!==screen.current?.kind||next.trackId!==screen.current?.trackId))countAction(next.kind);
+  const next=journeyRoute(route),key=JSON.stringify([route.page,route.id,route.author_id]);
+  const intent=pendingSong.current;pendingSong.current=null;
+  source.current={origin:intent&&intent.account===token&&intent.id===route.id?intent.origin:previousRoute.current===null?'entry':'unknown',account:token};
+  if(next&&key!==previousRoute.current)countAction(next.kind);
+  previousRoute.current=key;
+  screenList.current=['playlist','public-playlist','collection'].includes(route.page)?route.id:'';
   screen.current=next;
-  if(token&&token===journeyAllowed&&screen.current)queueJourney({eventId:crypto.randomUUID(),...screen.current});
+  if(token&&token===journeyAllowed&&screen.current)recordScreen();
  },[route.page,route.id,route.author_id]);
  useEffect(()=>{if(!token)return;
   let active=true,revision=0;
   async function report(){
+   if(journeyAllowed===token){pendingSong.current=null;source.current=null}
    journeyAllowed=null;journeyPending.length=0;const n=++revision;
    try{const c=await api.productConsent(token!,undefined,AbortSignal.timeout(10000));if(!active||n!==revision||c?.journeyEnabled!==true||tokenProvider()!==token)return;journeyAllowed=token!;
-    if(screen.current)queueJourney({eventId:crypto.randomUUID(),...screen.current});
+    if(screen.current)recordScreen();
     const language=(navigator.language??'').toLowerCase().split('-')[0]??'';
     queueJourney({eventId:crypto.randomUUID(),kind:'context',device:/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)?'mobile':navigator.userAgent?'desktop':'unknown',language:/^[a-z]{2,3}$/.test(language)?language:'und'});
    }catch{/* optional */}
   }
-  void report();window.addEventListener(visitConsentChanged,report);return()=>{active=false;revision++;if(journeyAllowed===token)journeyAllowed=null;journeyPending.length=0;window.removeEventListener(visitConsentChanged,report)};
+  function observeClick(event:MouseEvent){
+   const current=screen.current;
+   if(!current||!event.isTrusted||journeyAllowed!==token||!(event.target instanceof Element))return;
+   const selector='button,a[href],summary,select,input[type="checkbox"],input[type="radio"],input[type="range"],[role="button"],[role="tab"],[role="switch"],[role="menuitem"],[role="option"],[role="slider"],[role="checkbox"]';
+   const el=event.target.closest(selector);
+   if(!el||el.matches(':disabled,[aria-disabled="true"]')||el.closest('[data-no-analytics],[contenteditable="true"]'))return;
+   const role=el.getAttribute('role');
+   const type=role&&['button','tab','switch','menuitem','option','slider','checkbox'].includes(role)?role:
+    el instanceof HTMLButtonElement?'button':el instanceof HTMLAnchorElement?'link':el instanceof HTMLInputElement?(el.type==='range'?'slider':el.type):'control';
+   if(!['button','link','tab','switch','menuitem','option','slider','checkbox','radio','control'].includes(type))return;
+   const index=Array.prototype.indexOf.call(document.querySelectorAll(selector),el)+1;
+   if(index<1||index>9999||journeyPending.length>=70)return;
+   try{queueJourney({eventId:crypto.randomUUID(),kind:'ui_click',screen:current.kind,control:type+':'+index})}catch{/* optional */}
+  }
+  document.addEventListener('click',observeClick,true);
+  void report();window.addEventListener(visitConsentChanged,report);return()=>{document.removeEventListener('click',observeClick,true);active=false;revision++;if(journeyAllowed===token)journeyAllowed=null;journeyPending.length=0;pendingSong.current=null;source.current=null;window.removeEventListener(visitConsentChanged,report)};
  },[token]);
+ return (id:string,origin:string)=>{if(token&&token===journeyAllowed)pendingSong.current={id,origin:checkedOrigin(origin),account:token}};
 }

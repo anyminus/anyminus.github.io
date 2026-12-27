@@ -67,7 +67,8 @@ import {useTelegramBack} from './useTelegramBack';
 import './miniPlaybackRecovery';
 import {usePortraitOnly,PortraitNotice} from './portraitOnly';
 import {normalizePerformanceHistory,type PerformanceEntry} from './performanceHistory.mjs';
-import {setAnalyticsTokenProvider,useSessionAnalytics,enqueueJourney,useJourneyContext} from './analytics';
+import {songOrigin} from './activityContext.mjs';
+import {listAction,songAction,setAnalyticsTokenProvider,useSessionAnalytics,enqueueJourney,useJourneyContext} from './analytics';
 import type {Playlist} from './PlaylistManager';
 import {registerProfileTap,pruneFavoritePlaylists} from './playlists.mjs';
 type Entity={type:'track'|'artist';id:string;authorId?:string;title:string;subtitle:string;color:string;artworkUrl?:string|null};
@@ -137,7 +138,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const release=useReleaseNotice(appVersion,import.meta.env.VITE_APP_UPDATE_SOCKET_REQUIRED==='true');
  useEffect(()=>{try{for(const k of ['favorites','history','ready','playlists','favorite-playlists'])localStorage.removeItem('anyminus:'+k);sessionStorage.removeItem('anyminus:api-origin')}catch{}},[]);
  const [route,setRoute]=useState(()=>parseRoute(location.hash));
- useJourneyContext(telegram.session?.token,route);
+ const noteSong=useJourneyContext(telegram.session?.token,route);
  const [stemCacheInfo,setStemCacheInfo]=useState<Awaited<ReturnType<typeof cacheStats>>|null>(null),[cacheBusy,setCacheBusy]=useState(false),[cacheError,setCacheError]=useState(false);
  useEffect(()=>{if(route.page!=='settings')return;let live=true;void cacheStats().then(value=>{if(live)setStemCacheInfo(value)});return()=>{live=false}},[route.page]);
  async function emptyCache(){setCacheBusy(true);setCacheError(false);const ok=await clearStemCache();setStemCacheInfo(await cacheStats());setCacheError(!ok);setCacheBusy(false);}const searchInput=useRef<HTMLInputElement>(null);
@@ -344,14 +345,14 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
    running=true;
    try{
     while(pending.length&&!signal.aborted&&!blocked){
-     const rows=pending.splice(0).filter(t=>!cacheRef.current[t.providerTrackId]?.providerLyricsFormat&&!cacheRef.current[t.providerTrackId]?.pairOperationId);
+     const rows=pending.splice(0).filter(t=>t.playbackBlockedReason!=='non_music'&&cacheRef.current[t.providerTrackId]?.playbackBlockedReason!=='non_music'&&!cacheRef.current[t.providerTrackId]?.providerLyricsFormat&&!cacheRef.current[t.providerTrackId]?.pairOperationId);
      if(!rows.length)continue;
      const byId=new Map(rows.map(t=>[t.providerTrackId,t]));
      const canContinue=await enrichDeferredSearch(rows,signal,telegram.getToken,(id,format)=>{
       if(signal.aborted)return;
       const track=byId.get(id);if(!track)return;
       setCache(old=>{
-       const prior=old[id];if(prior?.providerLyricsFormat||prior?.pairOperationId)return old;
+       const prior=old[id];if(prior?.playbackBlockedReason==='non_music'||prior?.providerLyricsFormat||prior?.pairOperationId)return old;
        return {...old,[id]:{...(prior??track),providerLyricsFormat:format}};
       });
      },true);
@@ -363,7 +364,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
    if(blocked||signal.aborted)return;
    for(const t of rows){
     const id=t.providerTrackId;
-    if(!isTrackId(id)||queued.has(id)||t.pairOperationId||t.providerLyricsFormat||cacheRef.current[id]?.providerLyricsFormat||cacheRef.current[id]?.pairOperationId)continue;
+    if(!isTrackId(id)||queued.has(id)||t.playbackBlockedReason==='non_music'||cacheRef.current[id]?.playbackBlockedReason==='non_music'||t.pairOperationId||t.providerLyricsFormat||cacheRef.current[id]?.providerLyricsFormat||cacheRef.current[id]?.pairOperationId)continue;
     queued.add(id);pending.push(t);
    }
    if(!pending.length||running||paintFrame||workFrame)return;
@@ -392,7 +393,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  },[route.page,route.id,artistPopular.items,listMetadataKey,cache]);
  const lyricIds=[...new Set(listRows.filter(t=>{
   const saved=cache[t.providerTrackId];
-  return isTrackId(t.providerTrackId)&&(requestsOpen||(!t.pairOperationId&&!saved?.pairOperationId&&(t.providerLyricsFormat??saved?.providerLyricsFormat)==='NONE'));
+  return isTrackId(t.providerTrackId)&&t.playbackBlockedReason!=='non_music'&&saved?.playbackBlockedReason!=='non_music'&&(requestsOpen||(!t.pairOperationId&&!saved?.pairOperationId&&(t.providerLyricsFormat??saved?.providerLyricsFormat)==='NONE'));
  }).map(t=>t.providerTrackId))].sort().join(',');
  const [confirmedMissing,setConfirmedMissing]=useState<ReadonlySet<string>>(()=>new Set<string>());
  const lyricsRowsRef=useRef(listRows);lyricsRowsRef.current=listRows;
@@ -410,7 +411,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
    if(state==='not_found')setConfirmedMissing(old=>new Set([...old,id]));
    setCache(old=>{
     const current=old[id]??row;
-    if(current.pairOperationId||current.providerLyricsFormat==='TEXT'||current.providerLyricsFormat==='LRC')return old;
+    if(current.playbackBlockedReason==='non_music'||current.pairOperationId||current.providerLyricsFormat==='TEXT'||current.providerLyricsFormat==='LRC')return old;
     const next:LiveTrack=state==='TEXT'||state==='LRC'?{...current,providerLyricsFormat:state}
      :{...current,externalLyricsTextFound:state==='found',externalLyricsEligible:state==='found'&&(eligible??current.externalLyricsEligible??false)};
     return {...old,[id]:next};
@@ -523,7 +524,11 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  async function recover(){attempt++;try{const track=await recoverTrackMetadata(id,c.signal);if(!c.signal.aborted)remember([track])}catch(e){if(c.signal.aborted||attempt>=3)return;const wait=e instanceof Error&&'retryAfter' in e?Number(e.retryAfter):0;timer=window.setTimeout(()=>void recover(),Math.max(30000,Number.isFinite(wait)?wait:0))}}
  timer=window.setTimeout(()=>void recover(),15000);return()=>{clearTimeout(timer);c.abort()}
  },[selected?.providerTrackId,selected?.metadataUnavailable,remember]);
- function navigate(page:string,id='',authorId?:string){const next=page==='artist'?'#'+artistPath(id,authorId):'#/'+page+(id?'/'+encodeURIComponent(id):'');if(location.hash!==next){saveRouteScroll();backPreviews.current.capture(edgeRoot.current,location.hash||'#/home');clearLaunch();if(page==='track'&&isTrackId(id)&&(!original.active.current||!!cache[id]?.pairOperationId)){let audio:RemoteAudio|null=new RemoteAudio();try{audio.prepare()}catch{audio.dispose();audio=null}pendingLaunch.current={id,audio}}tabHistory.current.markCurrentDetail(!!edgeRoot.current?.querySelector('[data-am-surface="song-detail"]'));tabHistory.current.push(next);location.hash=next}setShare(null)}
+ function sourceOfSong(id:string,from?:string){
+  if(from)return songOrigin({page:from,id:''});
+  return songOrigin(route,route.page==='search'&&catalog.items.some(t=>t.providerTrackId===id)?catalog.searchId:null);
+ }
+ function navigate(page:string,id='',authorId?:string,from?:string){const next=page==='artist'?'#'+artistPath(id,authorId):'#/'+page+(id?'/'+encodeURIComponent(id):'');if(location.hash!==next){if(page==='track'&&isTrackId(id))noteSong(id,sourceOfSong(id,from));saveRouteScroll();backPreviews.current.capture(edgeRoot.current,location.hash||'#/home');clearLaunch();if(page==='track'&&isTrackId(id)&&(!original.active.current||!!cache[id]?.pairOperationId)){let audio:RemoteAudio|null=new RemoteAudio();try{audio.prepare()}catch{audio.dispose();audio=null}pendingLaunch.current={id,audio}}tabHistory.current.markCurrentDetail(!!edgeRoot.current?.querySelector('[data-am-surface="song-detail"]'));tabHistory.current.push(next);location.hash=next}setShare(null)}
  // Mount and focus the real input within the trusted click, before iOS loses user activation.
  function findSong(){flushSync(()=>{navigate('search');setRoute(parseRoute(location.hash))});focusSearch()}
  // The track route hosts both the player and the ordinary song details. A
@@ -534,7 +539,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  function profileTap(fromTab=false){if(!playlistMode){const next=registerProfileTap(profileTaps.current,Date.now());profileTaps.current=next;if(next.count===5){setPlaylistMode(true);try{sessionStorage.setItem('anyminus:playlist-mode','1')}catch{}profileTaps.current={count:0,startedAt:0}}}if(fromTab)selectTab('profile');else navigate('profile')}
  function hidePlaylists(){setPlaylistMode(false);profileTaps.current={count:0,startedAt:0};try{sessionStorage.removeItem('anyminus:playlist-mode')}catch{}navigate('profile')}
  function notify(message:string){setToast(message);clearTimeout(toastTimer.current);toastTimer.current=window.setTimeout(()=>setToast(''),2300)}
- function like(id:string){setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[id,...old])}
+ function like(id:string){if(isTrackId(id))enqueueJourney(favorites.includes(id)?'favorite_remove':'favorite_add',id);setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[id,...old])}
  function shareTrack(t:Track){setShare({type:'track',id:t.id,title:t.title,subtitle:t.artist,color:t.color,artworkUrl:t.artworkUrl})}
  function shareArtist(artist:string){setShare({type:'artist',id:artist,authorId:artistPortraitId??undefined,title:artist,subtitle:trUi('Артист'),color:'#7961bd',artworkUrl:artistPortrait})}
  function sharePath(e:Entity){return e.type==='artist'?artistPath(e.id,e.authorId):sharedTrackPath(e.id)}
@@ -547,7 +552,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const plainTracked=share?.type==='track';
  async function copyLink(){if(!share)return;const url=linkFor(share);if(!url){notify(trUi('Не удалось подготовить ссылку.'));return}try{await navigator.clipboard.writeText(url);enqueueJourney('share_copy',share.type==='track'?share.id:null);setShare(null);notify(trUi('Ссылка скопирована'))}catch{notify(trUi('Не удалось скопировать. Выделите ссылку вручную.'))}}
  async function sendLink(){if(!share)return;const url=linkFor(share);if(!url){notify(trUi('Не удалось подготовить ссылку.'));return}if(!navigator.share){await copyLink();return}try{await navigator.share({title:share.title,text:share.subtitle,url});enqueueJourney('share_reported',share.type==='track'?share.id:null);setShare(null)}catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))await copyLink()}}
- function open(t:LiveTrack){enqueueJourney('track_selected',t.providerTrackId);remember([t]);navigate('track',t.providerTrackId)}
+ function open(t:LiveTrack,from?:string){songAction('track_selected',t.providerTrackId,sourceOfSong(t.providerTrackId,from));remember([t]);navigate('track',t.providerTrackId,undefined,from)}
  function noteRadioTrack(id:string){if(isTrackId(id))radioVisited.current.add(id)}
  function previousRadioTrack(current:string){
   const stack=radioHistory.current;
@@ -655,7 +660,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const openSupport=()=>{if(telegram.session&&telegram.getToken())openSupportChat(telegram.mode);else setAuthRequired("support")};
  const changeAudioOutput=(value:string)=>setOutputMode(saveAudioOutputMode(value,storage));
  const removeSearchHistory=(value:string)=>setSearchHistory(old=>normalizeSearchHistory(old).filter(q=>q.toLowerCase()!==value.toLowerCase()));
- const togglePlaylistFavorite=(id:string)=>setFavoritePlaylists(old=>toggleFavoritePlaylist(old,id));
+ const togglePlaylistFavorite=(id:string)=>{listAction(favoritePlaylists.includes(id)?'list_favorite_remove':'list_favorite_add',id);setFavoritePlaylists(old=>toggleFavoritePlaylist(old,id))};
  async function openExternalPlaylist(item:VerifiedExternalPlaylist,page=0,fromLink=false){
   const current=page>0?publicSelection:undefined;
   const previous=current?.external;
@@ -764,6 +769,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
   const name=item.name.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu,'').trim().slice(0,160).replace(/[\uD800-\uDBFF]$/,'');
   if(!name)return;
   const id=publicExternalId;
+  listAction(savedExternalPlaylists.some(x=>x.id===id)?'list_favorite_remove':'list_favorite_add',id);
   setExternalFavorites(old=>{
    const base=Array.isArray(old)?old.filter(x=>x&&externalPlaylistId(x.id)&&typeof x.name==='string'):[];
    return base.some(x=>x.id===id)?base.filter(x=>x.id!==id):[...base.slice(-199),{id,name}];

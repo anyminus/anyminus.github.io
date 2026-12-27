@@ -88,7 +88,7 @@ function useLiveCatalogController({developerMode=false,radio,privateReview,creat
  const lookupRequest=useRef<AbortController|null>(null);
  const [verifiedLookupHint,setVerifiedLookupHint]=useState<string|null>(null);
  const [lookupResult,setLookupResult]=useState<{id:string;state:LookupState}|null>(null);
- const mayFindLyrics=!!api&&!privateReview&&!selected.pairOperationId&&selected.lyricsFormat!=='LRC'
+ const mayFindLyrics=!!api&&!privateReview&&selected.playbackBlockedReason!=='non_music'&&!selected.pairOperationId&&selected.lyricsFormat!=='LRC'
   &&(selected.providerLyricsFormat==='NONE'||(selected.providerLyricsFormat===undefined&&verifiedLookupHint===lookupTrackId))
   &&(!job||job.state==='none'||job.state==='failed');
  const lookupState:LookupState=lookupResult?.id===lookupTrackId?lookupResult.state:'idle';
@@ -205,6 +205,7 @@ function useLiveCatalogController({developerMode=false,radio,privateReview,creat
  const usableProvider=selected.providerLyricsFormat==='TEXT'||selected.providerLyricsFormat==='LRC'?selected.providerLyricsFormat:undefined;
  // Read only: SDK NONE needs a fresh external-text preflight before creation.
  useEffect(()=>{
+  if(selected.playbackBlockedReason==='non_music'){setPreviewChecking(false);return}
   if(selected.pairOperationId||job?.state==='ready'||job?.state==='queued'||job?.state==='running'){setPreviewChecking(false);return}
   if(usableProvider){setPreviewFormat(usableProvider);setPreviewChecking(false);return}
   if(!job||!(job.state==='none'||job.state==='failed'))return;
@@ -229,10 +230,10 @@ function useLiveCatalogController({developerMode=false,radio,privateReview,creat
    else{preflightAttempts.current=0;onProviderLyricsResolved?.(format)}
   }catch{if(!disposed&&!c.signal.aborted&&!retry())setExternalPreflight('unavailable')}finally{clearTimeout(deadline);if(!disposed)setPreviewChecking(false)}})();
   return()=>{disposed=true;c.abort();clearTimeout(deadline);clearTimeout(retryTimer)};
- },[selected.providerTrackId,selected.pairOperationId,usableProvider,job?.state,preflightRetry]);
+ },[selected.providerTrackId,selected.pairOperationId,selected.playbackBlockedReason,usableProvider,job?.state,preflightRetry]);
  useEffect(()=>{preflightAttempts.current=0},[selected.providerTrackId]);
  useEffect(()=>{if(mayFindLyrics&&lookupState==='idle'&&!previewChecking&&externalPreflight==='unavailable')void findLyrics()},[mayFindLyrics,lookupState,previewChecking,externalPreflight]);
- function recheckLyrics(){preflightAttempts.current=0;lookupRequest.current?.abort();lookupRequest.current=null;setLookupResult(null);setExternalPreflight('checking');setPreflightRetry(n=>n+1)}
+ function recheckLyrics(){if(selected.playbackBlockedReason==='non_music')return;preflightAttempts.current=0;lookupRequest.current?.abort();lookupRequest.current=null;setLookupResult(null);setExternalPreflight('checking');setPreflightRetry(n=>n+1)}
  // Consume only an explicit click's launch intent, after StrictMode's first cleanup.
  useEffect(()=>{const timer=window.setTimeout(()=>{const launch=takeLaunch(selected.providerTrackId);if(launch)audio.current=launch.audio;if(selected.pairOperationId&&!alignmentGate.current)void openPlayer(selected.pairOperationId,audio.current);else void getStatus()},0);return()=>clearTimeout(timer)},[selected.providerTrackId,takeLaunch]);
  useEffect(()=>{
