@@ -1,9 +1,9 @@
-import {bowedString} from './bow.mjs?v=9';
+import {bowedString} from './bow.mjs?v=10';
 import {partials,contours} from './timbre.mjs';
 import {roomResponse,stereoPair} from './room.mjs?v=7';
 import {hallResponse,hallBands,hallProfile,hallTrim} from './hall.mjs?v=8';
-import {createGrand} from './grand.mjs?v=9';
-import {openStrings,phrasing} from './piano-physics.mjs?v=9';
+import {createGrand} from './grand.mjs?v=10';
+import {openStrings,phrasing} from './piano-physics.mjs?v=10';
 
 // Relative harmonic magnitudes measured on four isolated, manually bowed
 // open strings at https://www.tsingular.ru/portfolio/violin/.
@@ -40,7 +40,7 @@ export function createSound(ctx) {
   const waves = new Map(), active = new Map(), strokes = new Map(), samples = new Map();
   const profiles=new Map();
   let brilliance=.58,matched=false,recital=false,concertHall;
-  let physical = false, legacy = false, studio = true, mic = spaces.hall, volume = .9, vibrato = true;
+  let modern=false, physical = false, legacy = false, studio = true, mic = spaces.hall, volume = .9, vibrato = true;
   const hasSamples = () => samples.size === roots.length;
   let ready;
   const loadViolin = () => ready ??= typeof ctx.decodeAudioData !== 'function' || typeof fetch !== 'function'
@@ -129,6 +129,20 @@ export function createSound(ctx) {
   master.connect(limiter).connect(guard).connect(ctx.destination);
 
   // Both the direct sound and the room tail follow each instrument's fader.
+  // Additional damped body resonances between the low modes and bridge hill.
+  // Tuned by ear and by register, not measured eigenfrequencies.
+  let plate;
+  function plateResponse(){
+    const ir=ctx.createBuffer(1,Math.ceil(rate*.14),rate),x=ir.getChannelData(0);
+    for(const f of [642,712,812,925,1020,1165,1310,1480,1650,1840,2080,2320,
+      2510,2710,2920,3180,3470,3690,3910,4170,4460,4780,5270,5830,6460,7250]){
+      const w=2*Math.PI*f/rate,r=Math.exp(-w/(f<1800?60:34));
+      const a=2*r*Math.cos(w),b=r*r;
+      let u=2*(1-r)*(f<1800 ? .19 : .48),v=u*r**-1*Math.cos(w);
+      for(let i=0;i<x.length;i++){x[i]+=u;const next=a*u-b*v;v=u;u=next}
+    }
+    return ir;
+  }
   function bus(part, output) {
     const input = gain(1), mix = gain(levels[part]), wet = gain(levels.room);
     const reverb = ctx.createConvolver();
@@ -151,6 +165,12 @@ export function createSound(ctx) {
       response.connect(direct);
       const bridge = filter('peaking', 2640, 1.05);
       bridge.gain.value = 1.7;
+      if(modern){
+        const plateFilter=ctx.createConvolver();
+        plateFilter.normalize=false;
+        plateFilter.buffer=plate??=plateResponse();
+        input.connect(plateFilter).connect(direct);
+      }
       if(physical){
         const edge=filter('peaking',3860,1.3);
         edge.gain.value=6;
@@ -188,7 +208,7 @@ export function createSound(ctx) {
     const amount = gain(mic.room);
     let centre, sides;
     if(matched && part==='violin'){
-      const spread=width*mic.room*(recital ? .91 : physical ? .87 : 1);
+      const spread=width*mic.room*(recital ? .91 : modern ? .7 : physical ? .87 : 1);
       centre=gain(Math.sqrt(1-spread*spread));
       sides=gain(spread);
       const stereo=ctx.createConvolver();
@@ -232,7 +252,7 @@ export function createSound(ctx) {
     width=Math.min(.96,unit(value));
     const bus=session?.violin;
     if(!bus?.sides)return;
-    const spread=width*mic.room*(recital ? .91 : physical ? .87 : 1);
+    const spread=width*mic.room*(recital ? .91 : modern ? .7 : physical ? .87 : 1);
     bus.sides.gain.setTargetAtTime(spread,ctx.currentTime,.018);
     bus.centre.gain.setTargetAtTime(Math.sqrt(1-spread*spread),ctx.currentTime,.018);
   }
@@ -282,9 +302,10 @@ export function createSound(ctx) {
   const roomSend = x => x*(1.15+.34*x);
   function setTone(mode) {
     recital = mode === 'hall';
-    matched = recital || mode === 'concert' || mode === 'bow';
+    matched = recital || mode === 'concert' || mode === 'bow' || mode === 'bow10';
     legacy = mode === 'legacy';
-    physical = mode === 'bow';
+    modern = mode === 'bow10';
+    physical = modern || mode === 'bow';
     studio = !physical && mode !== 'model';
     for (const stroke of strokes.values()) stroke.expression(true);
   }
@@ -356,7 +377,7 @@ export function createSound(ctx) {
       if(physical){
         const buffer=ctx.createBuffer(1,Math.ceil(rate*Math.min(duration+.12,2.4)),rate);
         bowedString(buffer.getChannelData(0),rate,hz,distance/length,pressure,speed,
-          impedance[strings.indexOf(base)]??.199,tilt,base!==midi);
+          impedance[strings.indexOf(base)]??.199,tilt,base!==midi,4.3,modern,modern ? 6*noise() : 0);
         if(duration>2.25){
           const x=buffer.getChannelData(0),start=Math.round(.8*rate);
           const finish=start+Math.round(Math.round(hz)*rate/hz),fade=Math.round(.024*rate);
@@ -376,7 +397,7 @@ export function createSound(ctx) {
       const natural = !legacy && studio && (openMidi == null || vibrato) && hasSamples() && midi<=80;
       const attack = natural ? Math.min(duration*.13,.008+.005*sustain) : Math.min(duration * .30, drag * (.024 + .018 * sustain) /
         (.48 + .27 * pressure + .28 * v + .57 * speed));
-      const peak = .185 * v, off = end + (natural ? .16 : .095);
+      const peak = .185 * v * (modern ? .96 : 1), off = end + (natural ? .16 : .095);
       const variation = noise();
       a.linearRampToValueAtTime(peak, t + attack);
       if(recital && natural){
@@ -393,7 +414,20 @@ export function createSound(ctx) {
       const reflected = ctx.createDelay(.01), body = gain(1), hair = gain(1);
       const color = filter('lowpass', 0, -3), hiss = filter('bandpass', 0, 1.1);
       const blend = gain(1), model = gain(1), vibratoDepth = gain(1);
-      if(physical)shape(voice,contours(partials(voice.buffer.getChannelData(0),rate,hz,12),target,hz),model);
+      if(modern){
+        const bands=contours(partials(voice.buffer.getChannelData(0),rate,hz,12),target,hz);
+        const bell=(key,width)=>Math.exp(-(((midi-key)/width)**2));
+        const presence=4.7*bell(65,5)-1.1-6.2*bell(62,1.55)-.4*bell(67,1.5);
+        const sheen=2+7*bell(67,1.6)-4*bell(62,1.5);
+        bands.push({hz:3130,q:.94,gain:presence},{hz:7270,q:.83,gain:sheen});
+        // Broad register correction plus narrow residuals at the partials.
+        for(const [key,h,db] of [[62,2,-5],[62,3,-10],[62,4,-9],[64,7,2],[64,10,10],
+          [67,2,6],[67,3,5],[67,6,6],[67,10,6],[74,2,-9],[74,4,-8],[74,8,7],[76,3,-4]]){
+          const gain=db*Math.exp(-(((midi-key)/1.32)**2));
+          if(Math.abs(gain)>.7)bands.push({hz:hz*h,q:Math.max(6,h*1.65),gain});
+        }
+        shape(voice,bands,model);
+      }else if(physical)shape(voice,contours(partials(voice.buffer.getChannelData(0),rate,hz,12),target,hz),model);
       else voice.connect(model);
       model.connect(blend);
       // Use the closest isolated note. Fall back to the harmonic model for
@@ -475,7 +509,7 @@ export function createSound(ctx) {
         };
         const near = 1 - unit((distance - 10) / 40), load = Math.sqrt(pressure / 2);
         set(reflected.delayTime, Math.min(.009, distance / (length * hz)));
-        set(color.frequency, Math.min(.44 * rate, hz + (natural ? 4250 : 0) + (1250 + 4400 * near + 3400 * load) * (.64 + .48 * v)));
+        set(color.frequency, Math.min(.44 * rate, hz + (natural ? 4250 : modern ? 1250 : 0) + (1250 + 4400 * near + 3400 * load) * (.64 + .48 * v)));
         // Narrower hair contact favours higher partials. The speed affects
         // drive and the share of friction noise without changing pitch.
         set(ribbon.gain, 7.4 * (Math.sin(tilt * Math.PI / 180) - .208));

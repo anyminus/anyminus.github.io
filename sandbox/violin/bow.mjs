@@ -3,16 +3,17 @@
 // Reduced model after Mansour, Woodhouse & Scavone (2016), part 2,
 // §§2.2–2.4, 3.1. https://doi.org/10.3813/AAA.919026
 // The mode projections, friction, losses and six contact weights are
-// empirical. Slip memory is dimensionless, not a rosin temperature.
-export function bowedString(out,rate,hz,beta,pressure,speed,impedance,tilt,stopped,twistRatio=4.3){
+// empirical. Only v10 estimates a temperature rise.
+export function bowedString(out,rate,hz,beta,pressure,speed,impedance,tilt,stopped,twistRatio=4.3,modern=false,stroke=0){
   const period=rate/hz;
   const line=delay=>{
     const d=Math.max(1,delay),n=Math.floor(d),frac=d-n;
     const data=new Float64Array(n+1);
     let i=0;
-    return value=>{
+    return (value,stretch=0)=>{
       const next=i===n ? 0:i+1;
-      const y=data[next]*(1-frac)+data[i]*frac;
+      const f=Math.max(0,frac-stretch);
+      const y=data[next]*(1-f)+data[i]*f;
       data[i]=value;i=next;
       return y;
     };
@@ -47,24 +48,34 @@ export function bowedString(out,rate,hz,beta,pressure,speed,impedance,tilt,stopp
   // Scale both the DC blocker and leaky integrator with the period so
   // the top octave has no outsized pulse from the initial displacement.
   const highpass=1.65/period,leak=1-.6/period;
+  // Effective contact patches. Temperature rise = dissipated work / heat
+  // capacity minus cooling. Empirical constants, not measured rosin data.
+  const temp=new Float64Array(6);
+  let strain=0, finger=0;
+  const compliance=modern ? .00036*period : 0;
+  const fingerPole=1-Math.exp(-2*Math.PI*3200/rate);
   const attack=Math.exp(-1/(.004*rate));
   let fade=1;
   for(let i=-Math.ceil(period*3);i<out.length;i++){
     const t=i/rate;
-    const v=speed*(1+.022*Math.sin(29*t)+.014*Math.sin(47*t));
+    const gesture=modern ? .038*Math.sin(16*t+stroke)+.017*Math.sin(57*t+2*stroke) : 0;
+    const v=speed*(1+.022*Math.sin(29*t)+.014*Math.sin(47*t)+gesture);
     // Match normal velocities at the bow and apply the reaction to the
     // ribbon. The fluctuating normal force varies friction (eqs. 3–5).
     const normal=up+down;
     const change=(2*ribbon-normal)*share;
     ribbon=-hairLoss*hair(normal+change-ribbon);
-    const forceSlope=slope/(.65+.5*Math.max(0,pressure+2*impedance*change));
+    const forceSlope=slope/(.65+.5*Math.max(0,pressure*(1+gesture)+2*impedance*change));
     const relative=v-left-right-torsion;
     let dv=0;
     for(let j=0;j<6;j++){
       const slip=relative-flex[j];
-      const threshold=.75+Math.abs(slip)*forceSlope*(1+.16*heat[j]+.002*tilt+.026*(j-2.5));
+      const threshold=.75+Math.abs(slip)*forceSlope*(1+(modern ? .24*temp[j]/(12+temp[j]) : .16*heat[j])+.002*tilt+.026*(j-2.5));
       const force=slip*Math.min(.999,1/(threshold*threshold*threshold*threshold));
-      heat[j]+=(Math.min(1,Math.abs(slip*force)*24)-heat[j])*(34+2*j)/rate;
+      if(modern){
+        const power=2*impedance*Math.abs(force*slip)*weight[j];
+        temp[j]+=(power/.000018-temp[j]*(27+2*j))/rate;
+      }else heat[j]+=(Math.min(1,Math.abs(slip*force)*24)-heat[j])*(34+2*j)/rate;
       flex[j]+=(force*.043-flex[j])*(5100+450*j)/rate;
       dv+=force*weight[j];
     }
@@ -75,8 +86,11 @@ export function bowedString(out,rate,hz,beta,pressure,speed,impedance,tilt,stopp
     // to the friction solver, avoiding false starts on upper harmonics.
     const phase=i/period+4.5;
     const a=bridge(i<0 ? (phase%1-.5)*speed/b:left+dv);
-    const z=nut(i<0 ? (.5-(phase-b)%1)*speed/b:right+dv);
-    const h=normalBridge(up+change),g=normalNut(down+change);
+    // Squared transverse velocity approximates the change of tension.
+    // Shorten the return path by less than a tenth of a sample.
+    strain+=(Math.min(.095,compliance*(a*a+normal*normal))-strain)*220/rate;
+    const z=nut(i<0 ? (.5-(phase-b)%1)*speed/b:right+dv,strain);
+    const h=normalBridge(up+change),g=normalNut(down+change,strain);
     // A body mode is excited by both directions and returns motion to
     // both, with the same signed projection p on the normal axis.
     let response=0,vertical=0;
@@ -89,6 +103,10 @@ export function bowedString(out,rate,hz,beta,pressure,speed,impedance,tilt,stopp
     }
     right=right*bridgeLoss-a*(1-bridgeLoss)*.992+.008*response;
     left=left*nutLoss-z*(1-nutLoss)*(stopped ? .987:.995);
+    if(modern&&stopped){
+      finger+=fingerPole*(left-finger);
+      left+=.018*(finger-left);
+    }
     down=down*bridgeLoss-h*(1-bridgeLoss)*.992+.008*vertical;
     up=up*nutLoss-g*(1-nutLoss)*(stopped ? .987:.995);
     dc+=(a-dc)*highpass;

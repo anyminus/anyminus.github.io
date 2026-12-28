@@ -1,4 +1,4 @@
-import {struckStrings,upperBridge} from './piano-physics.mjs?v=9';
+import {struckStrings,upperBridge} from './piano-physics.mjs?v=10';
 
 // First 240 ms of the bundled samples. Align the five most out-of-phase
 // attacks; pan and trim toward a subtle low-left to high-right keyboard.
@@ -146,7 +146,7 @@ export function createGrand(ctx, output, play) {
 
     const pedal=enhanced ? Math.min(1,Math.max(0,n.pedal??.64)) : 0;
     const middle=Math.exp(-(((midi-60)/16)**2));
-    const depth=pedal*(.61+.39*middle);
+    const depth=pedal*(.72+.28*middle);
     const ring=enhanced ? Math.min((motion?.limit??.75),(.07+.73*depth)*depth,(available-hold)*.62)
                         : Math.min(.052,hold*.16,(available-hold)*.2);
     const lift=t+hold+ring;
@@ -164,7 +164,9 @@ export function createGrand(ctx, output, play) {
       const holdLevel=level*(1+(bloom-1)*Math.min(1,(hold+elapsed)/.32));
       a.linearRampToValueAtTime(holdLevel,t+hold);
       a.linearRampToValueAtTime(holdLevel*(1-.18*pedal),lift);
-      a.exponentialRampToValueAtTime(level*.13,lift+.22*(end-lift));
+      // Gradual damper contact, retaining a longer bass aftersound.
+      const cushion=.24+.13*depth+.09*Math.max(0,(60-midi)/22);
+      a.exponentialRampToValueAtTime(level*.19,lift+cushion*(end-lift));
     }else a.setValueAtTime(level,lift);
     a.exponentialRampToValueAtTime(level*.002,end-.004);
     a.linearRampToValueAtTime(0,end);
@@ -177,7 +179,7 @@ export function createGrand(ctx, output, play) {
       partial.buffer=brilliance(midi);
       const touchGain=ctx.createGain();
       const last=Math.min(end,t+partial.buffer.duration);
-      const volume=(generated ? .037 : .026)*velocity**1.64*(motion?.gain??1);
+      const volume=(generated ? .033 : .022)*velocity**1.53*(motion?.gain??1);
       touchGain.gain.setValueAtTime(volume,t);
       touchGain.gain.setValueAtTime(volume,Math.min(last-.012,t+hold));
       touchGain.gain.linearRampToValueAtTime(0,last);

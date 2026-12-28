@@ -1,5 +1,5 @@
 import { arrangement, timeAt, tickAt, changeAt } from './score.mjs';
-import { createSound } from './sound.mjs?v=grand9';
+import { createSound } from './sound.mjs?v=duet10';
 import { createScene, shots } from './scene.mjs?v=studio4';
 import { planStrokes } from './strokes.mjs';
 import { parseMidi, MAX_MIDI_BYTES } from './midi.mjs';
@@ -43,7 +43,7 @@ $('demo').onclick=()=>{view(shot,!auto);lastDemo=-1;if(auto&&!playing)start()};
 let bowPath;
 function plan(){bowPath=planStrokes(sequence.violin,$('bowSpeed').valueAsNumber,rate)}
 if(new URLSearchParams(location.search).get('model')==='physical'){
- $('tone').value='bow';
+ $('tone').value='bow10';
  $('pianoTone').value='physical';
 }
 const controls={force:' Н',contact:' мм',bowSpeed:' м/с',tilt:'°',violin:' %',piano:' %',pedal:' %',resonance:' %',width:' %',air:' %',room:' %',echo:' %',delay:' мс',feedback:' %',volume:' %',speed:' %'};
@@ -64,7 +64,7 @@ function levels(){
  $('pianoSettings').hidden=mode==='old'||sequence!==score;
  sound?.setWidth(level('width'));
  sound?.setAir(level('air'));
- $('width').disabled=$('air').disabled=!['hall','concert','bow'].includes($('tone').value);
+ $('width').disabled=$('air').disabled=!['hall','concert','bow','bow10'].includes($('tone').value);
  sound?.setVarnish($('varnish').checked);
  pressed($('mute'),$('pianoOn').checked);
 }
@@ -74,14 +74,14 @@ function toneStatus(){
  if(!sound)return;
  const mode=$('tone').value;
  const labels={hall:'VSCO · v8',concert:'VSCO · v7',studio:'VSCO · Стереозал',legacy:'VSCO · v4'};
- $('soundInfo').textContent=mode==='bow'?'Волновод':mode==='model'?'Модель струн':sound.hasSamples()?labels[mode]:'Синтез';
+ $('soundInfo').textContent=mode==='bow10'?'Волновод · v10':mode==='bow'?'Волновод · v9':mode==='model'?'Модель струн':sound.hasSamples()?labels[mode]:'Синтез';
 }
 $('gl').addEventListener('handerror',()=>{
  $('hands').value='robot';$('hands').options[0].disabled=true;
 });
 let loadingViolin,loadingPiano;
 function violinBank(){
- if(!sound||['bow','model'].includes($('tone').value)||!$('violinOn').checked)return;
+ if(!sound||['bow','bow10','model'].includes($('tone').value)||!$('violinOn').checked)return;
  if(!loadingViolin){
    $('soundInfo').textContent='Загрузка…';
    loadingViolin=sound.ready.then(toneStatus);
@@ -169,11 +169,11 @@ function restart(t){
  if(!playing){if(!manual)sound?.stop();return}
  sound.stop();cursor={violin:0,piano:0};
  // Leave time to calculate the first chord before the audio clock catches up.
- const lead=$('tone').value==='bow'||$('pianoTone').value==='physical' ? .095 : .035;
+ const lead=['bow','bow10'].includes($('tone').value)||$('pianoTone').value==='physical' ? .095 : .035;
  origin=ctx.currentTime+lead-pos/rate;schedule();
 }
 function release(){
- if(!['hall','bow'].includes($('tone').value)&&manual)return pause();
+ if(!['hall','bow','bow10'].includes($('tone').value)&&manual)return pause();
  pendingKey=null;pending++;pos=now();playing=false;manual=null;sound?.release();indicator();
 }
 function pause(){
