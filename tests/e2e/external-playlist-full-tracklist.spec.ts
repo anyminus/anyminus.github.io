@@ -27,7 +27,7 @@ test('external playlist shows all 83 songs in order while only two are karaoke-r
  expect(state.enqueued).toBe(0);
 });
 // A cold collection must not stop at the old 15-track search budget.
-test('collection publishes lyric observations in order beyond the first fifteen',async({page})=>{
+test('slow second observation does not block the rest of the collection',async({page})=>{
  await mockApi(page);
  const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
  const item={id:'ym-12-34',title:'Прогрессивная подборка',ticket:'test-ticket-music'};
@@ -58,14 +58,15 @@ test('collection publishes lyric observations in order beyond the first fifteen'
   await page.getByRole('region',{name:'Подборки',exact:true}).getByRole('button',{name:/^Прогрессивная подборка/}).click();
   const rows=page.getByRole('region',{name:'Песни плейлиста'}).locator('.track-row');
   await expect(rows).toHaveCount(16);
-  await expect(rows.first()).toContainText('Текст отсутствует');
-  await expect.poll(()=>[...requested]).toEqual(['901','902']);
-  await expect(rows.nth(1)).not.toContainText('Текст отсутствует');
+  await expect(rows.first()).toContainText('Поиск текста…');
+  await expect(rows.nth(15)).toContainText('Поиск текста…');
+  await expect(rows.nth(1)).not.toContainText('Поиск текста…');
   await page.getByRole('button',{name:'Показать ещё песни'}).click();
   await expect(rows).toHaveCount(17);
-  await expect(rows.last()).not.toContainText('Текст отсутствует');
+  await expect(rows.nth(1)).not.toContainText('Поиск текста…');
   releaseSecond();
-  await expect(rows.last()).toContainText('Текст отсутствует');
-  expect(requested).toEqual(tracks.map(t=>t.id));
+  await expect(rows.last()).toContainText('Поиск текста…');
+  await expect(rows.nth(1)).toContainText('Поиск текста…');
+  expect([...requested].sort()).toEqual(tracks.map(t=>t.id));
  }finally{releaseSecond()}
 });

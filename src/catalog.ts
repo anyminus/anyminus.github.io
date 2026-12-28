@@ -33,15 +33,25 @@ export async function enrichDeferredSearch(tracks:LiveTrack[],signal:AbortSignal
  if(!pending.length||signal.aborted)return !signal.aborted;
  // Collections use the route lifetime, not the short search enrichment budget.
  const deadline=collection?signal:AbortSignal.any([signal,AbortSignal.timeout(60000)]);
- let index=0,stopped=false,failures=0;
+ let index=0,stopped=false,failures=0,limited=false;
  const keyFor=(t:LiveTrack)=>t.providerTrackId+':'+t.durationMs;
  const unresolved=pending.filter(t=>{const cached=deferredFormats.get(keyFor(t));if(cached&&cached.expires>Date.now()){publish(t.providerTrackId,cached.format);return false}return true});
  if(!unresolved.length)return !deadline.aborted;
  try{
   const token=getToken()??(await api.auth(deadline)).accessToken;
   if(typeof token!=='string'||!token||deadline.aborted)return false;
-  await Promise.all(Array.from({length:Math.min(collection?1:2,unresolved.length)},async()=>{
+  await Promise.all(Array.from({length:Math.min(collection?4:2,unresolved.length)},async(_,attemptingWorker)=>{
    while(!deadline.aborted&&!stopped&&index<unresolved.length){
+    if(limited&&index>0&&attemptingWorker!==0)return;
+    if(collection&&index%4===0&&typeof document!=='undefined'){
+     const visible=new Set(Array.from(document.querySelectorAll<HTMLElement>('[data-lyrics-id]')).filter(node=>{
+      const rect=node.getBoundingClientRect();return rect.bottom>0&&rect.top<window.innerHeight;
+     }).map(node=>node.dataset.lyricsId));
+     if(visible.size){
+      const tail=unresolved.splice(index);
+      unresolved.push(...tail.filter(t=>visible.has(t.providerTrackId)),...tail.filter(t=>!visible.has(t.providerTrackId)));
+     }
+    }
     const t=unresolved[index++]!;
     for(let attempt=0;attempt<(collection?2:1)&&!deadline.aborted;attempt++){
      try{
@@ -58,7 +68,7 @@ export async function enrichDeferredSearch(tracks:LiveTrack[],signal:AbortSignal
       break;
      }catch(e){
       if(deadline.aborted)break;
-      if(e instanceof ApiError&&e.status===429&&collection&&attempt===0&&e.retryAfter<=30000){await delay(Math.max(1000,e.retryAfter),deadline);continue}
+      if(e instanceof ApiError&&e.status===429&&collection&&attempt===0&&e.retryAfter<=30000){limited=true;await delay(Math.max(1000,e.retryAfter),deadline);continue}
       if(e instanceof ApiError&&[401,403,429].includes(e.status))stopped=true;
       else if(collection&&++failures>=3)stopped=true;
       break;

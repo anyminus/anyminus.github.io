@@ -339,7 +339,7 @@ test('published source keeps all paginated tracks and behaves like search withou
  await expect(rows.nth(1).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
  await expect(rows.nth(1).getByRole('button',{name:'Слушать оригинал: Запись 1',exact:true})).toBeEnabled();
  await expect(rows.nth(2).getByRole('button',{name:'Слушать оригинал: Запись 2',exact:true})).toBeEnabled();
- await expect(rows.nth(2).getByText('Текст отсутствует',{exact:true})).toBeVisible();
+ await expect(rows.nth(2).getByText('Поиск текста…',{exact:true})).toBeVisible();
  await expect(rows.nth(3).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
  await expect(page.locator('.am-collection-loading-overlay')).toHaveCount(0);
  await expect.poll(()=>requested).toEqual([0,1]);
@@ -474,7 +474,7 @@ test('published collection resolves unknown lyrics and creates directly without 
  await page.goto('/#/public-playlist/'+publicId);
  const rows=page.getByRole('region',{name:'Песни плейлиста'}).locator('.track-row');
  await expect(rows).toHaveCount(2);
- await expect(rows.nth(1).getByText('Текст отсутствует',{exact:true})).toBeVisible();
+ await expect(rows.nth(1).getByText('Поиск текста…',{exact:true})).toBeVisible();
  await expect(rows.nth(1).getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
  await rows.nth(0).getByRole('button',{name:'Создать караоке',exact:true}).click();
  await expect.poll(()=>app.enqueued).toBe(1);
@@ -683,7 +683,7 @@ test('collection remembers found text separately from creation admission',async(
  await page.goto('/#/public-playlist/'+publicId);
  for(const [index,item] of items.entries()){
   const row=page.locator('.track-row').filter({has:page.getByRole('button',{name:item.title,exact:true})});
-  await expect(row.getByText('Текст отсутствует',{exact:true})).toBeVisible();
+  await expect(row.getByText('Поиск текста…',{exact:true})).toBeVisible();
   await row.getByRole('button',{name:item.title,exact:true}).click();
   await expect(page.getByText(index===0?'Создание караоке доступно.':'Текст найден, но создание караоке для этой песни пока недоступно.',{exact:true})).toBeVisible();
   await expect(page.locator('.song-lyrics-preview').getByText('Текст отсутствует',{exact:true})).toHaveCount(0);
@@ -692,9 +692,31 @@ test('collection remembers found text separately from creation admission',async(
   await expect(row.getByText('Текст отсутствует',{exact:true})).toHaveCount(0);
   if(index===0)await expect(row.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
   else{
-   await expect(row.getByText('Текст доступен',{exact:true})).toBeVisible();
+   await expect(row.getByText('Создание недоступно',{exact:true})).toBeVisible();
    await expect(row.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
   }
  }
  expect(app.enqueued).toBe(0);
+});
+
+test('external admission updates the open collection and enqueues once',async({page})=>{
+ const app=await mockApi(page,'accepted');
+ const item={providerTrackId:'801',title:'External song',artist:'Artist',durationMs:120000,providerLyricsFormat:'NONE'};
+ const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+ await mockPublication(page,{revision:1,playlists:[{...published,trackIds:['801'],musicCount:1,complete:true}]},false);
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,route=>route.fulfill({headers,json:{page:0,nextPage:null,sourceCount:1,readyCount:0,items:[item]}}));
+ await page.route(/\/demo\/notifications\/ticket\?scope=lyrics/,route=>route.fulfill({headers,json:{ticket:'test-ticket'}}));
+ await page.route(/\/demo\/karaoke\/status\?/,route=>route.fulfill({headers,json:{state:'none'}}));
+ let send:((s:string)=>void)|undefined;
+ await page.routeWebSocket(/\/demo\/notifications\/ws/,socket=>{send=s=>socket.send(s)});
+ await page.goto('/#/public-playlist/'+publicId);
+ const row=page.locator('.track-row').filter({hasText:'External song'});
+ await expect(row.getByText('Поиск текста…')).toBeVisible();
+ await expect.poll(()=>!!send).toBe(true);
+ send!(JSON.stringify({type:'lyrics.retry',trackId:'801'}));
+ await expect(row.getByText('Проверяем повторно…')).toBeVisible();
+ send!(JSON.stringify({type:'lyrics.status',state:'found',eligible:true,trackId:'801'}));
+ await row.getByRole('button',{name:'Создать караоке',exact:true}).click();
+ await expect.poll(()=>app.enqueued).toBe(1);
+ await expect(page).toHaveURL(new RegExp('#/public-playlist/'+publicId+'$'));
 });

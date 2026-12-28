@@ -1,5 +1,5 @@
 export type LyricsResult='found'|'not_found'|'TEXT'|'LRC';
-export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],signal:AbortSignal)=>Promise<string>,update:(id:string,state:LyricsResult,eligible?:boolean)=>void){
+export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],signal:AbortSignal)=>Promise<string>,update:(id:string,state:LyricsResult,eligible?:boolean)=>void,retrying?:(id:string)=>void){
  const controller=new AbortController();
  const groups=new Set<()=>void>();
  for(let i=0;i<ids.length;i+=50){
@@ -21,6 +21,7 @@ export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],
      if(event.data==='pong')return;
      try{
       const {type,trackId,state,eligible}=JSON.parse(event.data);
+      if(type==='lyrics.retry'&&remaining.has(trackId)){retrying?.(trackId);return}
       if(type!=='lyrics.status'||!['found','not_found','TEXT','LRC'].includes(state)||!remaining.delete(trackId))return;
       if(state==='found'&&typeof eligible==='boolean')update(trackId,state,eligible);
       else update(trackId,state);
@@ -35,7 +36,7 @@ export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],
    if(Date.now()-last>65000)socket.close();
    else if(socket.readyState===1)socket.send('ping');
   },25000);
-  timer=setTimeout(connect,650+i*4);
+  timer=setTimeout(connect,i*4);
   groups.add(()=>{clearInterval(heartbeat);clearTimeout(timer);socket?.close()});
  }
  return ()=>{controller.abort();for(const stop of groups)stop()};
@@ -61,4 +62,22 @@ export function requestLyricsFields(result?:RequestResult){
 }
 export function allowRequestedExternal(track:{externalLyricsTextFound?:boolean;externalLyricsEligible?:boolean},result?:RequestResult){
  return result?.state==='found'&&result.eligible===true&&track.externalLyricsTextFound===true&&track.externalLyricsEligible===true;
+}
+
+// Keep already subscribed groups alive when more metadata arrives.
+export function incrementalLyrics(start:(ids:string[])=>()=>void){
+ const known=new Set<string>(),pending=new Set<string>(),stops=new Set<()=>void>();
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ function flush(){
+  timer=undefined;
+  const ids=[...pending];pending.clear();
+  if(ids.length)stops.add(start(ids));
+ }
+ return {
+  add(ids:string[]){
+   for(const id of ids)if(!known.has(id)){known.add(id);pending.add(id)}
+   if(pending.size&&timer===undefined)timer=setTimeout(flush,stops.size?500:40);
+  },
+  stop(){clearTimeout(timer);for(const stop of stops)stop();stops.clear();pending.clear()}
+ };
 }
