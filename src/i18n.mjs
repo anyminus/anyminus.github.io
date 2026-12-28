@@ -1,6 +1,11 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Поделиться через телефон":["Share via device","Über Gerät teilen","Compartir desde el dispositivo","Κοινοποίηση μέσω συσκευής"],
+"Проверьте чат перед повторной отправкой. Telegram не подтвердил доставку.":["Check the chat before resending. Telegram did not confirm delivery.","Prüfe vor dem erneuten Senden den Chat. Telegram hat die Zustellung nicht bestätigt.","Revisa el chat antes de reenviar. Telegram no confirmó la entrega.","Έλεγξε τη συνομιλία πριν στείλεις ξανά. Το Telegram δεν επιβεβαίωσε την παράδοση."],
+"Вернитесь в Telegram и нажмите «Поделиться» ещё раз.":["Return to Telegram and tap Share again.","Kehre zu Telegram zurück und tippe erneut auf Teilen.","Vuelve a Telegram y pulsa Compartir de nuevo.","Επίστρεψε στο Telegram και πάτησε ξανά Κοινοποίηση."],
+"Проверьте подключение к интернету и повторите попытку.":["Check your connection and try again.","Prüfe die Internetverbindung und versuche es erneut.","Comprueba tu conexión e inténtalo de nuevo.","Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά."],
+"Не удалось отправить видео через Telegram. Запись можно сохранить.":["Telegram could not send the video. You can save the recording.","Telegram konnte das Video nicht senden. Du kannst es speichern.","Telegram no pudo enviar el vídeo. Puedes guardarlo.","Το Telegram δεν έστειλε το βίντεο. Μπορείς να το αποθηκεύσεις."],
 "Просмотров:":["Views:","Aufrufe:","Visualizaciones:","Προβολές:"],
 "Запусков караоке:":["Karaoke plays:","Karaoke-Wiedergaben:","Reproducciones de karaoke:","Αναπαραγωγές καραόκε:"],
 "Это не музыкальная запись. Воспроизведение недоступно.":["This is not a music recording. Playback is unavailable.","Dies ist keine Musikaufnahme. Die Wiedergabe ist nicht verfügbar.","No es una grabación musical. La reproducción no está disponible.","Δεν είναι μουσική ηχογράφηση. Η αναπαραγωγή δεν είναι διαθέσιμη."],
