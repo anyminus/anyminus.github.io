@@ -305,7 +305,7 @@ test('physical duet fetches no audio, seeks past the hammer and preserves piano 
   ctx.decodeAudioData=async()=>({duration:3.6});
   t.mock.method(globalThis,'fetch',async url=>{requests.push(url);return {ok:false}});
   const audio=createSound(ctx);
-  audio.setTone('bow');
+  audio.setTone('bow10');
   audio.setPiano('physical',.7,.5);
   audio.prepare();
   ctx.currentTime=2.05;

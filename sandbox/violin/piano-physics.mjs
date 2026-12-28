@@ -83,17 +83,19 @@ export function struckStrings(ctx,key,velocity) {
     const field=Math.hypot(real,imag)/impulse;
     const raw=coupling*radiation/Math.pow(h,.84);
     const target=(profile[h-1]??(1.7*16/h))*Math.sign(raw)/100;
-    const level=.13*raw+.34*target/Math.max(.022,field);
-    const loss=1.26+.0021*freq+.12*h+.32*Math.sin(h*2.3+key);
-    for(let j=0;j<2;j++){
-      const delta=(j?1:-1)*spread*(1+.17*Math.sin(h*4.3+key));
+    const level=.13*raw+.34*target/Math.max(.016,field);
+    const loss=1.26+.00165*freq+.12*h+.32*Math.sin(h*2.3+key);
+    // Treble unisons have a third, weakly coupled string.
+    const unison=key>=53 ? 3 : 2;
+    for(let j=0;j<unison;j++){
+      const delta=(j===2 ? .11 : j?1:-1)*spread*(1+.17*Math.sin(h*4.3+key));
       const w=2*Math.PI*freq*2**(delta/1200)/rate;
-      const pole=Math.exp(-loss*(j ? .53 : 1.2)/rate);
+      const pole=Math.exp(-loss*(j===2 ? .73 : j ? .53 : 1.2)/rate);
       const a=2*pole*Math.cos(w),b=pole*pole;
-      const amp=level*(j ? .45 : 1)*Math.sin(w)/impulse;
+      const amp=level*(j===2 ? .34 : j ? .45 : 1)*Math.sin(w)/impulse;
       // Bridge acceleration includes a weak short path from the hammer.
       const shock=amp*(1.4+freq/420)*Math.min(1,freq/1200)*velocity*.22;
-      const pan=.27*(register-.45)+.13*Math.sin(h*1.6+key)+(j ? .19 : -.12);
+      const pan=.27*(register-.45)+.13*Math.sin(h*1.6+key)+(j===2 ? -.19 : j ? .19 : -.12);
       const gL=Math.sqrt(1-pan),gR=Math.sqrt(1+pan);
       let u=0,v=0;
       const end=Math.min(length,Math.ceil(-8/Math.log(pole)));
