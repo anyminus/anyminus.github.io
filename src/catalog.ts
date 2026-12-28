@@ -81,6 +81,11 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
  // Keep one seed for the current home traversal, never shuffle individual pages.
  const homeSeed=useRef<string|undefined>(undefined);
  const homePageSize=20;
+ // Keep the rendered window with the query while a search result is open.
+ const searchPageSize=20;
+ const [searchLimit,setSearchLimit]=useState(searchPageSize);
+ const showMoreSearch=query&&artist===null&&!loading&&!error&&items.length>searchLimit
+  ?()=>setSearchLimit(searchLimit+searchPageSize):undefined;
  const seenHomeCursors=useRef(new Set<string>());
  const moreBusy=useRef(false);
  // Public session-only snapshot. Reload still chooses a fresh server shuffle.
@@ -122,7 +127,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
   if(!signal.aborted)artistSnapshot.current={key:artistKey,items:collected,at:Date.now()};
  }
  useEffect(()=>{
-  const c=new AbortController();ctrl.current=c;moreBusy.current=false;setPaging(false);
+  const c=new AbortController();ctrl.current=c;moreBusy.current=false;setPaging(false);setSearchLimit(searchPageSize);
   seenHomeCursors.current.clear();setArtists([]);setSearchReceipt(null);setCatalogOnly(false);setError('');
   const saved=artistSnapshot.current;
   if(artist!==null&&saved?.key===artistKey&&Date.now()-saved.at<60000){
@@ -208,7 +213,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
   return()=>{cancel();document.removeEventListener('visibilitychange',schedule)};
  },[query,artist,cursor,loading,error,loadMore]);
  const warmup=!!(query===null&&artist===null&&cursor&&homeSnapshot.current&&homeSnapshot.current.pages<3&&!homeSnapshot.current.prefetchStopped);
- return {items,artists,getSearchId:()=>searchIdForSession(searchReceipt,query,getTelegramToken?.()),catalogOnly,cursor,error,loading,paging,warmup,retry:()=>{if(query===null&&artist===null){if(cursor&&homeSnapshot.current){void more();return}homeSnapshot.current=null}setRetry(v=>v+1)},more};
+ return {items,artists,searchLimit,showMoreSearch,getSearchId:()=>searchIdForSession(searchReceipt,query,getTelegramToken?.()),catalogOnly,cursor,error,loading,paging,warmup,retry:()=>{if(query===null&&artist===null){if(cursor&&homeSnapshot.current){void more();return}homeSnapshot.current=null}setRetry(v=>v+1)},more};
 }
 function transient(e:unknown){return e instanceof ApiError&&(e.status===0||e.status===408||[500,502,503,504].includes(e.status))}
 function delay(ms:number,signal:AbortSignal){return new Promise<void>((resolve,reject)=>{if(signal.aborted){reject(signal.reason);return}const abort=()=>{clearTimeout(timer);reject(signal.reason)};const timer=window.setTimeout(()=>{signal.removeEventListener('abort',abort);resolve()},ms);signal.addEventListener('abort',abort,{once:true})})}
