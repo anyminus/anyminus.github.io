@@ -15,3 +15,20 @@
 @keyframes external-playlist-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 .external-playlist-rail>.external-playlist-card{animation:external-playlist-enter 200ms ease-out both}
 @media (prefers-reduced-motion:reduce){.external-playlist-rail>.external-playlist-card{animation:none}}
+
+@media (prefers-reduced-motion: no-preference) {
+  .search-collections-reveal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr;
+    animation: search-collections-open 280ms ease-out;
+  }
+  .search-collections-reveal > div {
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+@keyframes search-collections-open {
+  from { grid-template-rows: 0fr; opacity: 0; }
+  to { grid-template-rows: 1fr; opacity: 1; }
+}

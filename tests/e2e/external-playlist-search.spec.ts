@@ -10,11 +10,12 @@ test('guest sees candidates without background checks and opens one without a wr
  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#7533CC"/></svg>';
  await page.route(/\/demo\/playlists\/external\/artwork\/winter\/ym-12-34\.svg$|\/get-music-content\/1234\/collection\/200x200$/,route=>route.fulfill({contentType:'image/svg+xml',body:svg,headers:cors}));
  const spoken={id:'ym-12-35',title:'Праздничные аудиокниги',ticket:'test-ticket-spoken'};
+ let started=false;
  let requests=0, releaseSearch:()=>void=()=>{};
  const heldSearch=new Promise<void>(resolve=>{releaseSearch=resolve});
  await page.route(/\/demo\/playlists\/external\/search\?/,async route=>{
   expect(route.request().headers().authorization).toBeUndefined();
-  await heldSearch;
+  started=true;await heldSearch;
   const worker=new URL(route.request().url()).origin;
   return route.fulfill({json:{playlists:[{...music,artworkUrl:worker+'/demo/playlists/external/artwork/winter/ym-12-34.svg'},spoken]},headers:cors});
  });
@@ -37,7 +38,8 @@ test('guest sees candidates without background checks and opens one without a wr
  await page.goto('/#/search');
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Новогодние');
  const rail=page.getByRole('region',{name:'Подборки',exact:true});
- await expect(rail.getByRole('status')).toHaveText('Загрузка…');
+ await expect.poll(()=>started).toBe(true);
+ await expect(rail).toHaveCount(0);
  releaseSearch();
  await expect(rail.getByRole('status')).toHaveCount(0);
  await expect(rail.getByText(music.title,{exact:true})).toBeVisible();
@@ -72,7 +74,7 @@ test('guest sees candidates without background checks and opens one without a wr
  expect(state.enqueued).toBe(0);
 });
 
-test('empty playlist result clears the rail, but rate-limited discovery remains retryable',async({page})=>{
+test('pending, empty and unavailable searches leave no rail',async({page})=>{
  await mockApi(page);
  let release:()=>void=()=>{};
  let hits=0;
@@ -88,17 +90,25 @@ test('empty playlist result clears the rail, but rate-limited discovery remains 
  });
  await page.goto('/#/search');
  const field=page.getByRole('textbox',{name:'Поиск песни'});
+ const search=/\/demo\/playlists\/external\/search\?/;
+ const pending=page.waitForRequest(search);
+ const empty=page.waitForResponse(search);
  await field.fill('Проверка');
+ await pending;
  const rail=page.getByRole('region',{name:'Подборки',exact:true});
- await expect(rail.getByRole('status')).toBeVisible();
- release();
  await expect(rail).toHaveCount(0);
+ release();
+ await empty;
+ await expect(rail).toHaveCount(0);
+ const unavailable=page.waitForResponse(search);
  await field.fill('Русский рок');
- await expect(rail.getByRole('button',{name:'Повторить запрос',exact:true})).toBeVisible();
+ expect((await unavailable).status()).toBe(503);
+ await page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+ await expect(rail).toHaveCount(0);
  expect(hits).toBe(1);
 });
 
-test('Russian rock playlist search recovers once after the provider cooldown without hiding the rail',async({page})=>{
+test('Russian rock playlist search recovers once after the provider cooldown before showing the rail',async({page})=>{
  await mockApi(page);
  const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Expose-Headers':'Retry-After'};
  const waits:number[]=[];
@@ -112,7 +122,8 @@ test('Russian rock playlist search recovers once after the provider cooldown wit
  await page.goto('/#/search');
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Русский рок');
  const rail=page.getByRole('region',{name:'Подборки',exact:true});
- await expect(rail.getByRole('status')).toBeVisible();
+ await expect.poll(()=>waits.length).toBe(1);
+ await expect(rail).toHaveCount(0);
  await expect(rail.getByText('Лучшие песни русского рока',{exact:true})).toBeVisible({timeout:12000});
  expect(waits).toHaveLength(2);expect(waits[1]-waits[0]).toBeGreaterThanOrEqual(2750);
 });

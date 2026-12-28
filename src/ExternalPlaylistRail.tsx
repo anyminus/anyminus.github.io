@@ -33,21 +33,19 @@ function Card({item,open,share,review,publicationState}:CardProps){
  </article>;
 }
 export function ExternalPlaylistRail({query,showHeading=true,canModerate,onOpenUnconfirmed,onShare,onAdminReview,publicationBusy,publishingId,isPublished}:Props){
- const {items,isLoading,discoveryError,retryDiscovery}=useExternalPlaylistDiscovery(query);
+ const {items}=useExternalPlaylistDiscovery(query);
  const root=useRef<HTMLDivElement|null>(null);
  const label=trUi(showHeading?'Подборки':'Другие подборки');
- if(!items.length&&!isLoading&&!discoveryError)return null;
- return <section className="ds-artist-rail external-playlist-section" aria-label={label}>
+ if(!items.length)return null;
+ return <div className="search-collections-reveal"><div><section className="ds-artist-rail external-playlist-section" aria-label={label}>
   {showHeading&&<h2 className="ds-section-label">{label}</h2>}
-  {isLoading&&!items.length&&<p className="body-muted" role="status">{trUi('Загрузка…')}</p>}
-  {discoveryError&&<Button variant="secondary" onClick={retryDiscovery}>{trUi('Повторить запрос')}</Button>}
-  {!!items.length&&<><div ref={root} className="ds-artist-rail-scroll collection-card-rail external-playlist-rail" role="group" aria-label={label} tabIndex={0} data-no-edge-back>
+  <div ref={root} className="ds-artist-rail-scroll collection-card-rail external-playlist-rail" role="group" aria-label={label} tabIndex={0} data-no-edge-back>
    {items.map(item=>{
     return <Card key={item.id} item={item}
      open={()=>onOpenUnconfirmed(item.id,item.coverUrl,item.title)} share={()=>onShare(item.id,item.title,item.coverUrl)}
      publicationState={isPublished?.(item.id)?'published':publishingId===item.id?'loading':publicationBusy?'blocked':undefined}
      review={canModerate&&onAdminReview?()=>onAdminReview(item):undefined}/>;
    })}
-  </div><CollectionRailMeter railRef={root} count={items.length}/></>}
- </section>;
+  </div><CollectionRailMeter railRef={root} count={items.length}/>
+ </section></div></div>;
 }

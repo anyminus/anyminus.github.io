@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {externalRetryAfter,makeExternalCheckQueue,parseExternalCandidates,parseExternalCheck,visibleExternalPlaylists} from '../src/externalPlaylistDiscovery.mjs';
@@ -82,4 +83,11 @@ test('only positive non-music classification hides a search card',()=>{
  const rows=['pending','music','not_music','unconfirmed','pending'].map((status,i)=>({...item(String(i)),status}));
  assert.deepEqual(visibleExternalPlaylists(rows).map(row=>row.id),['0','1','3','4']);
  assert.equal(rows.length,5);
+});
+
+test('search reserves no collection space until there are cards',()=>{
+ const rail=readFileSync(new URL('../src/ExternalPlaylistRail.tsx',import.meta.url),'utf8');
+ assert.match(rail,/if\(!items\.length\)return null;/);
+ assert.doesNotMatch(rail,/retryDiscovery|discoveryError|isLoading/);
+ assert.match(rail,/search-collections-reveal/);
 });
