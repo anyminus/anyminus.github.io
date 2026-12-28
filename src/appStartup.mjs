@@ -97,8 +97,9 @@ function installStartup(copy) {
    due=Date.now()+intervals[Math.min(attempts++,5)];schedule();
   }
  }
- function fail(){if(done||broken)return;broken=true;show(1);due=Date.now()+intervals[attempts];schedule();}
- function fatal(){stop(true)}
+ function markFailure(){try{sessionStorage.setItem("am:startup-failure",String(Date.now()))}catch{}}
+ function fail(){if(done||broken)return;broken=true;markFailure();show(1);due=Date.now()+intervals[attempts];schedule();}
+ function fatal(){markFailure();stop(true)}
  function mounted(){stop()}
  function entryError(e){const element=e.target;if(element?.id==='am-app-entry'&&element.tagName==='SCRIPT')fail();}
  window.addEventListener('error',entryError,true);

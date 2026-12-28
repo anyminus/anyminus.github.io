@@ -50,3 +50,16 @@ export function RecordingResultScreen({url,filename,mini,admin,busy,videoShareBu
   {transferring&&<RecordingTransferDialog story={storyBusy} download={downloadBusy} hint={hint} storyProgress={storyProgress} storyStage={storyStage} onCancel={storyBusy?onCancelStory:onCancelVideoShare}/>}
  </section>;
 }
+
+export function RecordingProblem({message,dismiss,alternate,retry}:{message:string;dismiss:()=>void;alternate?:()=>void;retry?:()=>void}){
+ const dialog=useRef<HTMLDialogElement>(null);
+ useLayoutEffect(()=>{const el=dialog.current;if(!el)return;el.showModal();return()=>{if(el.open)el.close()}},[]);
+ return <NativeDialog dialogRef={dialog} className="recording-transfer-dialog" data-am-edge-block label={message} onDismiss={dismiss}>
+  <div className="recording-transfer-content" style={{maxHeight:'75dvh',overflowY:'auto'}}>
+   <div role="alert" className="recording-transfer-status"><strong>{keepUiWords(message)}</strong></div>
+   {alternate&&<Button variant="primary" onClick={alternate}>{trUi('Поделиться через телефон')}</Button>}
+   {retry&&<Button variant="secondary" onClick={retry}>{trUi('Повторить')}</Button>}
+   <Button variant="secondary" autoFocus onClick={dismiss}>{trUi('Закрыть')}</Button>
+  </div>
+ </NativeDialog>
+}

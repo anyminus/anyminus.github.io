@@ -144,6 +144,7 @@ export function createDemoApi(origin,fetcher=fetch){
  telegramRenew:(proof,signal)=>rawCall('/v1/auth/telegram/renew',{method:'POST',body:proof,signal}),
  telegram:(initData,signal)=>call('/v1/auth/telegram',{method:'POST',body:{initData},signal}),
  /** @param {{requestId:string,placement:string,locale:string,trackId:string|null,navigation?:string}} input @param {string} token @param {AbortSignal} [signal] */
+ recordingIncident:(body,token)=>call('/v1/recording-incident',{method:'POST',body,token}),
  recordingVideoSharePrepare:(file,query,token,signal,onUploadProgress)=>call('/v1/recording-share/prepare',{method:'POST',query,body:file,token,signal,onUploadProgress}),
  recordingStoryAccess:(token,signal)=>call('/v1/recording-story/access',{token,signal}),
  recordingStoryUpload:(file,token,signal,onUploadProgress)=>call('/v1/recording-story/upload',{method:'POST',body:file,token,signal,onUploadProgress}),

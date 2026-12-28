@@ -1,3 +1,4 @@
+import {reportIncident} from './recordingIncident.mjs';
 import {subscribeLyrics,allowRequestedExternal,type RequestResult} from './listLyrics';
 import {ReviewTracks,useReviewTracks} from './reviewTracks';
 import {playlistCatalogTrack,usePublishedPlaylistTracks,type PlaylistCatalogTrack} from './usePublishedPlaylistTracks';
@@ -81,6 +82,16 @@ function useTrackCache(){const [value,set]=useState<Record<string,LiveTrack>>(()
 const toTrack=(t:LiveTrack):Track=>({id:t.providerTrackId,title:t.title,artist:t.artist,artistId:t.artistCredits?.[0]?.author_id??t.artist,artistCredits:t.artistCredits,durationSeconds:(t.durationMs??0)/1000,ready:!!t.pairOperationId&&t.karaokeAvailable!==false&&!t.karaokeUnavailableReason,karaokeUnavailableReason:t.karaokeUnavailableReason,externalLyricsEligible:t.externalLyricsEligible,externalLyricsTextFound:t.externalLyricsTextFound,providerLyricsFormat:t.providerLyricsFormat,lyricsFormat:t.lyricsFormat,genre:'',color:'#7961bd',artworkUrl:coverFor(t.providerTrackId,t.coverUrl)});
 export function App(){
  const auth=useTelegramAuth();
+ useEffect(()=>{
+  const token=auth.session?.token;
+  if(!token)return;
+  try{
+   const at=Number(sessionStorage.getItem('am:startup-failure'));
+   if(!at)return;
+   sessionStorage.removeItem('am:startup-failure');
+   if(Date.now()-at<900000)reportIncident((body:object)=>api.recordingIncident(body,token),'startup','failed',/android/i.test(navigator.userAgent)?'android':/iphone|ipad/i.test(navigator.userAgent)?'ios':'other');
+  }catch{}
+ },[auth.session]);
  // The explicit admin entry reuses the normal Telegram profile/login UI.
  // A top-level form POST avoids third-party-cookie restrictions; never place
  // credentials in a URL or expose the configured admin identity to the client.

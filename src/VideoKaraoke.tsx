@@ -1,3 +1,4 @@
+import {sendPrepared,classifyTransfer,reportIncident} from './recordingIncident.mjs';
 import {readProfiles,videoPreset} from './videoProfiles';
 import {enqueueJourney} from './analytics';
 import {appleMobileDevice} from './appleMobileDevice';
@@ -200,6 +201,15 @@ function useVideoKaraokeController(props:Props){
   }catch{if(!valid())return;setDualRejected(true);detachSecondary();if(!primary||primary.readyState!=='live'||primary.muted)await recoverPrimary(stream,value,valid);if(valid()&&!finalizing.current)setError(trUi('Две камеры одновременно недоступны на этом устройстве.'));}
   finally{if(camera.current===stream){changingCamera.current=false;setCameraChanging(false);}}
  }
+ const [incident,setIncident]=useState<{operation:string;message:string;reason:string}|null>(null);
+ function report(operation:string,reason:string){
+  const token=props.accountToken;
+  reportIncident(token?(body:object)=>api.recordingIncident(body,token):null,operation,reason,(nativeShareClient() as {platform?:string}|undefined)?.platform??'other');
+ }
+ function problem(operation:string,reason:string,message:string){
+  setShareHint('');setStoryHint('');setIncident({operation,message,reason});report(operation,reason);
+ }
+ useEffect(()=>{if(error){report('result','failed');if(phase==='result')setIncident({operation:'result',message:error,reason:'failed'})}},[error]);
  const [sharing,setSharing]=useState(false),[shareHint,setShareHint]=useState(''),[socialTarget,setSocialTarget]=useState<SocialPlatform|null>(null);const shareBusy=useRef(false),shareAttempt=useRef(0),videoShareAbort=useRef<AbortController|null>(null);const [videoShareBusy,setVideoShareBusy]=useState(false),[downloadBusy,setDownloadBusy]=useState(false),[downloadConsent,setDownloadConsent]=useState<File|null>(null);
  const [resultAdminToken,setResultAdminToken]=useState<string|null>(null),[adminResultOpen,setAdminResultOpen]=useState(false),[storyBusy,setStoryBusy]=useState(false);const storyAbort=useRef<AbortController|null>(null);const storyCache=useRef<{file:File;token:string;media?:{url:string;expiresAt:number};link?:string;readyFile?:File}|null>(null);const [storyProgress,setStoryProgress]=useState<number|null>(null),[storyStage,setStoryStage]=useState(''),[storyHint,setStoryHint]=useState('');
  const resultAdmin=!!props.accountToken&&resultAdminToken===props.accountToken;
@@ -236,7 +246,7 @@ function useVideoKaraokeController(props:Props){
  function release(){if(mounted.current)setVocalMonitor(false);clearTimeout(tailTimer.current);tailTimer.current=undefined;clockHistory.current=[];recordDelay.current=0;releaseCanvas();const hadMix=!!mix.current;mix.current?.close();mix.current=null;const stream=camera.current;camera.current=null;videoOnlyPreview.current=null;secondaryCamera.current?.getTracks().forEach(t=>t.stop());secondaryCamera.current=null;attachVideo(pipPreview.current,null);changingCamera.current=false;if(mounted.current){setPipOn(false);setCameraChanging(false);}if(preview.current)preview.current.srcObject=null;stream?.getTracks().forEach(t=>t.stop());const audio=latest.current.audio.current;if(audio)audio.restorePlaybackSession();else playbackSession();if((hadMix||stream)&&appleMobile())audio?.resetMediaOutput();}
  function closeViewer(){previewResult.current?.pause();setViewOpen(false);}
  useEffect(()=>{if(!viewOpen)return;const dialog=viewer.current;if(!dialog)return;dialog.showModal();return()=>{previewResult.current?.pause();if(dialog.open)dialog.close();viewButton.current?.focus();};},[viewOpen]);
- function clearResult(){takeReport.current=null;lastSmartReading.current=null;videoShareAbort.current?.abort();videoShareAbort.current=null;setVideoShareBusy(false);setDownloadBusy(false);setDownloadConsent(null);storyAbort.current?.abort();storyAbort.current=null;storyCache.current=null;setStoryBusy(false);setStoryProgress(null);setStoryStage('');setStoryHint('');setAdminResultOpen(false);releaseMediaElement(previewResult.current);releaseMediaElement(resultThumb.current);clearStems();masterAbort.current?.abort();masterAbort.current=null;setMasterProgress(null);setMasterStats(null);setMasterMessage('');closeViewer();shareAttempt.current++;shareBusy.current=false;setSharing(false);setShareHint('');setSocialTarget(null);if(url.current)URL.revokeObjectURL(url.current);url.current='';setResult(null);}
+ function clearResult(){setIncident(null);takeReport.current=null;lastSmartReading.current=null;videoShareAbort.current?.abort();videoShareAbort.current=null;setVideoShareBusy(false);setDownloadBusy(false);setDownloadConsent(null);storyAbort.current?.abort();storyAbort.current=null;storyCache.current=null;setStoryBusy(false);setStoryProgress(null);setStoryStage('');setStoryHint('');setAdminResultOpen(false);releaseMediaElement(previewResult.current);releaseMediaElement(resultThumb.current);clearStems();masterAbort.current?.abort();masterAbort.current=null;setMasterProgress(null);setMasterStats(null);setMasterMessage('');closeViewer();shareAttempt.current++;shareBusy.current=false;setSharing(false);setShareHint('');setSocialTarget(null);if(url.current)URL.revokeObjectURL(url.current);url.current='';setResult(null);}
  function complete(r:MediaRecorder,timedOut=false){
   if(recorder.current!==r)return;
   clearTimeout(finishTimer.current);clearTimeout(tailTimer.current);tailTimer.current=undefined;finishTimer.current=undefined;finalizing.current=false;recorder.current=null;
@@ -251,7 +261,7 @@ function useVideoKaraokeController(props:Props){
   else if(appleMobile()&&type!=='video/mp4')setError(trUi('Браузер неожиданно вернул WebM вместо MP4. Этот файл можно сохранить для конвертации, но он может не открываться на iPhone/iPad.'));
   try{const file=new File(parts,'AnyMinus-'+Date.now()+(type==='video/mp4'?'.mp4':'.webm'),{type});url.current=URL.createObjectURL(file);setResult({url:url.current,file});finishStems();setPhase('result');
    enqueueJourney(file.size>0&&!timedOut&&!stopReason.current?'video_recorded':'video_interrupted',String(props.trackId));
-   if(masterTake.current&&!timedOut){const controller=new AbortController();masterAbort.current=controller;setMasterProgress(0);void masterRecording(file,controller.signal,value=>{if(mounted.current&&masterAbort.current===controller)setMasterProgress(value)},masterTargetTake.current).then(out=>{if(!mounted.current||masterAbort.current!==controller)return;masterAbort.current=null;if(out.file!==file){const next=URL.createObjectURL(out.file);URL.revokeObjectURL(url.current);url.current=next;setResult({url:next,file:out.file})}setMasterStats(out.stats);setMasterMessage(trUi(out.unchanged?'Мастеринг: коррекция не требуется.':'Мастеринг завершён.'));setMasterProgress(null)}).catch(()=>{if(!mounted.current||masterAbort.current!==controller)return;masterAbort.current=null;setMasterProgress(null);setMasterMessage(trUi('Мастеринг недоступен. Сохранена исходная запись.'))})}}
+   if(masterTake.current&&!timedOut){const controller=new AbortController();masterAbort.current=controller;setMasterProgress(0);void masterRecording(file,controller.signal,value=>{if(mounted.current&&masterAbort.current===controller)setMasterProgress(value)},masterTargetTake.current).then(out=>{if(!mounted.current||masterAbort.current!==controller)return;masterAbort.current=null;if(out.file!==file){const next=URL.createObjectURL(out.file);URL.revokeObjectURL(url.current);url.current=next;setResult({url:next,file:out.file})}setMasterStats(out.stats);setMasterMessage(trUi(out.unchanged?'Мастеринг: коррекция не требуется.':'Мастеринг завершён.'));setMasterProgress(null)}).catch(()=>{if(!mounted.current||masterAbort.current!==controller)return;masterAbort.current=null;setMasterProgress(null);problem('master','failed',trUi('Мастеринг недоступен. Сохранена исходная запись.'))})}}
   catch{enqueueJourney('video_interrupted',String(props.trackId));clearStems();setPhase('idle');setError(trUi('Не удалось создать видеофайл. Начните новый дубль.'));}
  }
  function finish(reason=''){
@@ -388,9 +398,9 @@ function useVideoKaraokeController(props:Props){
  }
  function offerDesktopDownload(file:File){
   if(storyAbort.current){setShareHint(trUi('Дождитесь завершения подготовки Stories или отмените передачу.'));return}
-  if(file!==result?.file||!nativeRecordingDownloadSupported(nativeShareClient())){setShareHint(trUi('Сохранение файлов недоступно в этой версии Telegram. Обновите Telegram и повторите.'));return}
-  if(!props.accountToken){setShareHint(trUi('Для скачивания видео войдите в Telegram.'));return}
-  if(file.size>storyMaxBytes){setShareHint(trUi('Оригинал больше 30 МБ. Скачивание через Telegram недоступно для этого файла.'));return}
+  if(file!==result?.file||!nativeRecordingDownloadSupported(nativeShareClient())){problem('save','unsupported',trUi('Сохранение файлов недоступно в этой версии Telegram. Обновите Telegram и повторите.'));return}
+  if(!props.accountToken){problem('download','auth',trUi('Для скачивания видео войдите в Telegram.'));return}
+  if(file.size>storyMaxBytes){problem('download','size',trUi('Оригинал больше 30 МБ. Скачивание через Telegram недоступно для этого файла.'));return}
   setDownloadConsent(file);
  }
  async function downloadDesktopVideo(file:File){
@@ -415,8 +425,9 @@ function useVideoKaraokeController(props:Props){
     try{native!.downloadFile!({url:media,file_name:file.name},ok=>{cleanup();resolve(typeof ok==='boolean'?ok:null)})}catch(e){cleanup();reject(e)}
    });
    if(current())enqueueJourney(accepted===true?'video_download_accepted':accepted===false?'video_download_cancel':'video_download_unknown',String(props.trackId));
-   if(current())setShareHint(trUi(accepted===true?'Запрошено скачивание видео. Проверьте папку загрузок.':accepted===false?'Скачивание отменено.':'Не удалось подтвердить скачивание видео. Повторите попытку.'));
-  }catch{if(mounted.current&&videoShareAbort.current===controller&&shareAttempt.current===attempt&&latest.current.accountToken===token){enqueueJourney(controller.signal.aborted&&controller.signal.reason?.name!=='TimeoutError'?'video_download_cancel':'video_download_error',String(props.trackId));setShareHint(trUi(controller.signal.aborted&&controller.signal.reason?.name!=='TimeoutError'?'Скачивание отменено.':'Не удалось подготовить скачивание. Оригинал остаётся в приложении.'))}}
+   if(current()&&accepted===null)problem('download','unconfirmed',trUi('Не удалось подтвердить скачивание видео. Повторите попытку.'));
+   else if(current())setShareHint(trUi(accepted===true?'Запрошено скачивание видео. Проверьте папку загрузок.':accepted===false?'Скачивание отменено.':'Не удалось подтвердить скачивание видео. Повторите попытку.'));
+  }catch(cause){if(mounted.current&&videoShareAbort.current===controller&&shareAttempt.current===attempt&&latest.current.accountToken===token){enqueueJourney(controller.signal.aborted&&controller.signal.reason?.name!=='TimeoutError'?'video_download_cancel':'video_download_error',String(props.trackId));if(controller.signal.aborted&&controller.signal.reason?.name!=='TimeoutError')setShareHint(trUi('Скачивание отменено.'));else problem('download',controller.signal.aborted?'timeout':classifyTransfer(cause),trUi('Не удалось подготовить скачивание. Оригинал остаётся в приложении.'))}}
   finally{clearTimeout(timer);if(videoShareAbort.current===controller){videoShareAbort.current=null;shareBusy.current=false;if(mounted.current){setSharing(false);setDownloadBusy(false)}}}
  }
  async function saveLocalFile(file:File){
@@ -431,20 +442,20 @@ function useVideoKaraokeController(props:Props){
   };
   recordSave('video_save_request');
   if(desktop&&(!picker||window.top!==window.self)){offerDesktopDownload(file);return}
-  if(!picker&&!canShareFile(file)){recordSave('video_download_error');setShareHint(trUi('Сохранение файлов недоступно в этой версии Telegram. Обновите Telegram и повторите.'));return;}
+  if(!picker&&!canShareFile(file)){recordSave('video_download_error');problem('save','unsupported',trUi('Сохранение файлов недоступно в этой версии Telegram. Обновите Telegram и повторите.'));return;}
   shareBusy.current=true;setSharing(true);setShareHint(desktop?'':trUi('Выберите «Сохранить в Файлы» в системном меню.'));
   const attempt=++shareAttempt.current;
   try{
    if(!desktop&&canShareFile(file)){await navigator.share({files:[file]});if(shareAttempt.current===attempt)recordSave('video_save_handoff');}
    else if(picker){const handle=await picker.call(window,{suggestedName:file.name});const writable=await handle.createWritable();await writable.write(file);await writable.close();if(shareAttempt.current===attempt)recordSave('video_saved');}
   }catch(e){if(shareAttempt.current===attempt){if(e instanceof DOMException&&e.name==='AbortError')recordSave('video_download_cancel');else if(!desktop)recordSave('video_download_error');}
-   if(mounted.current&&shareAttempt.current===attempt&&!(e instanceof DOMException&&e.name==='AbortError')){if(desktop)offerDesktopDownload(file);else setShareHint(trUi('Не удалось открыть сохранение файла. Повторите попытку.'));}}
+   if(mounted.current&&shareAttempt.current===attempt&&!(e instanceof DOMException&&e.name==='AbortError')){if(desktop)offerDesktopDownload(file);else problem('save','failed',trUi('Не удалось открыть сохранение файла. Повторите попытку.'));}}
   finally{if(mounted.current&&shareAttempt.current===attempt){restoreAfterFileSheet();shareBusy.current=false;setSharing(false);}}
  }
  async function sharePreparedVideo(){
   if(!result||shareBusy.current||storyAbort.current||downloadConsent)return;
   const token=props.accountToken,file=result.file,native=nativeShareClient(),trackId=props.trackId;
-  if(!token||!native||!supportsPreparedShare(native)){setShareHint(trUi('Для отправки видео войдите в Telegram. Оригинал можно сохранить.'));return}
+  if(!token||!native||!supportsPreparedShare(native)){problem('chat','auth',trUi('Для отправки видео войдите в Telegram. Оригинал можно сохранить.'));return}
   const controller=new AbortController();videoShareAbort.current=controller;const attempt=++shareAttempt.current;
   const current=()=>mounted.current&&videoShareAbort.current===controller&&shareAttempt.current===attempt&&!controller.signal.aborted&&latest.current.accountToken===token;
   enqueueJourney('video_telegram_request',String(trackId));
@@ -461,42 +472,51 @@ function useVideoKaraokeController(props:Props){
    if(!current())return;
    const prepared=normalizePreparedShare(value,trackId),sdk=nativeShareClient();
    stage='dialog';
-   if(!prepared?.messageId||!supportsPreparedShare(sdk)||document.hidden)throw Error('Prepared video unavailable');
+   if(!prepared?.messageId)throw Error('invalid_message');
+   if(!supportsPreparedShare(sdk))throw Error('unavailable');
+   if(document.hidden)throw Error('hidden');
    setShareHint(trUi('Выберите чат в Telegram.'));
-   const sent=await new Promise<boolean|null>((resolve,reject)=>{
-    const abort=()=>{cleanup();reject(controller.signal.reason)};
-    const timeout=window.setTimeout(()=>{cleanup();resolve(null)},60000);
-    function cleanup(){clearTimeout(timeout);controller.signal.removeEventListener('abort',abort)}
-    controller.signal.addEventListener('abort',abort,{once:true});
-    if(controller.signal.aborted){abort();return}
-    try{sdk!.shareMessage!(prepared.messageId!,(ok)=>{cleanup();resolve(typeof ok==='boolean'?ok:null)})}catch(e){cleanup();reject(e)}
-   });
+   const sent=await sendPrepared(sdk,prepared.messageId,controller.signal);
+
+
+
+
+
+
+
    if(!current())return;
    enqueueJourney(sent===true?'video_telegram_sent':sent===false?'video_telegram_cancel':'video_telegram_unknown',String(trackId));
    if(sent!==null){setShareHint(trUi(sent?'Видео отправлено.':'Отправка отменена. Оригинал сохранён.'));void api.shareResult(prepared.code,sent?'sent':'failed',token,controller.signal).catch(()=>{})}
-   else setShareHint(trUi('Не удалось подтвердить отправку. Оригинал сохранён.'));
+   else problem('chat','unconfirmed',trUi('Проверьте чат перед повторной отправкой. Telegram не подтвердил доставку.'));
   }catch(cause){if(mounted.current&&videoShareAbort.current===controller&&shareAttempt.current===attempt&&latest.current.accountToken===token){
    enqueueJourney(controller.signal.aborted&&controller.signal.reason?.name!=='TimeoutError'?'video_telegram_cancel':'video_telegram_error',String(trackId));
    if(controller.signal.aborted&&controller.signal.reason?.name!=='TimeoutError')setShareHint(trUi('Отправка отменена. Оригинал сохранён.'));
    else{
-    const err=cause as {status?:number;apiCode?:string}|null;
-    const code=controller.signal.aborted?'timeout':stage==='compress'?'video_codec':stage==='dialog'?'native_dialog':err?.apiCode&&/^[a-z_]{1,64}$/.test(err.apiCode)?err.apiCode:typeof err?.status==='number'?(err.status===0?'network':'http_'+err.status):'upload';
-    const label=stage==='compress'?'Не удалось подготовить формат видео. Оригинал можно сохранить.':stage==='dialog'?'Telegram не открыл выбор чата. Оригинал можно сохранить.':'Не удалось передать видео. Повторите попытку или сохраните оригинал.';
-    setShareHint(trUi(label)+' ('+code+')');
+    const nativeReason=cause instanceof Error?cause.message:'';
+    const reason=controller.signal.aborted?'timeout':stage==='compress'?'codec':stage==='upload'?classifyTransfer(cause):
+      ['hidden','invalid_message','unavailable','expired','send_failed','telegram_error','native_exception'].includes(nativeReason)?nativeReason:'native_exception';
+    const label=reason==='hidden'?'Вернитесь в Telegram и нажмите «Поделиться» ещё раз.':
+     reason==='network'?'Проверьте подключение к интернету и повторите попытку.':
+     reason==='codec'?'Не удалось подготовить формат видео. Оригинал можно сохранить.':
+     stage==='dialog'?'Не удалось отправить видео через Telegram. Запись можно сохранить.':'Не удалось передать видео. Повторите попытку или сохраните оригинал.';
+    problem('chat',reason,trUi(label));
+
+
+
    }
   }}
   finally{clearTimeout(timer);if(videoShareAbort.current===controller){videoShareAbort.current=null;shareBusy.current=false;if(mounted.current){setSharing(false);setVideoShareBusy(false)}}}
  }
- async function share(target?:SocialPlatform){
+ async function share(target?:SocialPlatform,system=false){
   if(!result||shareBusy.current||downloadConsent)return;
-  if(!target&&props.telegramMode==='mini'&&supportsPreparedShare(nativeShareClient())){if(storyAbort.current){setShareHint(trUi('Дождитесь завершения подготовки Stories или отмените передачу.'));return}await sharePreparedVideo();return}
+  if(!system&&!target&&props.telegramMode==='mini'&&supportsPreparedShare(nativeShareClient())){if(storyAbort.current){setShareHint(trUi('Дождитесь завершения подготовки Stories или отмените передачу.'));return}await sharePreparedVideo();return}
   setSocialTarget(target??null);
   const socialHint=(key:string)=>trUi(key).replace('{platform}',target??'');
-  if((apple&&result.file.type!=='video/mp4')||!canShareFile(result.file)){setShareHint(target?socialHint('Сохраните видео, откройте {platform} и выберите файл для публикации.'):trUi('Отправка этого формата недоступна. Сохраните видео и прикрепите его в мессенджере.'));return;}
+  if((apple&&result.file.type!=='video/mp4')||!canShareFile(result.file)){problem('system','unsupported',target?socialHint('Сохраните видео, откройте {platform} и выберите файл для публикации.'):trUi('Отправка этого формата недоступна. Сохраните видео и прикрепите его в мессенджере.'));return;}
   const player=previewResult.current;player?.pause();resultThumb.current?.pause();pauseStems();shareBusy.current=true;setSharing(true);setShareHint(target?socialHint('Выберите {platform} в системном меню, если приложение доступно. Иначе сохраните видео и загрузите его вручную.'):trUi('Если отправка зависнет, закройте системное окно и прикрепите сохранённый файл в Telegram.'));
   const attempt=++shareAttempt.current;
   try{await navigator.share({files:[result.file]});}
-  catch(e){if(mounted.current&&shareAttempt.current===attempt&&!(e instanceof DOMException&&e.name==='AbortError'))setShareHint(target?socialHint('Сохраните видео, откройте {platform} и выберите файл для публикации.'):trUi('Не удалось передать файл. Сохраните видео и прикрепите его в мессенджере.'));}
+  catch(e){if(mounted.current&&shareAttempt.current===attempt&&!(e instanceof DOMException&&e.name==='AbortError'))problem('system','failed',target?socialHint('Сохраните видео, откройте {platform} и выберите файл для публикации.'):trUi('Не удалось передать файл. Сохраните видео и прикрепите его в мессенджере.'));}
   finally{if(mounted.current&&shareAttempt.current===attempt){restoreAfterFileSheet();shareBusy.current=false;setSharing(false);}}
  }
  function cancelStory(){
@@ -506,8 +526,8 @@ function useVideoKaraokeController(props:Props){
   if(!result||storyAbort.current||shareBusy.current||downloadConsent)return;
   const token=props.accountToken,native=nativeShareClient(),file=result.file;
   if(props.telegramMode==='mini'&&!recordingStoryAllowed(native,resultAdmin)){setStoryHint(trUi('Функция доступна подписчикам Telegram Premium'));return}
-  if(props.telegramMode!=='mini'||!nativeRecordingStorySupported(native)){setStoryHint(trUi('Откройте AnyMinus в актуальном Telegram или сохраните видео для Stories.'));return}
-  if(!token){setStoryHint(trUi('Для Stories войдите в аккаунт Telegram. Видео можно сохранить.'));return}
+  if(props.telegramMode!=='mini'||!nativeRecordingStorySupported(native)){problem('story','unsupported',trUi('Откройте AnyMinus в актуальном Telegram или сохраните видео для Stories.'));return}
+  if(!token){problem('story','auth',trUi('Для Stories войдите в аккаунт Telegram. Видео можно сохранить.'));return}
   const controller=new AbortController();storyAbort.current=controller;setStoryBusy(true);setStoryHint('');setStoryProgress(null);setStoryStage(trUi('Готовим видео для Stories…'));
   const timer=window.setTimeout(()=>controller.abort(),300000);
   const current=()=>mounted.current&&storyAbort.current===controller&&!controller.signal.aborted&&storyAccount.current.token===token;
@@ -533,7 +553,7 @@ function useVideoKaraokeController(props:Props){
    resultThumb.current?.pause();previewResult.current?.pause();pauseStems();
    if(!requestRecordingStory(currentNative,media,origin,link,Date.now(),storyAccount.current.admin))throw Error('Story editor unavailable');
    cache.link=undefined;setStoryHint(trUi('Запрошено открытие редактора истории. Публикация не подтверждена.'));
-  }catch{if(mounted.current&&storyAbort.current===controller)setStoryHint(trUi('Не удалось подготовить Stories. Повторите попытку или сохраните видео.'));controller.abort()}
+  }catch(cause){if(mounted.current&&storyAbort.current===controller)problem('story',controller.signal.aborted?'timeout':classifyTransfer(cause),trUi('Не удалось подготовить Stories. Повторите попытку или сохраните видео.'));controller.abort()}
   finally{clearTimeout(timer);if(storyAbort.current===controller){storyAbort.current=null;if(mounted.current){setStoryBusy(false);setStoryProgress(null);setStoryStage('')}}}
  }
  const active=phase==='preview'||phase==='starting'||phase==='recording'||phase==='finishing';
@@ -565,7 +585,7 @@ function useVideoKaraokeController(props:Props){
  const storyPremiumBlocked=props.telegramMode==='mini'&&!recordingStoryAllowed(nativeShareClient(),resultAdmin);
  const canShareRecording=(file:File)=>props.telegramMode==='mini'&&supportsPreparedShare(nativeShareClient())||(!apple||file.type==='video/mp4')&&canShareFile(file);
  const openSocialExternal=(href:string)=>tryOpenExternalInMiniApp(href,props.telegramMode??'browser');
- return {storyPremiumBlocked,canShareRecording,openSocialExternal,props,frameStyle,recordingStartedAt,reportTextArea,phase,error,result,viewOpen,setViewOpen,surveyOpen,stemFiles,stemsPending,pauseStems,viewer,viewButton,levels,monitorBoost,mastering,masterProgress,masterStats,masterMessage,masterTarget,updateMasterTarget,updateMastering,cancelMastering,vocalMonitor,vocalMonitorVolume,vocalMonitorPreferred,applyVocalMonitor,hifi,activeHiFi,sessionType,updateHiFi,voiceEffects,smartLatency,latencyState,updateSmartLatency,smart,smartReading,updateSmart,meter,updateVoiceEffects,updateMonitorBoost,updateLevels,micProcessingWarning,bleedMode,bleedWarning,updateBleed,settingsDialog,syncOpen,setSyncOpen,syncSettings,diagnostics,outputName,appliedDelay,updateSync,refreshDiagnostics,facing,pipOn,cameraChanging,dualAvailable,pipPreview,flipCamera,toggleDualCamera,sharing,shareHint,socialTarget,videoShareBusy,downloadBusy,downloadConsent,setDownloadConsent,adminResultOpen,storyBusy,storyProgress,storyStage,storyHint,setStoryHint,resultAdmin,maskStatus,maskEnabled,maskLabel,includeLyrics,updateVideoOptions,lyricsAtTop,updateLyricsAtTop,apple,supported,missingMP4,missingCanvas,displayCanvas,previewResult,resultThumb,canvas,canIncludeLyrics,showOverlay,preview,account,recordingReportText,saveDiagnosticReport,copyDiagnosticReport,closeViewer,cancel,downloadDesktopVideo,saveLocalFile,share,cancelStory,publishRecordingStory,active,answerHeadphones,opposite,canShareFile,appleMobile,desktopRecording,openSurvey,forceFinish,cancelVideoTransfer,closeResult,openAdminResult,closeAdminResult,shareSong,attachStemPlayer,hasTakeReport,getPresetValues};
+ return {incident,dismissIncident:()=>{setIncident(null);setError('')},storyPremiumBlocked,canShareRecording,openSocialExternal,props,frameStyle,recordingStartedAt,reportTextArea,phase,error,result,viewOpen,setViewOpen,surveyOpen,stemFiles,stemsPending,pauseStems,viewer,viewButton,levels,monitorBoost,mastering,masterProgress,masterStats,masterMessage,masterTarget,updateMasterTarget,updateMastering,cancelMastering,vocalMonitor,vocalMonitorVolume,vocalMonitorPreferred,applyVocalMonitor,hifi,activeHiFi,sessionType,updateHiFi,voiceEffects,smartLatency,latencyState,updateSmartLatency,smart,smartReading,updateSmart,meter,updateVoiceEffects,updateMonitorBoost,updateLevels,micProcessingWarning,bleedMode,bleedWarning,updateBleed,settingsDialog,syncOpen,setSyncOpen,syncSettings,diagnostics,outputName,appliedDelay,updateSync,refreshDiagnostics,facing,pipOn,cameraChanging,dualAvailable,pipPreview,flipCamera,toggleDualCamera,sharing,shareHint,socialTarget,videoShareBusy,downloadBusy,downloadConsent,setDownloadConsent,adminResultOpen,storyBusy,storyProgress,storyStage,storyHint,setStoryHint,resultAdmin,maskStatus,maskEnabled,maskLabel,includeLyrics,updateVideoOptions,lyricsAtTop,updateLyricsAtTop,apple,supported,missingMP4,missingCanvas,displayCanvas,previewResult,resultThumb,canvas,canIncludeLyrics,showOverlay,preview,account,recordingReportText,saveDiagnosticReport,copyDiagnosticReport,closeViewer,cancel,downloadDesktopVideo,saveLocalFile,share,cancelStory,publishRecordingStory,active,answerHeadphones,opposite,canShareFile,appleMobile,desktopRecording,openSurvey,forceFinish,cancelVideoTransfer,closeResult,openAdminResult,closeAdminResult,shareSong,attachStemPlayer,hasTakeReport,getPresetValues};
 }
 export type VideoKaraokeViewModel=ReturnType<typeof useVideoKaraokeController>;
 export function VideoKaraoke(props:Props){
