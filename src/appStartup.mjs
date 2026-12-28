@@ -18,8 +18,38 @@ function installStartup(copy) {
  const prior=history.state?.[key];
  const hardDue=Number.isFinite(prior?.time)?Math.min(Date.now()+1000,prior.time+1000):0;
  let attempts=Number.isInteger(prior?.count)&&prior.count>=0&&Date.now()-prior.time>=0&&Date.now()-prior.time<120000?Math.min(prior.count,5):0;
- const locale=(navigator.language||'en').toLowerCase().split('-')[0];
- const messages=copy[locale]||copy.en;
+ // Runs before the entry module and potentially before the Telegram SDK.
+ function resolveLocale(){
+  const supported=value=>typeof value==='string'&&Object.prototype.hasOwnProperty.call(copy,value);
+  const base=value=>typeof value==='string'?value.toLowerCase().split(/[-_]/)[0]:'';
+  try{
+   const saved=localStorage.getItem('anyminus:language');
+   if(supported(saved))return saved;
+  }catch{}
+  const app=window.Telegram?.WebApp;
+  let language=app?.initDataUnsafe?.user?.language_code;
+  try{
+   const raw=app?.initData||new URLSearchParams(location.hash.slice(1)).get('tgWebAppData')||new URLSearchParams(location.search).get('tgWebAppData');
+   if(!language&&raw)language=JSON.parse(new URLSearchParams(raw).get('user')||'{}').language_code;
+  }catch{}
+  const code=base(language);
+  if(supported(code))return code;
+  if(!code){
+   let mini=!!app?.initData||!!(app?.platform&&app.platform!=='unknown')||history.state?.anyminusNavigation!=null;
+   let cached=history.state?.anyminusTelegramLanguage;
+   try{
+    mini=mini||sessionStorage.getItem('anyminus:telegram-mini-context-v1')==='1';
+    cached=sessionStorage.getItem('anyminus:telegram-language-v1')||cached;
+   }catch{}
+   if(mini&&supported(cached))return cached;
+  }
+  for(const value of navigator.languages?.length?navigator.languages:[navigator.language]){
+   const device=base(value);
+   if(supported(device))return device;
+  }
+  return 'en';
+ }
+ const messages=copy[resolveLocale()];
  const show=(index)=>{
   const panel=document.getElementById('am-startup-status');
   if(!panel){document.addEventListener('DOMContentLoaded',()=>{if((index===2&&done)||(!done&&broken===!!index))show(index)},{once:true});return;}
