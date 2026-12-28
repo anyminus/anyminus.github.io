@@ -15,6 +15,7 @@ export function ReviewTrackRow({trackId,title,artist,label,open,disabled,action}
  </TrackRowLayout>
 }
 type Props={
+ onKaraokeStart:()=>void;
  suppressEmpty?:boolean;
  list:ReturnType<typeof reviewQueue>|null; selected:string|null; select:(id:string|null)=>void;
  detail:ReturnType<typeof reviewDetail>|null;audio:string;status:'loading'|'ready'|'error'|ReviewConnection;error:boolean;busy:boolean;
@@ -23,7 +24,7 @@ type Props={
 }
 const names:Record<string,string>={pilot:'Тестовый фрагмент',needs_source:'Нет подтверждённого текста',processing:'Готовятся таймкоды',ready:'На прослушивание',rework:'На доработке',published:'Опубликовано'};
 const playable=new Set(['pilot','ready','rework']);
-function ReviewPlayer({item,detail,audio,busy,error,decide}:{item:NonNullable<Props['list']>['items'][number];detail:Props['detail'];audio:string;busy:boolean;error:boolean;decide:Props['decide']}){
+function ReviewPlayer({onKaraokeStart,item,detail,audio,busy,error,decide}:{onKaraokeStart:()=>void;item:NonNullable<Props['list']>['items'][number];detail:Props['detail'];audio:string;busy:boolean;error:boolean;decide:Props['decide']}){
  const [mode,setMode]=useState<'draft'|'existing'>('draft'),[time,setTime]=useState(0);
  const [heard,setHeard]=useState(false),[prompt,setPrompt]=useState<'publish'|'rework'|null>(null),[reason,setReason]=useState('');
  useEffect(()=>{setHeard(false);setPrompt(null);setReason('');setTime(0)},[detail?.version,audio]);
@@ -34,7 +35,7 @@ function ReviewPlayer({item,detail,audio,busy,error,decide}:{item:NonNullable<Pr
    <Button variant={mode==='draft'?'primary':'secondary'} aria-pressed={mode==='draft'} onClick={()=>setMode('draft')}>{t('Новые таймкоды')}</Button>
    <Button variant={mode==='existing'?'primary':'secondary'} aria-pressed={mode==='existing'} onClick={()=>setMode('existing')}>{t('Как в приложении')}</Button>
   </div>:null}
-  {audio?<audio src={audio} controls playsInline preload="metadata" className="am-lyrics-review__audio" aria-label={t('Вокал')} onPlaying={()=>setHeard(true)} onTimeUpdate={e=>setTime(Math.floor(e.currentTarget.currentTime*1000))} onSeeked={e=>setTime(Math.floor(e.currentTarget.currentTime*1000))}/>:!error?<LoadingState>{t('Загрузка вокала…')}</LoadingState>:null}
+  {audio?<audio onPlay={onKaraokeStart} src={audio} controls playsInline preload="metadata" className="am-lyrics-review__audio" aria-label={t('Вокал')} onPlaying={()=>setHeard(true)} onTimeUpdate={e=>setTime(Math.floor(e.currentTarget.currentTime*1000))} onSeeked={e=>setTime(Math.floor(e.currentTarget.currentTime*1000))}/>:!error?<LoadingState>{t('Загрузка вокала…')}</LoadingState>:null}
   {detail&&<div aria-label={t('Таймкоды')} className="am-lyrics-review__lines"><p className="metadata">{rows[at-1]?.text??''}</p><p><strong>{rows[at]?.text??t('До первой строки')}</strong></p><p className="metadata">{rows[at+1]?.text??''}</p></div>}
   {item.phase==='pilot'&&<p className="metadata">{t('Тестовый фрагмент. Не заменяет таймкоды песни.')}</p>}
   {detail&&(detail.canPublish||detail.canRework)&&<div>
@@ -62,7 +63,7 @@ export function LyricsReviewView(props:Props){
   </div>}
   {status==='loading'&&<LoadingState>{t('Загрузка…')}</LoadingState>}
   {(status==='error'||error)&&<><ErrorState>{t('Не удалось загрузить данные. При конфликте открой актуальную версию заново.')}</ErrorState><Button variant="secondary" onClick={reload}>{t('Повторить')}</Button></>}
-  {item?<><Button className="am-lyrics-review__back" variant="secondary" onClick={()=>select(null)}>{t('К списку песен')}</Button><ReviewPlayer key={item.id} item={item} detail={detail} audio={audio} error={error} busy={busy} decide={decide}/></>:<>
+  {item?<><Button className="am-lyrics-review__back" variant="secondary" onClick={()=>select(null)}>{t('К списку песен')}</Button><ReviewPlayer onKaraokeStart={props.onKaraokeStart} key={item.id} item={item} detail={detail} audio={audio} error={error} busy={busy} decide={decide}/></>:<>
    {list?.items.map(x=><ReviewTrackRow key={x.id} trackId={x.trackId} title={x.title} artist={x.artist} label={t(names[x.phase])} open={playable.has(x.phase)?()=>select(x.id):undefined} action={t('Послушать')}/>)}
    {status==='ready'&&!list?.items.length&&(filter==='favorites'?<p>{t('В любимом пока нет песен на проверку')}</p>:!props.suppressEmpty&&<p>{t('Пока нет песен на проверку')}</p>)}
    {list?.next&&<Button variant="secondary" onClick={next}>{t('Показать ещё')}</Button>}

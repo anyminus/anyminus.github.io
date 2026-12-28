@@ -31,3 +31,13 @@ test('queue rejects invalid or duplicate rows',()=>{
  assert.throws(()=>reviewQueue({next:null,items:[draft,draft]}));
  assert.throws(()=>reviewQueue({next:null,items:[{...draft,phase:'pilot'}]}));
 });
+
+test('both review queues and vocal preview take playback from the original',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=path=>readFileSync(new URL('../src/'+path+'.tsx',import.meta.url),'utf8');
+ assert.match(source('interface-templates/default/AppView'),/<LazyLyricsReview [^>]*onKaraokeStart=\{original.close\}/);
+ const review=source('LyricsReview');
+ assert.equal(review.match(/<FullLyricsReviewPlayer [^>]*onKaraokeStart=\{onKaraokeStart\}/g)?.length,2);
+ assert.match(source('FullLyricsReviewPlayer'),/<LiveCatalog [^>]*onKaraokeStart=\{onKaraokeStart\}/);
+ assert.match(source('interface-templates/default/LyricsReviewView'),/<audio [^>]*onPlay=\{onKaraokeStart\}/);
+});
