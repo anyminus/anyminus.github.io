@@ -107,8 +107,8 @@ export function createDemoApi(origin,fetcher=fetch){
  return {
  /** @param {AbortSignal} [signal] */
  generationStatus:(signal)=>call('/demo/generation-status',{signal}),
- /** @param {string} q @param {AbortSignal} [signal] @param {string} [telegramToken] */
- search:(q,signal,telegramToken=undefined)=>{const text=q.trim();if(text.length<2||text.length>200)throw Error(trUi('Поиск: 2–200 символов'));return call('/demo/search',{query:{q:text,limit:15},token:telegramToken,signal})},
+ /** @param {string} q @param {AbortSignal} [signal] @param {string} [telegramToken] @param {string} [cursor] */
+ search:(q,signal,telegramToken=undefined,cursor=undefined)=>{const text=q.trim();if(text.length<2||text.length>200)throw Error(trUi('Поиск: 2–200 символов'));if(cursor!==undefined&&!isSearchCursor(cursor))throw Error(trUi('Некорректная пагинация каталога'));return call('/demo/search',{query:{q:text,limit:15,paging:1,cursor},token:telegramToken,signal})},
  /** @param {string} name @param {AbortSignal} signal @param {string} [artistId] @param {string} [cursor] */
  artistPopular:(name,signal,artistId=undefined,cursor=undefined)=>{const text=name.trim();if(!text||text.length>200)throw Error(trUi('Некорректное имя артиста'));if((artistId!==undefined&&!/^\d{1,20}$/.test(artistId))||(cursor!==undefined&&(!/^(20|40|60|80)$/.test(cursor)||!artistId)))throw Error(trUi('Некорректная страница артиста'));return artistRead('/demo/artists/popular',{query:artistId===undefined?{name:text}:{artistId,cursor},signal})},
  /** @param {string[]} ids @param {AbortSignal} [signal] */
@@ -238,6 +238,8 @@ export function createControlApi(origin,fetcher=fetch){
  ticket:(id,role,method,token,signal)=>call('/v1/playback-sessions/'+encodeURIComponent(id)+'/media-ticket',{method:'POST',body:{role,method},token,signal})
  };
 }
+// Position-only continuation from the bounded search contract (15 rows per request).
+export function isSearchCursor(value){return typeof value==='string'&&/^sp1\.[a-f0-9]{24}\.[0-4]\.(0|20|40|60|80)\.(0|15|30)$/.test(value)&&!value.endsWith('.0.0.0')}
 export function validPairId(value){return typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)}
 /** @param {unknown} raw */
 export function normalizeArtistCredits(raw){const seen=new Set();return Array.isArray(raw)?raw.slice(0,20).flatMap(a=>{if(!a||typeof a.author_id!=='string'||!/^\d{1,20}$/.test(a.author_id)||seen.has(a.author_id)||typeof a.name!=='string'||!a.name.trim()||a.name.length>512)return [];seen.add(a.author_id);return [{author_id:a.author_id,name:a.name}]}):[]}

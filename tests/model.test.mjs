@@ -1132,3 +1132,14 @@ test('18860: confirmed external lyrics remain usable while refreshing',()=>{
  for(const change of [{externalLyricsEligible:false},{externalLyricsTextFound:false},{pairOperationId:'ready'}])assert.equal(canUseCachedLyrics({...track,...change},'checking','NONE'),false);
  assert.equal(canUseCachedLyrics(track,'checking','LRC'),false);
 });
+
+test('search opt-in uses a bounded cursor and preserves the exact query and authentication',async()=>{
+ const calls=[];const api=createDemoApi('https://api.example.test',async(url,init)=>{calls.push({url,init});return new Response(JSON.stringify({items:[],nextCursor:null}),{status:200})});
+ const next='sp1.0123456789abcdef01234567.1.0.0';
+ await api.search('  Synthetic query  ',undefined,'synthetic-token');
+ await api.search('Synthetic query',undefined,'synthetic-token',next);
+ assert.deepEqual(calls.map(c=>Object.fromEntries(new URL(c.url).searchParams)),[{q:'Synthetic query',limit:'15',paging:'1'},{q:'Synthetic query',limit:'15',paging:'1',cursor:next}]);
+ assert.equal(calls[1].init.headers.Authorization,'Bearer synthetic-token');
+ for(const bad of ['1','sp1.0123456789abcdef01234567.5.0.0','sp1.0123456789abcdef01234567.0.0.0','sp1.0123456789abcdef01234567.1.0.2'])assert.throws(()=>api.search('Synthetic query',undefined,undefined,bad));
+ assert.equal(calls.length,2);
+});

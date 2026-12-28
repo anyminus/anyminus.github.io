@@ -2,7 +2,7 @@ import {searchIdForSession} from './activityContext.mjs';
 import {isRadioCursor} from './readyRadio.mjs';
 import {t as trUi} from './i18n.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {apiOrigin,createDemoApi,normalizeTracks,normalizeArtistCredits,normalizeJob,ApiError,diagnoseNetworkFailure,providerLyricsHint} from './api.mjs';
+import {apiOrigin,createDemoApi,normalizeTracks,normalizeArtistCredits,normalizeJob,ApiError,diagnoseNetworkFailure,providerLyricsHint,isSearchCursor} from './api.mjs';
 import {trackArtworkUrl,artistArtworkUrl,originalArtworkUrl} from './artwork.mjs';
 import {matchesArtist} from './model.mjs';
 import {fetchWithHomeStartup,homeStartupSeed} from './homeStartup.mjs';
@@ -81,11 +81,16 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
  // Keep one seed for the current home traversal, never shuffle individual pages.
  const homeSeed=useRef<string|undefined>(undefined);
  const homePageSize=20;
- // Keep the rendered window with the query while a search result is open.
- const searchPageSize=20;
- const [searchLimit,setSearchLimit]=useState(searchPageSize);
- const showMoreSearch=query&&artist===null&&!loading&&!error&&items.length>searchLimit
-  ?()=>setSearchLimit(searchLimit+searchPageSize):undefined;
+ // The search lifetime also covers track/player/prepare entered from search.
+ // Keep a separate single-flight continuation and never replace the first page.
+ const [searchCursor,setSearchCursor]=useState<string|null>(null);
+ const [searchPaging,setSearchPaging]=useState(false),[searchPageError,setSearchPageError]=useState('');
+ const searchRun=useRef<{query:string;controller:AbortController;cursor:string|null;seen:Set<string>;ids:Set<string>;pages:number;busy:boolean}|null>(null);
+ function enrichSearchPage(tracks:LiveTrack[],c:AbortController){
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!c.signal.aborted)void enrichDeferredSearch(tracks,c.signal,()=>getTelegramToken?.(),(id,format)=>{
+   if(!c.signal.aborted&&ctrl.current===c)setItems(old=>old.map(t=>t.providerTrackId===id&&!t.pairOperationId&&!t.providerLyricsFormat?{...t,providerLyricsFormat:format}:t));
+  })}));
+ }
  const seenHomeCursors=useRef(new Set<string>());
  const moreBusy=useRef(false);
  // Public session-only snapshot. Reload still chooses a fresh server shuffle.
@@ -127,7 +132,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
   if(!signal.aborted)artistSnapshot.current={key:artistKey,items:collected,at:Date.now()};
  }
  useEffect(()=>{
-  const c=new AbortController();ctrl.current=c;moreBusy.current=false;setPaging(false);setSearchLimit(searchPageSize);
+  const c=new AbortController();ctrl.current=c;moreBusy.current=false;setPaging(false);searchRun.current=null;setSearchCursor(null);setSearchPaging(false);setSearchPageError('');
   seenHomeCursors.current.clear();setArtists([]);setSearchReceipt(null);setCatalogOnly(false);setError('');
   const saved=artistSnapshot.current;
   if(artist!==null&&saved?.key===artistKey&&Date.now()-saved.at<60000){
@@ -164,22 +169,49 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
     // Bind the search receipt to the exact account and query; never carry a former account's receipt across login changes.
     setSearchReceipt(query!==null&&searchToken&&searchToken===getTelegramToken?.()&&typeof lookup==='string'?{id:lookup,query,token:searchToken}:null);
     setCatalogOnly(query!==null&&r.catalogOnly===true);
-   const tracks=normalizeTracks(r,query===null,true) as LiveTrack[];
+   let tracks=normalizeTracks(r,query===null,true) as LiveTrack[];
+    if(query!==null){
+     const ids=new Set<string>();
+     tracks=tracks.filter(t=>{if(ids.has(t.providerTrackId))return false;ids.add(t.providerTrackId);return true});
+     const candidate=r.nextCursor;
+     if(candidate!=null&&!isSearchCursor(candidate))throw Error(trUi('Некорректная пагинация каталога'));
+     const next=typeof candidate==='string'?candidate:null;
+     searchRun.current={query,controller:c,cursor:next,seen:new Set(),ids,pages:1,busy:false};
+     setSearchCursor(next);
+    }
     const next=home&&isTrackId(r.nextCursor)?r.nextCursor:null;
     if(home&&seed)homeSnapshot.current={seed,items:tracks,cursor:next,seen:[],loadedAt:Date.now(),pages:1,prefetchStopped:false};
     setItems(tracks);if(query!==null)setArtists(normalizeArtistCredits(r.artists));setCursor(next);
     if(query!==null&&r.lyricsDeferred===true){
      setLoading(false);
      // Wait for the first paint. The route controller also owns deferred work.
-     requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!c.signal.aborted)void enrichDeferredSearch(tracks,c.signal,()=>getTelegramToken?.(),(id,format)=>{
-      if(!c.signal.aborted&&ctrl.current===c)setItems(old=>old.map(t=>t.providerTrackId===id&&!t.pairOperationId&&!t.providerLyricsFormat?{...t,providerLyricsFormat:format}:t));
-     })}));
+     enrichSearchPage(tracks,c);
     }
    }catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:trUi('API недоступен'))}
    finally{if(!c.signal.aborted)setLoading(false)}
   },artist!==null||query===null?0:650);
   return()=>{clearTimeout(t);c.abort();ctrl.current?.abort()};
  },[query,artist,authorId,retry,onSearchRequest,getTelegramToken]);
+ const loadMoreSearch=useCallback(async()=>{
+  const run=searchRun.current;
+  if(query===null||artist!==null||loading||!run||run.query!==query||run.controller.signal.aborted||run.busy||!run.cursor||run.cursor!==searchCursor)return;
+  const requested=run.cursor,c=run.controller,token=getTelegramToken?.()??null;
+  run.busy=true;setSearchPaging(true);setSearchPageError('');
+  try{
+   const r=await boundedRead(local=>api.search(query,local,token??undefined,requested),c.signal,12000,'/demo/search',true);
+   if(c.signal.aborted||searchRun.current!==run)return;
+   if((getTelegramToken?.()??null)!==token)throw Error(trUi('Повторить запрос'));
+   const next=r.nextCursor;
+   if(next!==null&&(!isSearchCursor(next)||next===requested||run.seen.has(next)||run.pages>=75))throw Error(trUi('Некорректная пагинация каталога'));
+   if(!Array.isArray(r.items)||r.items.length>15)throw Error(trUi('Неверный ответ каталога'));
+   const page=(normalizeTracks(r,false,true) as LiveTrack[]).filter(t=>{if(run.ids.has(t.providerTrackId))return false;run.ids.add(t.providerTrackId);return true});
+   run.pages++;run.seen.add(requested);run.cursor=next;
+   setItems(old=>[...old,...page]);setSearchCursor(next);
+   if(r.lyricsDeferred===true)enrichSearchPage(page,c);
+  }catch(e){if(!c.signal.aborted&&searchRun.current===run)setSearchPageError(e instanceof Error?e.message:trUi('API недоступен'))}
+  finally{if(searchRun.current===run&&!c.signal.aborted){run.busy=false;setSearchPaging(false)}}
+ },[query,artist,loading,searchCursor,getTelegramToken]);
+ const showMoreSearch=searchCursor&&!loading&&!error&&!searchPaging&&!searchPageError?loadMoreSearch:undefined;
  const loadMore=useCallback(async(background:boolean)=>{
   const snapshot=homeSnapshot.current;
   if(artist!==null||query!==null||!cursor||loading||moreBusy.current||!snapshot||snapshot.cursor!==cursor||snapshot.seed!==homeSeed.current)return;
@@ -213,7 +245,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
   return()=>{cancel();document.removeEventListener('visibilitychange',schedule)};
  },[query,artist,cursor,loading,error,loadMore]);
  const warmup=!!(query===null&&artist===null&&cursor&&homeSnapshot.current&&homeSnapshot.current.pages<3&&!homeSnapshot.current.prefetchStopped);
- return {items,artists,searchLimit,showMoreSearch,getSearchId:()=>searchIdForSession(searchReceipt,query,getTelegramToken?.()),catalogOnly,cursor,error,loading,paging,warmup,retry:()=>{if(query===null&&artist===null){if(cursor&&homeSnapshot.current){void more();return}homeSnapshot.current=null}setRetry(v=>v+1)},more};
+ return {items,artists,searchCursor,searchPaging,searchPageError,retrySearchPage:loadMoreSearch,showMoreSearch,getSearchId:()=>searchIdForSession(searchReceipt,query,getTelegramToken?.()),catalogOnly,cursor,error,loading,paging,warmup,retry:()=>{if(query===null&&artist===null){if(cursor&&homeSnapshot.current){void more();return}homeSnapshot.current=null}setRetry(v=>v+1)},more};
 }
 function transient(e:unknown){return e instanceof ApiError&&(e.status===0||e.status===408||[500,502,503,504].includes(e.status))}
 function delay(ms:number,signal:AbortSignal){return new Promise<void>((resolve,reject)=>{if(signal.aborted){reject(signal.reason);return}const abort=()=>{clearTimeout(timer);reject(signal.reason)};const timer=window.setTimeout(()=>{signal.removeEventListener('abort',abort);resolve()},ms);signal.addEventListener('abort',abort,{once:true})})}
