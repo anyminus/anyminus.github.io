@@ -27,3 +27,20 @@ test('retry does not consume the final result',async t=>{
   assert.deepEqual(received,['retry','found']);
  }finally{stop();globalThis.WebSocket=original}
 });
+
+test('silent socket refreshes pending IDs once, reports delay and still accepts a late result',async t=>{
+ t.mock.timers.enable({apis:['setTimeout','setInterval']});
+ const original=globalThis.WebSocket;
+ const tickets=[],events=[];
+ let ws;
+ globalThis.WebSocket=class{readyState=1;constructor(){ws=this}send(){}close(){this.onclose?.()}};
+ const stop=subscribeLyrics(['5','6'],'https://example.test',async ids=>{tickets.push(ids);return 'ticket'},id=>events.push(id),id=>events.push('retry'+id),ids=>events.push(ids));
+ const found=id=>ws.onmessage({data:JSON.stringify({type:'lyrics.status',trackId:id,state:'found',eligible:true})});
+ try{
+  t.mock.timers.tick(1);await Promise.resolve();found('5');
+  t.mock.timers.tick(32000);t.mock.timers.tick(3000);await Promise.resolve();
+  assert.deepEqual(tickets,[['5','6'],['6']]);
+  t.mock.timers.tick(40000);found('6');
+  assert.deepEqual(events,['5','retry6',['6'],'6']);
+ }finally{stop();globalThis.WebSocket=original}
+});

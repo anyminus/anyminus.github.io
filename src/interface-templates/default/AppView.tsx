@@ -81,6 +81,7 @@ export function renderDefaultApp(model:AppViewModel & ExternalPlaylistViewAction
  const resolved=requestResult?{...displayed,...requestLyricsFields(requestResult)}:displayed;
  const track=toTrack(resolved);
  if(track.providerLyricsFormat==='NONE'&&!track.ready&&!requestResult&&!(track.externalLyricsTextFound===true&&typeof track.externalLyricsEligible==='boolean')&&!track.karaokeUnavailableReason){
+  track.delayedLyrics=model.delayedLyrics?.has(id);
   track.retryingLyrics=model.retryingLyrics?.has(id);
   track.externalLyricsEligible=false;
   track.externalLyricsTextFound=undefined;
