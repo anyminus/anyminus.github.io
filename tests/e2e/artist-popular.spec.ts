@@ -109,7 +109,7 @@ test('artist rows keep the standard create action for existing unpublished lyric
  const rows=page.locator('.track-row'),row=rows.filter({hasText:song.title});
  await expect(row.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
  await expect(rows.filter({hasText:'Review song'}).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
- await expect(rows.filter({hasText:'No lyrics song'}).getByText('Текст отсутствует',{exact:true})).toBeVisible();
+ await expect(rows.filter({hasText:'No lyrics song'}).getByText('Поиск текста…',{exact:true})).toBeVisible();
  await expect(rows.getByText('Подготавливаем текст песни',{exact:true})).toHaveCount(0);
  await expect(rows.getByText('Текст на проверке',{exact:true})).toHaveCount(0);
  await row.getByRole('button',{name:'Создать караоке',exact:true}).click();

@@ -80,7 +80,7 @@ export function renderDefaultApp(model:AppViewModel & ExternalPlaylistViewAction
  const requestResult=!displayed.pairOperationId&&(inbox?.lyricsRequest||displayed.providerLyricsFormat==='NONE')?model.requestResults?.[id]:undefined;
  const resolved=requestResult?{...displayed,...requestLyricsFields(requestResult)}:displayed;
  const track=toTrack(resolved);
- if(track.providerLyricsFormat==='NONE'&&!track.ready&&!requestResult&&!track.karaokeUnavailableReason){
+ if(track.providerLyricsFormat==='NONE'&&!track.ready&&!requestResult&&!(track.externalLyricsTextFound===true&&typeof track.externalLyricsEligible==='boolean')&&!track.karaokeUnavailableReason){
   track.retryingLyrics=model.retryingLyrics?.has(id);
   track.externalLyricsEligible=false;
   track.externalLyricsTextFound=undefined;

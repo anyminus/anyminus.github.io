@@ -603,7 +603,9 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  async function queueFromRow(t:LiveTrack){
   const id=t.providerTrackId;
   if(songCreationBlocked(t)||!generation.enabled||!api||!isTrackId(id)||(t.pairOperationId&&t.karaokeAvailable!==false&&!t.karaokeUnavailableReason)||queueLocks.current.has(id)||karaokeNotices[id]?.state==='waiting')return;
-  const requestedExternal=(!requestsOpen||!!lyricsSubscriptions[id])&&allowRequestedExternal(t,requestResults[id]);
+  const requestedExternal=requestsOpen
+   ?!!lyricsSubscriptions[id]&&allowRequestedExternal(t,requestResults[id])
+   :t.externalLyricsTextFound===true&&t.externalLyricsEligible===true;
   if((t.providerLyricsFormat==='NONE'&&!requestedExternal)||(!t.providerLyricsFormat&&!t.pairOperationId&&!telegram.getToken())){open(t);return}
   if(!telegram.getToken()){setAuthRequired(id);return}
   queueLocks.current.add(id);setQueueBusy(old=>({...old,[id]:true}));setQueueErrors(old=>({...old,[id]:''}));
