@@ -10,7 +10,7 @@ import {ReviewTrackRow,LyricsReviewView} from './interface-templates/default/Lyr
 
 type PendingRow={candidate?:boolean;id:string;trackId:string;title:string;artist:string};
 
-export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
+export function LyricsReview({token,recheck,onKaraokeStart}:{onKaraokeStart:()=>void;token:string;recheck:()=>void}){
  const [pending,setPending]=useState<PendingRow[]>([]);
  const [pendingReload,setPendingReload]=useState(0);
  const [jobs,setJobs]=useState<{id:string;trackId:string;status:string;title?:string;artist?:string}[]>([]);
@@ -161,11 +161,11 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
    if(!c.signal.aborted){setNotice(kind);setRetry(v=>v+1)}
   }catch{if(!c.signal.aborted)setError(true)}finally{if(action.current===c){setBusy(false);action.current=null}}
  }
- if(full&&full.detail.id===selected)return <FullLyricsReviewPlayer key={full.detail.id+':'+full.detail.version} {...full} token={token} busy={busy} error={error} onBack={()=>setSelected(null)} onDecision={decide}/>;
+ if(full&&full.detail.id===selected)return <FullLyricsReviewPlayer onKaraokeStart={onKaraokeStart} key={full.detail.id+':'+full.detail.version} {...full} token={token} busy={busy} error={error} onBack={()=>setSelected(null)} onDecision={decide}/>;
  if(currentPending){
   const draft=currentPending;
   const track:LiveTrack={providerTrackId:draft.trackId,pairOperationId:draft.pairId,title:draft.title,artist:draft.artist,durationMs:draft.durationMs,lyricsFormat:'LRC'};
-  return <FullLyricsReviewPlayer key={draft.id+':'+draft.version} track={track} detail={pendingActionError?{...draft,canPublish:false,canRework:false}:draft} token={token}
+  return <FullLyricsReviewPlayer onKaraokeStart={onKaraokeStart} key={draft.id+':'+draft.version} track={track} detail={pendingActionError?{...draft,canPublish:false,canRework:false}:draft} token={token}
    onSelectCandidate={draft.candidate?async()=>{
     if(pendingWrite.current||pendingActionError)return;
     const c=new AbortController();pendingWrite.current=c;setPendingPublishBusy(true);
@@ -199,5 +199,5 @@ export function LyricsReview({token,recheck}:{token:string;recheck:()=>void}){
   <button type="button" disabled={pendingPublishBusy} onClick={()=>setPendingSelected(null)}>Назад</button>
   {pendingDetailError?<p role="alert">Не удалось открыть ревизию.</p>:<p role="status">Загрузка черновика…</p>}
  </div>}
- </section><LyricsReviewView suppressEmpty={pendingLoading||jobsLoading||pendingError||jobsError||pending.length>0||jobs.length>0} list={list} selected={selected} select={id=>{setNotice(null);setPendingSelected(null);setSelected(id)}} detail={detail?.id===selected?detail:null} audio={detail?.id===selected?audio:''} status={status} error={error} busy={busy} filter={filter} setFilter={v=>{setNotice(null);setFilter(v)}} reload={()=>{if(status==='session'||status==='denied')recheck();else setRetry(v=>v+1)}} next={next} decide={decide} notice={notice}/></>;
+ </section><LyricsReviewView onKaraokeStart={onKaraokeStart} suppressEmpty={pendingLoading||jobsLoading||pendingError||jobsError||pending.length>0||jobs.length>0} list={list} selected={selected} select={id=>{setNotice(null);setPendingSelected(null);setSelected(id)}} detail={detail?.id===selected?detail:null} audio={detail?.id===selected?audio:''} status={status} error={error} busy={busy} filter={filter} setFilter={v=>{setNotice(null);setFilter(v)}} reload={()=>{if(status==='session'||status==='denied')recheck();else setRetry(v=>v+1)}} next={next} decide={decide} notice={notice}/></>;
 }
