@@ -34,9 +34,14 @@ export function ScreenHeader({title,leading,trailing,primary=false}:{title:strin
  if(primary&&!leading&&!trailing)return <h1 className="ds-settings-title">{keepUiWords(title)}</h1>;
  return <header className="screen-header">{leading??<span className="header-space" aria-hidden="true"/>}{title&&(primary?<h1 className="ds-page-header-title">{keepUiWords(title)}</h1>:<strong>{keepUiWords(title)}</strong>)}{trailing??<span className="header-space" aria-hidden="true"/>}</header>
 }
-export function SearchField({inputRef,label,placeholder,value,onChange,onClear,clearLabel,maxLength=200,autoFocus=false}:{inputRef?:Ref<HTMLInputElement>;label:string;placeholder:string;value:string;onChange:(value:string)=>void;onClear:()=>void;clearLabel:string;maxLength?:number;autoFocus?:boolean}){
+export function SearchField({inputRef,dismissOnEnter=false,label,placeholder,value,onChange,onClear,clearLabel,maxLength=200,autoFocus=false}:{inputRef?:Ref<HTMLInputElement>;dismissOnEnter?:boolean;label:string;placeholder:string;value:string;onChange:(value:string)=>void;onClear:()=>void;clearLabel:string;maxLength?:number;autoFocus?:boolean}){
  const glass=useLiquidGlassHost();
- return <div className="search-field ds-search-field" data-am-search {...glass}><LiquidSurface material="clear"/><Search size={22} aria-hidden="true"/><input ref={inputRef} autoFocus={autoFocus} aria-label={label} placeholder={placeholder} value={value} maxLength={maxLength} onChange={e=>onChange(e.target.value)}/>{value&&<IconButton label={clearLabel} onClick={onClear}><X aria-hidden="true"/></IconButton>}</div>
+ return <div className="search-field ds-search-field" data-am-search {...glass}><LiquidSurface material="clear"/><Search size={22} aria-hidden="true"/><input ref={inputRef} autoFocus={autoFocus} enterKeyHint={dismissOnEnter?'search':undefined}
+  onKeyDown={dismissOnEnter?event=>{
+   if(event.key!=='Enter'||event.nativeEvent.isComposing||event.keyCode===229)return;
+   event.preventDefault();
+   event.currentTarget.blur();
+  }:undefined} aria-label={label} placeholder={placeholder} value={value} maxLength={maxLength} onChange={e=>onChange(e.target.value)}/>{value&&<IconButton label={clearLabel} onClick={onClear}><X aria-hidden="true"/></IconButton>}</div>
 }
 
 type NativeInputProps=Omit<ComponentPropsWithoutRef<'input'>,'type'>;

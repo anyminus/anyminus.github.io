@@ -20,6 +20,10 @@ test('search requests real pages on scroll, deduplicates, and keeps pages on Bac
  await page.goto('/#/search');
  const input=page.getByRole('textbox',{name:'Поиск песни'}),results=page.locator('.search-track-list');
  await input.fill('Alpha');
+ await expect(input).toBeFocused();
+ await input.press('Enter');
+ await expect(input).not.toBeFocused();
+ await expect(input).toHaveValue('Alpha');
  await expect(results.getByText('Alpha song 15',{exact:true})).toBeAttached();
  await expect(results.getByText('Alpha song 16',{exact:true})).toHaveCount(0);
  expect(calls).toEqual([{q:'Alpha',next:null}]);
@@ -32,7 +36,11 @@ test('search requests real pages on scroll, deduplicates, and keeps pages on Bac
  await page.getByRole('button',{name:'Назад',exact:true}).click();
  await expect(input).toHaveValue('Alpha');await expect(results.getByText('Alpha song 29',{exact:true})).toBeAttached();
  expect(calls).toHaveLength(2);
+ await input.click();
  await input.fill('Beta');
+ await input.press('Enter');
+ await expect(input).not.toBeFocused();
+ await expect(input).toHaveValue('Beta');
  await expect(results.getByText('Beta song 15',{exact:true})).toBeAttached();
  await expect(results.getByText('Alpha song 29',{exact:true})).toHaveCount(0);
  await expect.poll(()=>calls.filter(x=>x.q==='Beta'&&x.next===null)).toHaveLength(1);
