@@ -14,7 +14,7 @@ test('popular pages preserve provider order, deduplicate and retry without clear
  });
  await page.goto('/#/artist/Artist');await page.getByRole('button',{name:'Популярные песни'}).click();
  await expect(page.locator('.track-row .track-title')).toHaveText(['Popular 9','Popular 2']);await expect(page.locator('.track-row').getByText('Создать караоке',{exact:true})).toHaveCount(2);
- await page.getByRole('button',{name:'Загрузить ещё'}).click();await expect(page.getByRole('button',{name:'Повторить запрос'})).toBeVisible();
+ await expect.poll(()=>retries).toBe(1);await expect(page.getByRole('button',{name:'Повторить запрос'})).toBeVisible();
  await expect(page.locator('.track-row .track-title')).toHaveText(['Popular 9','Popular 2']);
  await page.getByRole('button',{name:'Повторить запрос'}).click();await expect(page.locator('.track-row .track-title')).toHaveText(['Popular 9','Popular 2','Popular 3']);
  await expect(page.getByRole('button',{name:'Загрузить ещё'})).toHaveCount(0);

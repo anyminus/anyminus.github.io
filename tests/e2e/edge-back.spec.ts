@@ -62,6 +62,7 @@ test('long previous list remains visible during the edge gesture',async({page})=
  await page.route(/\/demo\/search(?:\?|$)/,r=>r.fulfill({json:{items:Array.from({length:80},(_,i)=>({providerTrackId:String(2000+i),title:'Long result '+i,artist:'Test artist',durationMs:8000,providerLyricsFormat:'TEXT'})),nextCursor:null},headers}));
  await page.route(/\/demo\/karaoke\/status(?:\?|$)/,r=>r.fulfill({json:{state:'none'},headers}));
  await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Long result');
+ await page.getByRole('button',{name:'Long result 19',exact:true}).scrollIntoViewIfNeeded();
  const row=page.getByRole('button',{name:'Long result 24',exact:true});await expect(row).toBeVisible();await row.scrollIntoViewIfNeeded();
  await expect.poll(()=>page.locator('.content *').count()).toBeGreaterThan(450);
  await page.evaluate(()=>{const row=Array.from(document.querySelectorAll('.track-title')).find(e=>e.textContent==='Long result 24');if(row)window.scrollBy(0,row.getBoundingClientRect().top-300)});

@@ -6,8 +6,9 @@ export function HomeCatalogEnd({onReach}:{onReach?:()=>void}){
  const ref=useRef<HTMLSpanElement>(null);
  useEffect(()=>{
   const el=ref.current;if(!el||!onReach)return;
+  let disposed=false;
   const check=()=>{
-   if(document.visibilityState==='hidden')return;
+   if(disposed||document.visibilityState==='hidden')return;
    const bounds=el.getBoundingClientRect();
    if(bounds.top<=window.innerHeight+120&&bounds.bottom>=0)onReach();
   };
@@ -21,7 +22,7 @@ export function HomeCatalogEnd({onReach}:{onReach?:()=>void}){
    check();
   }
   document.addEventListener('visibilitychange',check);
-  return()=>{observer?.disconnect();window.removeEventListener('scroll',check,true);window.removeEventListener('resize',check);document.removeEventListener('visibilitychange',check)};
+  return()=>{disposed=true;observer?.disconnect();window.removeEventListener('scroll',check,true);window.removeEventListener('resize',check);document.removeEventListener('visibilitychange',check)};
  },[onReach]);
  return <span ref={ref} data-home-catalog-end aria-hidden="true" style={{display:'block',height:1,pointerEvents:'none'}}/>;
 }
