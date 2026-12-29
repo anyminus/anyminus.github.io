@@ -1,3 +1,4 @@
+import {playlistResult} from './listLyrics';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {normalizeTracks,validPairId} from './api.mjs';
 import {isTrackId,origin,type LiveTrack} from './catalog';
@@ -27,7 +28,8 @@ export function playlistCatalogTrack(value:unknown,legacyId?:string,legacyReady?
    qualityEditorRevisionId:status?.qualityEditorRevisionId??row.qualityEditorRevisionId
   }:undefined,
  }]},false,true)[0] as LiveTrack|undefined;
- return item??null;
+ const result=playlistResult(row,id);
+ return item&&result?{...item,playlistResult:result,externalLyricsTextFound:result.state==='found',externalLyricsEligible:result.eligible}:item??null;
 }
 
 type TrackPage={items:PlaylistCatalogTrack[];nextPage:number|null;sourceCount:number;readyCount:number;playlist?:PublishedPlaylist};

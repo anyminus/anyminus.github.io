@@ -4,7 +4,7 @@ export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],
  const groups=new Set<()=>void>();
  for(let i=0;i<ids.length;i+=50){
   const remaining=new Set(ids.slice(i,i+50));
-  let socket:WebSocket|undefined,attempt=0,timer:ReturnType<typeof setTimeout>,last=0;
+  let socket:WebSocket|undefined,attempt=0,timer:ReturnType<typeof setTimeout>,last=0,progress=0;
   const retry=()=>{
    if(!controller.signal.aborted&&remaining.size)timer=setTimeout(connect,Math.min(65000,3000*2**attempt++));
   };
@@ -14,7 +14,7 @@ export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],
     if(controller.signal.aborted)return;
     const url=new URL('/demo/notifications/ws',origin);url.protocol='wss:';
     const ws=new WebSocket(url.toString(),['anyminus.lyrics.v1',token]);
-    socket=ws;last=Date.now();
+    socket=ws;last=progress=Date.now();
     ws.onmessage=event=>{
      if(controller.signal.aborted||socket!==ws||typeof event.data!=='string'||event.data.length>200)return;
      last=Date.now();
@@ -23,6 +23,7 @@ export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],
       const {type,trackId,state,eligible}=JSON.parse(event.data);
       if(type==='lyrics.retry'&&remaining.has(trackId)){retrying?.(trackId);return}
       if(type!=='lyrics.status'||!['found','not_found','TEXT','LRC'].includes(state)||!remaining.delete(trackId))return;
+      progress=Date.now();attempt=0;
       if(state==='found'&&typeof eligible==='boolean')update(trackId,state,eligible);
       else update(trackId,state);
       if(!remaining.size){clearInterval(heartbeat);ws.close()}
@@ -40,12 +41,12 @@ export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],
   const deadline=setTimeout(()=>{
    if(remaining.size&&!controller.signal.aborted){
     delayed?.([...remaining]);
-    // Keep the refreshed socket open for late results. Heartbeat handles disconnects.
+    // Allow late delivery. A pong alone cannot extend the progress deadline.
    }
   },75000);
   const heartbeat=setInterval(()=>{
    if(!socket)return;
-   if(Date.now()-last>65000)socket.close();
+   if(Date.now()-last>65000||Date.now()-progress>90000)socket.close();
    else if(socket.readyState===1)socket.send('ping');
   },25000);
   timer=setTimeout(connect,i*4);
@@ -65,7 +66,15 @@ export function hideMissingSong(page:string,confirmed:boolean,track:{
   &&track.externalLyricsTextFound===false;
 }
 
-export type RequestResult={state:LyricsResult;eligible?:boolean};
+export type RequestResult={state:LyricsResult;eligible?:boolean;checkedAt?:number};
+export function playlistResult(row:Record<string,unknown>,id:string):RequestResult|undefined{
+ if(row.providerTrackId!==id||row.providerLyricsFormat!=='NONE'||row.karaokeStatus||row.pairOperationId||
+    typeof row.externalLyricsTextFound!=='boolean'||typeof row.externalLyricsEligible!=='boolean')return;
+ return {state:row.externalLyricsTextFound?'found':'not_found',eligible:row.externalLyricsTextFound&&row.externalLyricsEligible,checkedAt:Date.now()};
+}
+export function freshResult(result?:RequestResult){
+ return result?.checkedAt!==undefined&&Date.now()-result.checkedAt>=300000?undefined:result;
+}
 export function requestLyricsFields(result?:RequestResult){
  if(!result)return undefined;
  const {state,eligible}=result;
@@ -96,5 +105,5 @@ export function incrementalLyrics(start:(ids:string[])=>()=>void){
 
 export function needsListLookup(result:RequestResult|undefined,inbox:boolean){
  // An explicit inbox visit refreshes admission after an administrator update.
- return inbox||!result;
+ return inbox||!freshResult(result);
 }
