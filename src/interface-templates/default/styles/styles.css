@@ -661,7 +661,7 @@ html:has(.app[data-channel="experimental"])::after{content:"";position:fixed;top
 .karaoke-screen.karaoke-capture-active .karaoke-dock{position:relative;z-index:2;grid-column:1;grid-row:3;border:0;padding:8px;background:#101019d9;border-radius:18px;color:#fff;max-height:48vh;max-height:48dvh;overflow-y:auto}
 .karaoke-screen.karaoke-capture-active .karaoke-dock .time-label{color:#eee}
 .karaoke-screen.karaoke-capture-active .karaoke-dock .icon-button{color:#fff}
-.karaoke-screen.karaoke-capture-active .karaoke-dock .mixer,.karaoke-screen.karaoke-capture-active .karaoke-pitch{background:var(--card)}
+
 @media(max-height:600px){.karaoke-screen.karaoke-capture-active .video-capture-actions{padding:3px 6px;gap:2px 4px}.karaoke-screen.karaoke-capture-active .video-capture-actions>button{min-height:32px;font-size:11px}}
 
 /* No second camera rasterization: native video supplies the live background. */
@@ -762,8 +762,7 @@ html:not([data-telegram-fullscreen]) .karaoke-screen.karaoke-recording-active{pa
 /* Recording uses the reported Telegram insets, not the ordinary player's 108px minimum. Keep a compact fallback while the SDK reports zero. */
 html[data-telegram-fullscreen] .karaoke-screen.karaoke-video-mode{padding-top:calc(max(60px,calc(var(--am-player-safe-top) + var(--am-player-control-top))) + 4px)}
 
-/* One 9:16 camera composition on every screen. Keep the existing controls
-   accessible even on narrow phones; desktop controls stay around the portrait frame. */
+/* Preview follows the take orientation. */
 .karaoke-screen.karaoke-capture-active .video-capture-panel .video-karaoke-preview{inset:50% auto auto 50%;width:min(100vw,56.25vh);height:min(100vh,177.7777778vw);width:min(100vw,56.25dvh);height:min(100dvh,177.7777778vw);aspect-ratio:9/16;transform:translate(-50%,-50%);background:#101019}
 /* Top teleprompter: align the fixed-ratio live camera and transparent overlay together near the lens. Bottom mode retains the centered preview; export dimensions are unchanged. */
 .karaoke-screen.karaoke-capture-active .video-capture-panel.lyrics-at-top .video-karaoke-preview{top:0;transform:translateX(-50%)}
@@ -837,8 +836,21 @@ html[data-telegram-fullscreen] .karaoke-screen.karaoke-video-mode{padding-top:ca
 /* Let the live camera cover tall phones independently of the 9:16 overlay and export. */
 @media (max-aspect-ratio:9/16){
  .karaoke-screen.karaoke-capture-active .video-capture-panel .video-karaoke-preview{overflow:visible}
- .karaoke-screen.karaoke-capture-active .video-capture-panel .video-karaoke-preview>video{
+ .karaoke-screen.karaoke-capture-active .video-capture-panel:not([data-wide="true"]) .video-karaoke-preview>video{
   height:100vh;height:100dvh;top:calc(50% - 50vh);top:calc(50% - 50dvh);bottom:auto;object-fit:cover;object-position:center
  }
  .karaoke-screen.karaoke-capture-active .video-capture-panel.lyrics-at-top .video-karaoke-preview>video{top:0}
+}
+
+.karaoke-screen.karaoke-capture-active:has(.video-capture-panel[data-wide="true"]){
+ width:100%;max-width:none;grid-template-columns:minmax(0,1fr);
+}
+.karaoke-screen.karaoke-capture-active .video-capture-panel[data-wide="true"] .video-karaoke-preview{
+ width:min(100vw,177.7777778dvh);height:min(100dvh,56.25vw);aspect-ratio:16/9;
+}
+.karaoke-screen.karaoke-capture-active:has(.video-capture-panel[data-wide="true"]) .karaoke-dock{
+ width:min(100%,480px);justify-self:center;
+}
+.recording-result-preview video[data-wide="true"]{
+ width:min(100%,800px,max(280px,calc((100dvh - 180px)*1.77778)));aspect-ratio:16/9;
 }

@@ -446,7 +446,7 @@ test('Android recording adapts to camera frame rate and conservative device budg
 
 test.describe('desktop recording with horizontal and vertical sources',()=>{
  test.use({isMobile:false,hasTouch:false,userAgent:'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/134.0.0.0 Safari/537.36'});
- test('preview and export remain portrait 9:16 for portrait and landscape cameras',async({page})=>{
+ test('portrait preview follows viewport into a 16:9 landscape take independent of camera sensor',async({page})=>{
  await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/');
  await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
@@ -460,12 +460,12 @@ test.describe('desktop recording with horizontal and vertical sources',()=>{
  const portrait=await frame.boundingBox();expect(portrait!.height).toBeCloseTo(390*16/9,0);expect(portrait!.width).toBeCloseTo(390,0);
  await setDimensions(1280,720);await expect.poll(async()=>Math.abs(await ratio()-9/16)).toBeLessThan(.001);
  await page.setViewportSize({width:1280,height:800});
- await expect.poll(async()=>{const b=(await frame.boundingBox())!;return Math.abs(b.width/b.height-9/16)}).toBeLessThan(.001);
- const landscape=(await frame.boundingBox())!;expect(landscape.x+landscape.width/2).toBeCloseTo(640,0);expect(landscape.height).toBeCloseTo(800,0);
- await expect.poll(()=>page.locator('canvas.fullscreen-video-display').evaluate(el=>{const c=el as HTMLCanvasElement;return c.width/c.height})).toBeCloseTo(9/16,4);
+ await expect.poll(async()=>{const b=(await frame.boundingBox())!;return Math.abs(b.width/b.height-16/9)}).toBeLessThan(.001);
+ const landscape=(await frame.boundingBox())!;expect(landscape.x+landscape.width/2).toBeCloseTo(640,0);expect(landscape.height).toBeCloseTo(720,0);await expect.poll(ratio).toBeCloseTo(16/9,4);
+ await expect.poll(()=>page.locator('canvas.fullscreen-video-display').evaluate(el=>{const c=el as HTMLCanvasElement;return c.width/c.height})).toBeCloseTo(16/9,4);
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByRole('timer').filter({hasText:/^REC \d+:\d{2}$/})).toBeVisible({timeout:20000});await page.waitForTimeout(1200);await page.getByRole('button',{name:'Остановить',exact:true}).click();
  await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
- const result=page.getByLabel('Записанное видео');await expect.poll(()=>result.evaluate(el=>{const v=el as HTMLVideoElement;return v.videoHeight?v.videoWidth/v.videoHeight:0})).toBeCloseTo(9/16,4);
+ const result=page.getByLabel('Записанное видео');await expect.poll(()=>result.evaluate(el=>{const v=el as HTMLVideoElement;return v.videoHeight?v.videoWidth/v.videoHeight:0})).toBeCloseTo(16/9,4);
  await expect(frame).toHaveCount(0);
  });
 });
@@ -955,8 +955,11 @@ test('video mode preserves the shared mixer visibility preference in both direct
  const panel=page.locator('.karaoke-mix-tools'),show=page.getByRole('button',{name:'Показать микшер',exact:true}),hide=page.getByRole('button',{name:'Свернуть микшер',exact:true}),record=page.getByRole('button',{name:'Начать запись',exact:true});
  const enter=async()=>{await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await expect(record).toBeEnabled()};
  const exit=async()=>{await page.locator('.karaoke-header').getByRole('button',{name:'Закрыть',exact:true}).click();await expect(page.getByLabel('Предпросмотр камеры')).toHaveCount(0)};
- await expect(panel).toBeVisible();await hide.click();await expect(panel).toHaveCount(0);await enter();await expect(panel).toHaveCount(0);await expect(show).toHaveAttribute('aria-expanded','false');
- await show.click();await expect(panel).toBeVisible();await exit();await expect(panel).toBeVisible();await enter();await expect(panel).toBeVisible();await hide.click();await exit();await expect(panel).toHaveCount(0);await enter();await expect(panel).toHaveCount(0);await exit();await page.reload();await expect(show).toBeVisible();await expect(panel).toHaveCount(0);
+ await expect(panel).toHaveClass(/compact-studio/);
+ const controls=()=>panel.locator('.gain,.pitch-buttons').evaluateAll(nodes=>nodes.map(el=>[el.className,getComputedStyle(el).display,getComputedStyle(el).gap]));
+ const ordinary=await controls();expect(ordinary.length).toBe(4);
+ await hide.click();await expect(panel).toHaveCount(0);await enter();await expect(page.locator('.player-parameters dd')).toHaveCount(4);await expect(panel).toHaveCount(0);await expect(show).toHaveAttribute('aria-expanded','false');
+ await show.click();await expect(panel).toHaveClass(/compact-studio/);expect(await controls()).toEqual(ordinary);await exit();await expect(panel).toBeVisible();await enter();await expect(panel).toBeVisible();await hide.click();await exit();await expect(panel).toHaveCount(0);await enter();await expect(panel).toHaveCount(0);await exit();await page.reload();await expect(show).toBeVisible();await expect(panel).toHaveCount(0);
 });
 
 test('camera switch and dual PiP preserve microphone and canvas recording stream',async({page})=>{
