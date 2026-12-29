@@ -16,7 +16,7 @@ import {usePublicPlaylistSearch} from './usePublicPlaylistSearch';
 import {findProfilePlaylists} from './playlistSearch.mjs';
 import {saveAudioOutputMode} from './audioOutputMode';
 import {openSupportChat} from './miniAppLinks.mjs';
-import {readInterfaceTemplate,saveInterfaceTemplate,resolveInterfaceTemplate,type InterfaceTemplate} from './interface-templates';
+import {readInterfaceTemplate,saveInterfaceTemplate,resolveInterfaceTemplate,standardTemplate,type InterfaceTemplate} from './interface-templates';
 import {InterfaceTemplateProvider,resolveInterfaceView} from './interface-templates/selection';
 import {InterfaceTemplateRoot} from './interface-templates/default';
 import {activateInterfaceStyles} from './interface-templates/styles';
@@ -272,7 +272,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const developerMode=canUseExperimentalTemplate&&developerToken===architectureToken;
  useEffect(()=>{if(developerToken!==null&&developerToken!==telegram.session?.token)setDeveloperToken(null)},[developerToken,telegram.session?.token]);
  function setDeveloperMode(enabled:boolean){setDeveloperToken(enabled&&canViewArchitecture?architectureToken:null)}
- const interfaceTemplate=canUseExperimentalTemplate?interfacePreference:resolveInterfaceTemplate('default');
+ const interfaceTemplate=canUseExperimentalTemplate?interfacePreference:standardTemplate;
  // The existing server-confirmed role gates all experimental interface controls.
  useEffect(()=>{if(!canViewArchitecture)setTemplatePickerOpen(false)},[canViewArchitecture]);
  function chooseInterfaceTemplate(id:InterfaceTemplate['id']){if(!canViewArchitecture)return;const template=resolveInterfaceTemplate(id);setInterfacePreference(template);saveInterfaceTemplate(template.id);setTemplatePickerOpen(false)}

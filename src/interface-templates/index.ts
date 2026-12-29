@@ -5,13 +5,13 @@ export const interfaceTemplates=[defaultTemplate,tabletTemplate,liquidTemplate] 
 export type InterfaceTemplate=typeof interfaceTemplates[number];
 export const interfaceTemplateStorageKey='anyminus:interface-template-v1';
 
-// Unknown/old preferences fail closed; controller gates experimental selection.
+export const standardTemplate=tabletTemplate;
 export function resolveInterfaceTemplate(value:unknown):InterfaceTemplate{
- return interfaceTemplates.find(template=>template.id===value)??defaultTemplate;
+ return interfaceTemplates.find(template=>template.id===value)??standardTemplate;
 }
 export function readInterfaceTemplate():InterfaceTemplate{
  try{return resolveInterfaceTemplate(localStorage.getItem(interfaceTemplateStorageKey))}
- catch{return defaultTemplate}
+ catch{return standardTemplate}
 }
 export function saveInterfaceTemplate(id:InterfaceTemplate['id']){
  try{localStorage.setItem(interfaceTemplateStorageKey,resolveInterfaceTemplate(id).id)}
