@@ -6,7 +6,7 @@ import {LyricsReviewActions} from './interface-templates/default/components/Lyri
 
 const noop=()=>{};
 const emptyLaunch=()=>null;
-export type PrivateReviewStemLoader=(signal:AbortSignal)=>Promise<ArrayBuffer[]>;
+export type PrivateReviewStemLoader=(signal:AbortSignal,report:(message:string)=>void)=>Promise<ArrayBuffer[]>;
 type Props={onKaraokeStart:()=>void;onSelectCandidate?:()=>void;loadStems?:PrivateReviewStemLoader;track:LiveTrack;detail:ReturnType<typeof fullReviewDetail>;token:string;onBack:()=>void;busy:boolean;error:boolean;onDecision:(action:'publish'|'rework',reason:string)=>void};
 
 export function FullLyricsReviewPlayer({onKaraokeStart,track,detail,token,onBack,busy,error,onDecision,onSelectCandidate,loadStems}:Props){
