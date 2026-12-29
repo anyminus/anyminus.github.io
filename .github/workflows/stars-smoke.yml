@@ -1,0 +1,45 @@
+name: Stars smoke
+on:
+  push:
+    branches: ['qa/stars-29-*']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        site: ['https://anyminus.github.io/app/', 'https://anyminus.pages.dev/']
+    env:
+      SITE: ${{ matrix.site }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npx --no-install playwright install chromium
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d2c7dc46c8fc6482f54c2c74b2087e5be6a0df53
+          persist-credentials: false
+          path: preview-site
+      - run: cp -r preview-site/app dist
+      - name: Check production files
+        run: |
+          for i in {1..30}; do
+            if curl -fsSL --max-time 12 "${SITE}version.json?check=2079-$i" -o /tmp/version && cmp /tmp/version dist/version.json; then break; fi
+            sleep 10
+          done
+          cmp /tmp/version dist/version.json
+          for f in index.html version.json assets/LyricsReview-fiMg6ddr.js assets/glass-layer-CKlPdjIP.js assets/main-CzrhTeyE.css assets/LyricsProposalModeration-BduNsNzP.js assets/index-DAmMBaM-.js assets/PlaylistManager-CCudr7Gm.js assets/main-Drd4T0-v.js assets/RecordingPreset-CepdL3SE.js assets/LiveCatalog-DEDwoF-V.js; do
+            curl -fsSL --retry 3 --max-time 25 "${SITE}${f}?check=2079" -o /tmp/web
+            cmp "/tmp/web" "dist/$f"
+            echo "VERIFIED $f"
+          done
+      - run: npx --no-install playwright test stars-smoke.spec.ts --retries=0
