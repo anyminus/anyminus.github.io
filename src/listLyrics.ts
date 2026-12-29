@@ -40,8 +40,7 @@ export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],
   const deadline=setTimeout(()=>{
    if(remaining.size&&!controller.signal.aborted){
     delayed?.([...remaining]);
-    // Reconnect only the unresolved IDs if the server still sends just pongs.
-    if(socket?.readyState===1)socket.close();
+    // Keep the refreshed socket open for late results. Heartbeat handles disconnects.
    }
   },75000);
   const heartbeat=setInterval(()=>{
@@ -93,4 +92,9 @@ export function incrementalLyrics(start:(ids:string[])=>()=>void){
   },
   stop(){clearTimeout(timer);for(const stop of stops)stop();stops.clear();pending.clear()}
  };
+}
+
+export function needsListLookup(result:RequestResult|undefined,inbox:boolean){
+ // An explicit inbox visit refreshes admission after an administrator update.
+ return inbox||!result;
 }
