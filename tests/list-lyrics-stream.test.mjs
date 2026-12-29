@@ -28,7 +28,7 @@ test('retry does not consume the final result',async t=>{
  }finally{stop();globalThis.WebSocket=original}
 });
 
-test('silent socket refreshes pending IDs once, reports delay and still accepts a late result',async t=>{
+test('slow socket keeps one ticket, reports delay and still accepts a late result',async t=>{
  t.mock.timers.enable({apis:['setTimeout','setInterval']});
  const original=globalThis.WebSocket;
  const tickets=[],events=[];
@@ -39,9 +39,9 @@ test('silent socket refreshes pending IDs once, reports delay and still accepts 
  try{
   t.mock.timers.tick(1);await Promise.resolve();found('5');
   t.mock.timers.tick(32000);t.mock.timers.tick(3000);await Promise.resolve();
-  assert.deepEqual(tickets,[['5','6'],['6']]);
+  assert.deepEqual(tickets,[['5','6']]);
   t.mock.timers.tick(40000);found('6');
-  assert.deepEqual(events,['5','retry6',['6'],'6']);
+  assert.deepEqual(events,['5',['6'],'6']);
  }finally{stop();globalThis.WebSocket=original}
 });
 

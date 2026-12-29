@@ -31,25 +31,20 @@ export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],
     ws.onclose=()=>{socket=undefined;retry()};
    }catch{retry()}
   }
-  // A live socket may keep replying pong without delivering a track result.
-  const refresh=setTimeout(()=>{
-   if(!remaining.size||controller.signal.aborted)return;
-   for(const id of remaining)retrying?.(id);
-   if(socket&&socket.readyState<=1)socket.close();
-  },32000);
+  // A slow response is not a request for another search. Keep the existing socket.
   const deadline=setTimeout(()=>{
    if(remaining.size&&!controller.signal.aborted){
     delayed?.([...remaining]);
-    // Keep the refreshed socket open for late results. Heartbeat handles disconnects.
+    // Keep the socket open for late results. Heartbeat handles disconnects.
    }
-  },75000);
+  },32000);
   const heartbeat=setInterval(()=>{
    if(!socket)return;
    if(Date.now()-last>65000)socket.close();
    else if(socket.readyState===1)socket.send('ping');
   },25000);
   timer=setTimeout(connect,i*4);
-  groups.add(()=>{clearTimeout(refresh);clearTimeout(deadline);clearInterval(heartbeat);clearTimeout(timer);socket?.close()});
+  groups.add(()=>{clearTimeout(deadline);clearInterval(heartbeat);clearTimeout(timer);socket?.close()});
  }
  return ()=>{controller.abort();for(const stop of groups)stop()};
 }
