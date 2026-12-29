@@ -534,9 +534,9 @@ test('admin reorders home collections, keeps hidden rows, and refreshes conflict
   const hiddenGrip = page.getByRole('button',{name:'Переместить '+hidden.title,exact:true});
   const save = page.getByRole('button',{name:'Сохранить порядок',exact:true});
   const titles = page.locator('.am-managed-collection-title');
-  await edit.click();
-  await expect(save).toBeDisabled();
-  await expect(page.locator('.am-managed-collection-position')).toHaveText(['1','2','3']);
+  await expect(edit).toHaveCount(0);
+  await expect(save).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Вернуть на главную: '+hidden.title})).toBeVisible();
   await nextGrip.scrollIntoViewIfNeeded();
   const from = (await nextGrip.boundingBox())!, to = (await hiddenGrip.boundingBox())!;
   await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
@@ -544,29 +544,19 @@ test('admin reorders home collections, keeps hidden rows, and refreshes conflict
   await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:10});
   await page.mouse.up();
   await expect(titles).toHaveText([published.title,next.title,hidden.title]);
-  // dnd-kit v6 keeps document-level click suppression for 50 ms after a drop.
-  // Click as a separate user gesture rather than within the drag's click window.
-  await page.waitForTimeout(75);
-  await page.getByRole('button',{name:'Отмена',exact:true}).click();
-  await expect(titles).toHaveText([published.title,hidden.title,next.title]);
-  expect(counts.writes()).toBe(0);
-  await edit.click();
-  await nextGrip.press('ArrowUp');
-  await nextGrip.press('ArrowUp');
+  await expect(nextGrip).toBeEnabled();
+  expect(posts).toEqual([{action:'reorder',revision:1,ids:[published.id,next.id,hidden.id]}]);
   state.revision++;
-  await save.click();
+  await nextGrip.press('ArrowUp');
   await expect(page.getByText(/Другой администратор обновил список/)).toBeVisible();
-  await expect(titles).toHaveText([published.title,hidden.title,next.title]);
-  expect(posts).toEqual([{action:'reorder',revision:1,ids:[next.id,published.id,hidden.id]}]);
-  await edit.click();
-  await nextGrip.press('ArrowUp');
-  await nextGrip.press('ArrowUp');
-  await save.click();
-  await expect(page.getByText('Список обновлён.',{exact:true})).toBeVisible();
-  await expect(titles).toHaveText([next.title,published.title,hidden.title]);
-  await expect(page.getByRole('button',{name:'Вернуть на главную: '+hidden.title})).toBeVisible();
-  expect(posts[1]).toEqual({action:'reorder',revision:2,ids:[next.id,published.id,hidden.id]});
+  await expect(titles).toHaveText([published.title,next.title,hidden.title]);
+  await expect(nextGrip).toBeEnabled();
   expect(counts.writes()).toBe(2);
+  await nextGrip.press('ArrowUp');
+  await expect(titles).toHaveText([next.title,published.title,hidden.title]);
+  await expect(nextGrip).toBeEnabled();
+  expect(posts[2]).toEqual({action:'reorder',revision:3,ids:[next.id,published.id,hidden.id]});
+  expect(counts.writes()).toBe(3);
 
   await page.goto('/');
   const rail = page.getByRole('region',{name:'Подборки',exact:true});
