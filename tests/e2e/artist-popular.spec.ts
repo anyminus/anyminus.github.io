@@ -87,7 +87,7 @@ test('ready artist tracks omit redundant database status and retain row actions'
  await expect(rows.first().getByRole('button',{name:'Поделиться Test song one',exact:true})).toBeVisible();
 });
 
-test('artist rows keep the standard create action for existing unpublished lyrics without duplicate orders',async({page})=>{
+test('artist rows show pending and review states without duplicate orders',async({page})=>{
  const app=await mockApi(page,'accepted');
  const pair='33000000-0000-4000-8000-000000000003';
  const song={providerTrackId:'801',title:'Pending lyrics song',artist:'Artist',durationMs:8000,providerLyricsFormat:'TEXT'};
@@ -95,6 +95,7 @@ test('artist rows keep the standard create action for existing unpublished lyric
  let statusReads=0;
  await page.route(/\/demo\/artists\/popular(?:\?|$)/,r=>r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{artistId:'42',name:'Artist',items:[
   {...song,karaokeStatus:pending},
+  {...song,providerTrackId:'804',title:'New song'},
   {providerTrackId:'802',title:'Review song',artist:'Artist',durationMs:8000,providerLyricsFormat:'LRC',karaokeStatus:{...pending,karaokeUnavailableReason:'lyrics_quality_review'}},
   {providerTrackId:'803',title:'No lyrics song',artist:'Artist',durationMs:8000,providerLyricsFormat:'NONE'}
  ],nextCursor:null}}));
@@ -107,14 +108,19 @@ test('artist rows keep the standard create action for existing unpublished lyric
  await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён',{exact:true})).toHaveClass('ds-visually-hidden');
  await page.evaluate(()=>{location.hash='#/artist/Artist?author_id=42'});
  const rows=page.locator('.track-row'),row=rows.filter({hasText:song.title});
- await expect(row.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
- await expect(rows.filter({hasText:'Review song'}).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
+ const review=rows.filter({hasText:'Review song'});
+ await expect(row.getByText('Синхронизация текста',{exact:true})).toBeVisible();
+ await expect(review.getByText('Ожидает проверки',{exact:true})).toBeVisible();
+ for(const item of [row,review])await expect(item.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
  await expect(rows.filter({hasText:'No lyrics song'}).getByText('Поиск текста…',{exact:true})).toBeVisible();
  await expect(rows.getByText('Подготавливаем текст песни',{exact:true})).toHaveCount(0);
  await expect(rows.getByText('Текст на проверке',{exact:true})).toHaveCount(0);
- await row.getByRole('button',{name:'Создать караоке',exact:true}).click();
- await expect.poll(()=>statusReads).toBeGreaterThan(0);
- await expect(row.getByText('Добавлено в очередь',{exact:true})).toBeVisible();
+ const create=rows.filter({hasText:'New song'}).getByRole('button',{name:'Создать караоке',exact:true});
+ await expect(create).toBeEnabled();
+ const before=statusReads;
+ await create.click();
+ await expect.poll(()=>statusReads).toBeGreaterThan(before);
+ await expect(rows.filter({hasText:'New song'}).getByText('Синхронизация текста',{exact:true})).toBeVisible();
  await expect(page).toHaveURL(/#\/artist\/Artist\?author_id=42$/);
  expect(app.enqueued).toBe(0);
 });
