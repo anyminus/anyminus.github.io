@@ -218,7 +218,7 @@ test('row enqueue outage never confirms a job and permits retry only after coold
  await page.clock.install();
  const mock=await mockApi(page,'accepted');const headers={'Access-Control-Allow-Origin':'*'};
  await page.route(/^https:\/\/[^/]+\/demo\/artists\/popular(?:\?|$)/,r=>r.fulfill({json:{artistId:'42',name:'Test',items:[{providerTrackId:'102',title:'Retry song',artist:'Test',durationMs:8000,providerLyricsFormat:'LRC'}],nextCursor:null},headers}));
- await page.route(/^https:\/\/[^/]+\/demo\/karaoke$/,r=>r.request().method()==='OPTIONS'?r.fallback():r.fulfill({status:503,json:{},headers}));
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke$/,r=>r.request().method()==='OPTIONS'?r.fallback():r.fulfill({status:503,json:{},headers:{...headers,"Retry-After":"120","Access-Control-Expose-Headers":"Retry-After"}}));
  await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён',{exact:true})).toHaveClass('ds-visually-hidden');await page.evaluate(()=>{location.hash='#/artist/Test?author_id=42'});const row=page.locator('.track-row').filter({hasText:'Retry song'});await row.getByRole('button',{name:'Создать караоке',exact:true}).click();await expect(row.getByRole('button',{name:'Временно недоступно',exact:true})).toBeDisabled();await expect(row.getByText('Добавлено в очередь')).toHaveCount(0);expect(mock.enqueued).toBe(0);await page.clock.fastForward(120001);await expect(row.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();expect(mock.enqueued).toBe(0);
 });
 
