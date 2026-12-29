@@ -10,7 +10,7 @@ const presets=[10,25,50,100,250,500,1000,2500];
 function Star({hero=false}:{hero?:boolean}){
  return <span aria-hidden="true" className={hero?'am-gold am-hero':'am-gold'}><i/></span>;
 }
-export function StarsSupport({token,compact=false,disabled=false}:{token:string;compact?:boolean;disabled?:boolean}){
+export function StarsSupport({token,source,trackId,compact=false,disabled=false}:{token:string;source?:'profile'|'player'|'video';trackId?:string;compact?:boolean;disabled?:boolean}){
  const [host,setHost]=useState<HTMLElement|null>(null);
  const tg=(window as unknown as {Telegram?:{WebApp?:InvoiceApp}}).Telegram?.WebApp;
  const [visible,show]=useState(false),[amount,setAmount]=useState('100'),[custom,setCustom]=useState(false);
@@ -19,7 +19,7 @@ export function StarsSupport({token,compact=false,disabled=false}:{token:string;
  const n=Number(amount),valid=Number.isInteger(n)&&n>=1&&n<=10000;
  async function call(op:string,id?:string,value?:number):Promise<Result>{
   const r=await fetch(new URL('/v1/profile/stars',origin),{method:'POST',redirect:'error',cache:'no-store',credentials:'omit',
-   headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({op,id,amount:value}),signal:AbortSignal.timeout(12000)});
+   headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({op,id,amount:value,...(op==='invoice'?{source,trackId}:{})}),signal:AbortSignal.timeout(12000)});
   if(!r.ok)throw Error('stars');
   return r.json();
  }
