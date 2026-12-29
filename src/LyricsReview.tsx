@@ -13,7 +13,7 @@ type PendingRow={candidate?:boolean;id:string;trackId:string;title:string;artist
 export function LyricsReview({token,recheck,onKaraokeStart}:{onKaraokeStart:()=>void;token:string;recheck:()=>void}){
  const [pending,setPending]=useState<PendingRow[]>([]);
  const [pendingReload,setPendingReload]=useState(0);
- const [jobs,setJobs]=useState<{id:string;trackId:string;status:string;failureVersion?:string;title?:string;artist?:string}[]>([]);
+ const [jobs,setJobs]=useState<{id:string;trackId:string;status:string;failureVersion?:string;failureReason?:string;title?:string;artist?:string}[]>([]);
  const [jobsLoading,setJobsLoading]=useState(true);
  const [jobsError,setJobsError]=useState(false);
  useEffect(()=>{
@@ -212,6 +212,7 @@ export function LyricsReview({token,recheck,onKaraokeStart}:{onKaraokeStart:()=>
  {jobsLoading&&<p role="status">Загрузка заданий обработки…</p>}
  {jobsError&&<p role="alert">Не удалось загрузить задания обработки.</p>}
  {jobs.filter(row=>!pending.some(p=>p.trackId===row.trackId)).map(row=><div key={row.id}><ReviewTrackRow trackId={row.trackId} title={row.title||'Трек '+row.trackId} artist={row.artist} label={row.status==='failed'?'Ошибка обработки':row.status==='awaiting_revision'?'Ожидает регистрации ревизии':'Текст обрабатывается'}/>
+  {row.status==='failed'&&typeof row.failureReason==='string'&&row.failureReason&&<p>{row.failureReason}</p>}
   {row.status==='failed'&&row.failureVersion&&<Button variant="secondary" disabled={!!retrying||pendingPublishBusy} onClick={()=>void repeatText(row.id,row.failureVersion!)}>{retrying===row.id?'Запускаем…':'Повторить обработку текста'}</Button>}
  </div>)}
  {pendingSelected&&<div>
