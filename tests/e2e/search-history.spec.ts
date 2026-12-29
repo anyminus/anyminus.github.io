@@ -97,7 +97,7 @@ test('search displays songs while deferred lyric checks are pending, then update
   const row=page.locator('.track-row').filter({has:page.getByRole('button',{name:'Deferred song',exact:true})});
   await expect(row).toBeVisible();
   await expect(row.getByText('Текст отсутствует',{exact:true})).toHaveCount(0);
-  release();await expect(row.getByText('Поиск текста…',{exact:true})).toBeVisible();
+  release();await expect(row.getByText('Уточняем статус текста…',{exact:true})).toBeVisible();
   await expect(page.locator('.track-row')).toHaveCount(1);
  }finally{release()}
 });

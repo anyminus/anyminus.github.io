@@ -1,6 +1,8 @@
 export const languages=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'de',name:'Deutsch'},{code:'es',name:'Español'},{code:'el',name:'Ελληνικά'}];
 export const languageKey='anyminus:language';
 const dictionary={
+"Уточняем статус текста…":["Checking lyrics status…","Textstatus wird geprüft…","Consultando el estado de la letra…","Έλεγχος κατάστασης στίχων…"],
+"Статус пока недоступен":["Status unavailable for now","Status derzeit nicht verfügbar","Estado no disponible por ahora","Η κατάσταση δεν είναι ακόμη διαθέσιμη"],
 "Поделиться через телефон":["Share via device","Über Gerät teilen","Compartir desde el dispositivo","Κοινοποίηση μέσω συσκευής"],
 "Проверьте чат перед повторной отправкой. Telegram не подтвердил доставку.":["Check the chat before resending. Telegram did not confirm delivery.","Prüfe vor dem erneuten Senden den Chat. Telegram hat die Zustellung nicht bestätigt.","Revisa el chat antes de reenviar. Telegram no confirmó la entrega.","Έλεγξε τη συνομιλία πριν στείλεις ξανά. Το Telegram δεν επιβεβαίωσε την παράδοση."],
 "Вернитесь в Telegram и нажмите «Поделиться» ещё раз.":["Return to Telegram and tap Share again.","Kehre zu Telegram zurück und tippe erneut auf Teilen.","Vuelve a Telegram y pulsa Compartir de nuevo.","Επίστρεψε στο Telegram και πάτησε ξανά Κοινοποίηση."],

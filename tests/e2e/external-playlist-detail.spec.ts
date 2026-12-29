@@ -82,7 +82,7 @@ test('external playlist detail uses the artist hero and ordinary covered rows in
  await expect(rows.nth(1).getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
  await expect(rows.nth(1).getByRole('button',{name:'Слушать оригинал: Строка 02',exact:true})).toBeEnabled();
  await expect(rows.nth(2).getByRole('button',{name:'Слушать оригинал: Строка 03',exact:true})).toBeEnabled();
- await expect(rows.nth(2).getByText('Поиск текста…',{exact:true})).toBeVisible();
+ await expect(rows.nth(2).getByText('Уточняем статус текста…',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Показать ещё песни'}).click();
  await expect(rows).toHaveCount(83);
  expect(await rows.locator('.track-title').allTextContents()).toEqual(tracks.map(track=>track.title));

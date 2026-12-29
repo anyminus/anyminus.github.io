@@ -58,15 +58,15 @@ test('slow second observation does not block the rest of the collection',async({
   await page.getByRole('region',{name:'Подборки',exact:true}).getByRole('button',{name:/^Прогрессивная подборка/}).click();
   const rows=page.getByRole('region',{name:'Песни плейлиста'}).locator('.track-row');
   await expect(rows).toHaveCount(16);
-  await expect(rows.first()).toContainText('Поиск текста…');
-  await expect(rows.nth(15)).toContainText('Поиск текста…');
-  await expect(rows.nth(1)).not.toContainText('Поиск текста…');
+  await expect(rows.first()).toContainText('Уточняем статус текста…');
+  await expect(rows.nth(15)).toContainText('Уточняем статус текста…');
+  await expect(rows.nth(1)).not.toContainText('Уточняем статус текста…');
   await page.getByRole('button',{name:'Показать ещё песни'}).click();
   await expect(rows).toHaveCount(17);
-  await expect(rows.nth(1)).not.toContainText('Поиск текста…');
+  await expect(rows.nth(1)).not.toContainText('Уточняем статус текста…');
   releaseSecond();
-  await expect(rows.last()).toContainText('Поиск текста…');
-  await expect(rows.nth(1)).toContainText('Поиск текста…');
+  await expect(rows.last()).toContainText('Уточняем статус текста…');
+  await expect(rows.nth(1)).toContainText('Уточняем статус текста…');
   expect([...requested].sort()).toEqual(tracks.map(t=>t.id));
  }finally{releaseSecond()}
 });
