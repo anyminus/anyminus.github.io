@@ -10,16 +10,18 @@ type OrderPhase=Exclude<ReturnType<typeof orderReadinessPhase>,'ready'|null>|Exc
 const PROTOCOL='anyminus.ready.v1';
 // One foreground socket for this tab's pending tracks and public release updates.
 // Hints never make a track ready. The authenticated status API remains authoritative.
-export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|null,getToken:()=>string|null,update:(id:string,state:KaraokeNotice['state'],track?:LiveTrack)=>void,onAppUpdate?:(message:unknown)=>void){
- const latest=useRef({entries,getToken,update,onAppUpdate});latest.current={entries,getToken,update,onAppUpdate};
+export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|null,getToken:()=>string|null,update:(id:string,state:KaraokeNotice['state'],track?:LiveTrack)=>void,onAppUpdate?:(message:unknown)=>void,visibleIds:string[]=[],onHint?:(id:string)=>void){
+ const latest=useRef({entries,getToken,update,onAppUpdate,onHint});latest.current={entries,getToken,update,onAppUpdate,onHint};
  const appUpdates=typeof onAppUpdate==='function';
  const key=Object.values(entries).filter(e=>watched(e)&&isTrackId(e.track?.providerTrackId)&&e.track.providerTrackId!==currentTrackId).map(e=>e.track.providerTrackId).sort().slice(0,50).join(',');
+ const subscriptions=[...new Set([...key.split(',').filter(Boolean),...visibleIds])].slice(0,50).sort().join(',');
  const nextIndex=useRef(0);
  const [phases,setPhases]=useState<Record<string,OrderPhase>>({});
  useEffect(()=>{
   const ids=key?key.split(','):[],allowed=new Set(ids),priority=new Set<string>();
   setPhases(old=>Object.keys(old).some(id=>!allowed.has(id))?Object.fromEntries(Object.entries(old).filter(([id])=>allowed.has(id))):old);
-  if(!ids.length&&!appUpdates)return;
+  const subscribed=subscriptions?subscriptions.split(','):[];
+  if(!subscribed.length&&!appUpdates)return;
   let stopped=false,busy=false,healthy=false,connecting=false,forceAgain=false;let socket:WebSocket|null=null,controller:AbortController|null=null,ticketAbort:AbortController|null=null;
   let last=0,nextConnect=0,reconnectDelay=10000,lastPong=0,lastPing=0,opened=0;
   let timer:number|undefined,followup:number|undefined;
@@ -88,8 +90,8 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
    if(stopped||!foreground()||typeof WebSocket==='undefined'||connecting||socket||Date.now()<nextConnect)return;
    connecting=true;const c=new AbortController();ticketAbort=c;const deadline=window.setTimeout(()=>c.abort(),10000);
    try{
-    const token=ids.length?(latest.current.getToken()??(await api.auth(c.signal)).accessToken):undefined;
-    const response=await api.readyTicket(ids,token,c.signal,appUpdates);
+    const token=subscribed.length?(latest.current.getToken()??(await api.auth(c.signal)).accessToken):undefined;
+    const response=await api.readyTicket(subscribed,token,c.signal,appUpdates);
     if(stopped||c.signal.aborted||!foreground())return;
     if(typeof response?.ticket!=='string'||response.ticket.length>2200||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(response.ticket))throw Error('invalid ticket');
     const url=new URL('/demo/notifications/ws',origin);url.protocol='wss:';
@@ -102,8 +104,9 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
      if(message?.v!==1)return;
      if(message.type==='subscribed'){healthy=true;reconnectDelay=10000;lastPong=Date.now();void check(true);return}
      if(healthy&&message.type==='app.updated'&&appUpdates){latest.current.onAppUpdate?.(message);return}
-     if(message.type==='karaoke.ready'&&allowed.has(message.trackId)&&watched(latest.current.entries[message.trackId])){
-      priority.add(message.trackId);void check(true);
+     if(message.type==='karaoke.ready'&&subscribed.includes(message.trackId)){
+      if(allowed.has(message.trackId)&&watched(latest.current.entries[message.trackId])){priority.add(message.trackId);void check(true)}
+      else latest.current.onHint?.(message.trackId);
      }
     };
     ws.onerror=()=>{if(socket===ws)offline()};ws.onclose=()=>{if(socket===ws)offline()};
@@ -129,7 +132,7 @@ export function useKaraokeWatch(entries:KaraokeNotices,currentTrackId:string|nul
   function visible(){if(foreground()){tick();void check(true)}else suspend()}
   document.addEventListener('visibilitychange',visible);window.addEventListener('focus',visible);window.addEventListener('online',visible);window.addEventListener('offline',visible);
   return()=>{stopped=true;suspend();clearTimeout(initial);clearTimeout(followup);clearInterval(timer);document.removeEventListener('visibilitychange',visible);window.removeEventListener('focus',visible);window.removeEventListener('online',visible);window.removeEventListener('offline',visible)};
- },[key,appUpdates]);
+ },[key,appUpdates,subscriptions]);
  return phases;
 }
 

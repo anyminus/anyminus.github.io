@@ -247,6 +247,15 @@ function useLiveCatalogController({developerMode=false,radio,privateReview,creat
  useEffect(()=>{if(mayFindLyrics&&lookupState==='idle'&&!previewChecking&&externalPreflight==='unavailable')void findLyrics()},[mayFindLyrics,lookupState,previewChecking,externalPreflight]);
  function recheckLyrics(){if(selected.playbackBlockedReason==='non_music')return;preflightAttempts.current=0;lookupRequest.current?.abort();lookupRequest.current=null;setLookupResult(null);setExternalPreflight('checking');setPreflightRetry(n=>n+1)}
  // Consume only an explicit click's launch intent, after StrictMode's first cleanup.
+ // A publication observed while this detail is open can release a review gate.
+ const previousAvailability=useRef(selected.karaokeAvailable);
+ useEffect(()=>{
+  const before=previousAvailability.current;
+  previousAvailability.current=selected.karaokeAvailable;
+  if(!privateReview&&before!==true&&selected.karaokeAvailable===true&&selected.pairOperationId&&
+     !selected.karaokeUnavailableReason&&!playerReady&&!loadingAudio&&!busy&&
+     (alignmentGate.current||!job?.pairOperationId))void getStatus();
+ },[selected.karaokeAvailable,selected.pairOperationId]);
  useEffect(()=>{const timer=window.setTimeout(()=>{const launch=takeLaunch(selected.providerTrackId);if(launch)audio.current=launch.audio;if(selected.pairOperationId&&!alignmentGate.current)void openPlayer(selected.pairOperationId,audio.current);else void getStatus()},0);return()=>clearTimeout(timer)},[selected.providerTrackId,takeLaunch]);
  useEffect(()=>{
  if(privateReview||!playerReady||!lyricPair)return;
