@@ -23,6 +23,7 @@ export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],
       const {type,trackId,state,eligible}=JSON.parse(event.data);
       if(type==='lyrics.retry'&&remaining.has(trackId)){retrying?.(trackId);return}
       if(type!=='lyrics.status'||!['found','not_found','TEXT','LRC'].includes(state)||!remaining.delete(trackId))return;
+      rememberLyricsResult(trackId,state);
       if(state==='found'&&typeof eligible==='boolean')update(trackId,state,eligible);
       else update(trackId,state);
       if(!remaining.size){clearInterval(heartbeat);ws.close()}
@@ -55,11 +56,36 @@ export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],
 }
 
 // Only a confirmed response from the current subscription can hide a discovery row.
+// Restore only terminal misses during a reload. The socket still revalidates them.
+const missKey='am:search-lyrics-misses:v1';
+const misses=new Map<string,number>();
+try{
+ const entries:unknown=JSON.parse(sessionStorage.getItem(missKey)??'[]');
+ if(Array.isArray(entries))for(const item of entries.slice(-500)){
+  if(Array.isArray(item)&&typeof item[0]==='string'&&/^\d{1,20}$/.test(item[0])&&typeof item[1]==='number'&&item[1]>Date.now())misses.set(item[0],item[1]);
+ }
+}catch{}
+let saveTimer:ReturnType<typeof setTimeout>|undefined;
+export function rememberLyricsResult(id:string,state:LyricsResult){
+ const removed=misses.delete(id);
+ if(state==='not_found')misses.set(id,Date.now()+600000);
+ else if(!removed)return;
+ if(misses.size>500)misses.delete(misses.keys().next().value!);
+ if(saveTimer===undefined)saveTimer=setTimeout(()=>{
+  saveTimer=undefined;
+  try{sessionStorage.setItem(missKey,JSON.stringify([...misses]))}catch{}
+ },100);
+}
+
 export function hideMissingSong(page:string,confirmed:boolean,track:{
- providerLyricsFormat?:string|null;lyricsFormat?:string|null;pairOperationId?:string|null;
+ providerTrackId?:string;providerLyricsFormat?:string|null;lyricsFormat?:string|null;pairOperationId?:string|null;
  externalLyricsTextFound?:boolean|null;
 }){
- return confirmed&&['search','artist','collection','public-playlist'].includes(page)
+ if(page==='search')return (confirmed||(misses.get(track.providerTrackId??'')??0)>Date.now())
+  &&!track.pairOperationId&&track.externalLyricsTextFound!==true
+  &&track.providerLyricsFormat!=='TEXT'&&track.providerLyricsFormat!=='LRC'
+  &&track.lyricsFormat!=='TEXT'&&track.lyricsFormat!=='LRC';
+ return confirmed&&['artist','collection','public-playlist'].includes(page)
   &&track.providerLyricsFormat==='NONE'&&!track.pairOperationId
   &&track.lyricsFormat!=='TEXT'&&track.lyricsFormat!=='LRC'
   &&track.externalLyricsTextFound===false;
