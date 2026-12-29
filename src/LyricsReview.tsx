@@ -1,3 +1,4 @@
+import {createReviewMedia} from './reviewMedia.mjs';
 import {readReviewWithReconnect,reviewFailure,type ReviewConnection} from './lyricsReviewConnection';
 import {useEffect,useRef,useState} from 'react';
 import {api,type LiveTrack} from './catalog';
@@ -11,6 +12,7 @@ import {ReviewTrackRow,LyricsReviewView} from './interface-templates/default/Lyr
 type PendingRow={candidate?:boolean;id:string;trackId:string;title:string;artist:string};
 
 export function LyricsReview({token,recheck,onKaraokeStart}:{onKaraokeStart:()=>void;token:string;recheck:()=>void}){
+ const [loadReviewMedia]=useState(()=>createReviewMedia(api,matchesPendingReviewReadback));
  const [pending,setPending]=useState<PendingRow[]>([]);
  const [pendingReload,setPendingReload]=useState(0);
  const [jobs,setJobs]=useState<{id:string;trackId:string;status:string;failureVersion?:string;failureReason?:string;title?:string;artist?:string}[]>([]);
@@ -194,13 +196,7 @@ export function LyricsReview({token,recheck,onKaraokeStart}:{onKaraokeStart:()=>
      if(!c.signal.aborted){setPendingSelected(null);setPendingReload(v=>v+1);setPendingPublishNotice('Версия выбрана для проверки. Песня ещё не опубликована.')}
     }catch{if(!c.signal.aborted)setPendingActionError(true)}
     finally{if(pendingWrite.current===c){pendingWrite.current=null;setPendingPublishBusy(false)}}
-   }:undefined} busy={pendingPublishBusy} error={pendingActionError} onBack={()=>{if(!pendingWrite.current)setPendingSelected(null)}} onDecision={decidePending} loadStems={async signal=>{
-    const timeout=AbortSignal.any([signal,AbortSignal.timeout(90000)]);
-    const [music,vocals]=await Promise.all([api.lyricsQualityReviewInstrumental(draft.id,token,timeout),api.lyricsQualityReviewAudio(draft.id,token,timeout)]);
-    const latest=await api.lyricsQualityReview(draft.id,token,timeout);
-    if(!matchesPendingReviewReadback(latest,draft,'loaded'))throw Error('revision changed while loading');
-    return await Promise.all([music.arrayBuffer(),vocals.arrayBuffer()]);
-   }}/>;
+   }:undefined} busy={pendingPublishBusy} error={pendingActionError} onBack={()=>{if(!pendingWrite.current)setPendingSelected(null)}} onDecision={decidePending} loadStems={(signal,report)=>loadReviewMedia(draft,token,signal,report)}/>;
  }
  return <><section className="ds-profile am-lyrics-review" aria-label="Караоке без исходного текста">
   <h2>Караоке без исходного текста</h2>
