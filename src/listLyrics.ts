@@ -81,7 +81,7 @@ export function hideMissingSong(page:string,confirmed:boolean,track:{
   &&!track.pairOperationId&&track.externalLyricsTextFound!==true
   &&track.providerLyricsFormat!=='TEXT'&&track.providerLyricsFormat!=='LRC'
   &&track.lyricsFormat!=='TEXT'&&track.lyricsFormat!=='LRC';
- return confirmed&&['artist','collection','public-playlist'].includes(page)
+ return confirmed&&['artist','collection','public-playlist','favorites'].includes(page)
   &&track.providerLyricsFormat==='NONE'&&!track.pairOperationId
   &&track.lyricsFormat!=='TEXT'&&track.lyricsFormat!=='LRC'
   &&track.externalLyricsTextFound===false;
@@ -89,9 +89,15 @@ export function hideMissingSong(page:string,confirmed:boolean,track:{
 
 export type RequestResult={state:LyricsResult;eligible?:boolean;checkedAt?:number};
 export function playlistResult(row:Record<string,unknown>,id:string):RequestResult|undefined{
- if(row.providerTrackId!==id||row.providerLyricsFormat!=='NONE'||row.karaokeStatus||row.pairOperationId||
+ if(row.providerTrackId!==id||row.providerLyricsFormat!=='NONE'||(row.karaokeStatus&&(row.karaokeStatus as {state?:unknown}).state!=='unknown')||row.pairOperationId||
     typeof row.externalLyricsTextFound!=='boolean'||typeof row.externalLyricsEligible!=='boolean')return;
  return {state:row.externalLyricsTextFound?'found':'not_found',eligible:row.externalLyricsTextFound&&row.externalLyricsEligible,checkedAt:Date.now()};
+}
+export function withListResult<T extends {providerTrackId:string;providerLyricsFormat?:string;pairOperationId?:string|null}>(track:T,items:unknown){
+ if(track.pairOperationId||track.providerLyricsFormat!=='NONE'||!Array.isArray(items))return track;
+ const rows=items.filter(x=>x?.providerTrackId===track.providerTrackId);
+ const result=rows.length===1?playlistResult(rows[0],track.providerTrackId):undefined;
+ return result?{...track,playlistResult:result,...requestLyricsFields(result)}:track;
 }
 export function freshResult(result?:RequestResult){
  return result?.checkedAt!==undefined&&Date.now()-result.checkedAt>=300000?undefined:result;

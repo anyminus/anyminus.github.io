@@ -77,3 +77,21 @@ test('pongs cannot indefinitely stall unresolved rows',async t=>{
   assert.deepEqual(tickets,[['5','6'],['6']]);
  }finally{stop();globalThis.WebSocket=original}
 });
+
+import {withListResult,hideMissingSong} from '../src/listLyrics.ts';
+test('exact discovery results work across search, artist and favorites',()=>{
+ const t={providerTrackId:'51789478',providerLyricsFormat:'NONE'};
+ const raw={...t,karaokeStatus:{state:'unknown'},externalLyricsTextFound:false,externalLyricsEligible:false};
+ const missing=withListResult(t,[raw]);
+ const found=withListResult(t,[{...raw,externalLyricsTextFound:true,externalLyricsEligible:true}]);
+ for(const page of ['artist','search','favorites']){
+  assert.equal(hideMissingSong(page,true,missing),true);
+  assert.equal(hideMissingSong(page,true,found),false);
+  assert.equal(hideMissingSong(page,true,{...missing,pairOperationId:'ready'}),false);
+  assert.equal(hideMissingSong(page,false,t),false);
+ }
+ assert.equal(needsListLookup(found.playlistResult,false),false);
+ assert.equal(needsListLookup(missing.playlistResult,false),false);
+ assert.equal(withListResult(t,[{...raw,providerTrackId:'560468'}]),t);
+ assert.equal(withListResult(t,[raw,raw]),t);
+});

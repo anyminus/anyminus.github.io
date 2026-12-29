@@ -1,3 +1,4 @@
+import {withListResult} from './listLyrics';
 import {searchIdForSession} from './activityContext.mjs';
 import {isRadioCursor} from './readyRadio.mjs';
 import {t as trUi} from './i18n.mjs';
@@ -180,6 +181,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
     setSearchReceipt(query!==null&&searchToken&&searchToken===getTelegramToken?.()&&typeof lookup==='string'?{id:lookup,query,token:searchToken}:null);
     setCatalogOnly(query!==null&&r.catalogOnly===true);
    let tracks=normalizeTracks(r,query===null,true) as LiveTrack[];
+    if(query!==null)tracks=tracks.map(t=>withListResult(t,r.items));
     if(query!==null){
      const ids=new Set<string>();
      tracks=tracks.filter(t=>{if(ids.has(t.providerTrackId))return false;ids.add(t.providerTrackId);return true});
@@ -214,7 +216,7 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
    const next=r.nextCursor;
    if(next!==null&&(!isSearchCursor(next)||next===requested||run.seen.has(next)||run.pages>=75))throw Error(trUi('Некорректная пагинация каталога'));
    if(!Array.isArray(r.items)||r.items.length>15)throw Error(trUi('Неверный ответ каталога'));
-   const page=(normalizeTracks(r,false,true) as LiveTrack[]).filter(t=>{if(run.ids.has(t.providerTrackId))return false;run.ids.add(t.providerTrackId);return true});
+   const page=(normalizeTracks(r,false,true) as LiveTrack[]).map(t=>withListResult(t,r.items)).filter(t=>{if(run.ids.has(t.providerTrackId))return false;run.ids.add(t.providerTrackId);return true});
    run.pages++;run.seen.add(requested);run.cursor=next;
    setItems(old=>[...old,...page]);setSearchCursor(next);
    if(r.lyricsDeferred===true)enrichSearchPage(page,c);
@@ -387,7 +389,7 @@ export async function lookupTrack(id:string,signal:AbortSignal):Promise<LiveTrac
     const payload=await api.artistPopular(artistName,c.signal,previous.artistId??authorId,cursor??undefined);
     if(!isTrackId(payload.artistId)||((previous.artistId??authorId)&&(previous.artistId??authorId)!==payload.artistId))throw Error(trUi('Некорректный ответ артиста'));
     const seen=new Set(previous.items.map(t=>t.providerTrackId));
-    const items=(normalizeTracks(payload,false,true) as LiveTrack[]).filter(t=>{if(seen.has(t.providerTrackId))return false;seen.add(t.providerTrackId);return true});
+    const items=(normalizeTracks(payload,false,true) as LiveTrack[]).map(t=>withListResult(t,payload.items)).filter(t=>{if(seen.has(t.providerTrackId))return false;seen.add(t.providerTrackId);return true});
     const next=payload.nextCursor;
     if(next!==undefined&&next!==null&&(typeof next!=='string'||!['20','40','60','80'].includes(next)||Number(next)!==Number(cursor??0)+20))throw Error(trUi('Некорректная пагинация артиста'));
     if(!c.signal.aborted&&active.current===c){const complete={name:artistName,artistId:payload.artistId,items:[...previous.items,...items],cursor:typeof next==='string'?next:null,error:'',loading:false};snapshot.current={key,at:Date.now(),result:complete};setResult(complete)}
