@@ -663,7 +663,9 @@ test('ready inbox sorts by completion, never labels request time as ready time',
 import {generationFailureDelay,generationCooldownRemaining} from '../src/generation-availability.mjs';
 test('generation circuit blocks only mutation outages and respects retry-after',()=>{
  const path='/demo/karaoke';
- for(const status of [0,429,500,502,503,504])assert.equal(generationFailureDelay({path,status}),120000);
+ for(const status of [0,500,502,503,504])assert.equal(generationFailureDelay({path,status}),0);
+ assert.equal(generationFailureDelay({path,status:429}),30000);
+ assert.equal(generationFailureDelay({path,status:503,retryAfter:5000}),5000);
  assert.equal(generationFailureDelay({path:'/demo/queue/requeue',status:503,retryAfter:240000}),240000);
  for(const status of [400,401,403,404,409,422])assert.equal(generationFailureDelay({path,status}),0);
  assert.equal(generationFailureDelay({path,status:503,apiCode:'lyrics_preflight_unavailable'}),0);
@@ -677,7 +679,7 @@ test('generation circuit blocks only mutation outages and respects retry-after',
 });
 test('legacy HTTP 502 generation response is classified without technical text in UI',async()=>{
  const api=createDemoApi('https://api.example.test',async()=>Response.json({error:{code:'karaoke_enqueue_failed'}},{status:502}));
- await assert.rejects(api.enqueue({providerTrackId:'123',title:'Demo',artist:'Demo',durationMs:96000},'token'),e=>generationFailureDelay(e)===120000);
+ await assert.rejects(api.enqueue({providerTrackId:'123',title:'Demo',artist:'Demo',durationMs:96000},'token'),e=>e.status===502&&generationFailureDelay(e)===0);
 });
 
 test('accepted, legacy reserved and confirmed executing karaoke have distinct UI phases',()=>{

@@ -11,9 +11,9 @@ export function generationFailureDelay(error,now=Date.now()){
   return Math.max(1000,next.getTime()-now);
  }
  if(e.apiCode==='lyrics_preflight_unavailable'||e.apiCode==='external_lyrics_unavailable'||e.apiCode==='external_lyrics_not_found'||e.apiCode==='external_lyrics_beta_disabled')return 0;
- if(e.status===0||e.status===502||e.status===503||e.status===504||e.status===500||e.status===429){
+ if(e.status===503||e.status===429){
   const advised=typeof e.retryAfter==='number'&&Number.isFinite(e.retryAfter)?e.retryAfter:0;
-  return Math.max(120000,Math.min(86400000,advised));
+  return advised>0?Math.min(86400000,advised):e.status===429?30000:0;
  }
  return 0;
 }

@@ -218,7 +218,7 @@ test('row enqueue outage never confirms a job and permits retry only after coold
  await page.clock.install();
  const mock=await mockApi(page,'accepted');const headers={'Access-Control-Allow-Origin':'*'};
  await page.route(/^https:\/\/[^/]+\/demo\/artists\/popular(?:\?|$)/,r=>r.fulfill({json:{artistId:'42',name:'Test',items:[{providerTrackId:'102',title:'Retry song',artist:'Test',durationMs:8000,providerLyricsFormat:'LRC'}],nextCursor:null},headers}));
- await page.route(/^https:\/\/[^/]+\/demo\/karaoke$/,r=>r.request().method()==='OPTIONS'?r.fallback():r.fulfill({status:503,json:{},headers}));
+ await page.route(/^https:\/\/[^/]+\/demo\/karaoke$/,r=>r.request().method()==='OPTIONS'?r.fallback():r.fulfill({status:503,json:{},headers:{...headers,"Retry-After":"120","Access-Control-Expose-Headers":"Retry-After"}}));
  await page.goto('/#/profile');await expect(page.getByText('Telegram · вход подтверждён',{exact:true})).toHaveClass('ds-visually-hidden');await page.evaluate(()=>{location.hash='#/artist/Test?author_id=42'});const row=page.locator('.track-row').filter({hasText:'Retry song'});await row.getByRole('button',{name:'Создать караоке',exact:true}).click();await expect(row.getByRole('button',{name:'Временно недоступно',exact:true})).toBeDisabled();await expect(row.getByText('Добавлено в очередь')).toHaveCount(0);expect(mock.enqueued).toBe(0);await page.clock.fastForward(120001);await expect(row.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();expect(mock.enqueued).toBe(0);
 });
 
@@ -752,7 +752,7 @@ test('global generation pause updates list and detail without reloading and does
 });
 
 
-test('generation 502 disables creation across the app without hiding ready playback',async({page})=>{
+test('generation 502 keeps creation available without hiding ready playback',async({page})=>{
  const api=await mockApi(page,'accepted');let attempts=0;
  await page.route(/^https:\/\/[^/]+\/demo\/karaoke$/,async route=>{
   const req=route.request();const headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
@@ -762,13 +762,13 @@ test('generation 502 disables creation across the app without hiding ready playb
  await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song two');
  await page.getByRole('button',{name:'Test song two',exact:true}).click();
  await page.getByRole('button',{name:'Создать караоке',exact:true}).click();
- await expect(page.getByRole('button',{name:'Временно недоступно',exact:true})).toBeDisabled();
- await expect(page.getByText('Создание караоке временно недоступно. Попробуйте позже.',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
+ await expect(page.getByText('Не удалось добавить в очередь. Попробуйте ещё раз.',{exact:true})).toBeVisible();
  await expect(page.getByText('API HTTP 502',{exact:false})).toHaveCount(0);
  api.setGenerationEnabled(true);
- await expect(page.getByRole('button',{name:'Временно недоступно',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
  await page.reload();
- await expect(page.getByRole('button',{name:'Временно недоступно',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
  expect(attempts).toBe(1);
  await page.getByRole('navigation').getByRole('button',{name:'Поиск',exact:true}).click();
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Other artist');
