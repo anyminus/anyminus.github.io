@@ -1,5 +1,5 @@
 import {reportIncident} from "./recordingIncident.mjs";
-import {incrementalLyrics,subscribeLyrics,allowRequestedExternal,type RequestResult} from "./listLyrics";
+import {needsListLookup,incrementalLyrics,subscribeLyrics,allowRequestedExternal,type RequestResult} from "./listLyrics";
 import {ReviewTracks,useReviewTracks} from './reviewTracks';
 import {playlistCatalogTrack,usePublishedPlaylistTracks,type PlaylistCatalogTrack} from './usePublishedPlaylistTracks';
 import {useCollectionOpen} from './useCollectionOpen';
@@ -410,6 +410,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const lyricIds=[...new Set(listRows.filter(t=>{
   const saved=cache[t.providerTrackId];
   const format=t.providerLyricsFormat??saved?.providerLyricsFormat;
+  if(!needsListLookup(requestResults[t.providerTrackId],requestsOpen))return false;
   const needsCheck=format==='NONE'||(route.page==='artist'&&!format);
   return isTrackId(t.providerTrackId)&&t.playbackBlockedReason!=='non_music'&&saved?.playbackBlockedReason!=='non_music'&&(requestsOpen||(!t.pairOperationId&&!saved?.pairOperationId&&needsCheck));
  }).map(t=>t.providerTrackId))].join(',');
@@ -421,8 +422,8 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  useEffect(()=>{
   setDelayedLyrics(new Set<string>());
   setRetryingLyrics(new Set<string>());
-  setRequestResults(old=>Object.keys(old).length?{}:old);
-  setConfirmedMissing(old=>old.size?new Set<string>():old);
+  // Keep confirmed results across list navigation. Refresh on explicit inbox visits.
+  if(requestsOpen)setRequestResults({});
   if(typeof WebSocket==='undefined')return;
   const group=incrementalLyrics(batch=>subscribeLyrics(batch,origin,async(ids,signal)=>{
    const token=telegram.getToken()??(await api.auth(signal)).accessToken;
@@ -431,7 +432,12 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
    const row=lyricsRowsRef.current.find(t=>t.providerTrackId===id);
    if(!row)return;
    setRequestResults(old=>({...old,[id]:{state,eligible}}));
-   if(state==='not_found')setConfirmedMissing(old=>new Set([...old,id]));
+   setConfirmedMissing(old=>{
+    if(old.has(id)===(state==='not_found'))return old;
+    const next=new Set(old);
+    if(state==='not_found')next.add(id);else next.delete(id);
+    return next;
+   });
    setCache(old=>{
     const current=old[id]??row;
     if(current.playbackBlockedReason==='non_music'||current.pairOperationId||current.providerLyricsFormat==='TEXT'||current.providerLyricsFormat==='LRC')return old;

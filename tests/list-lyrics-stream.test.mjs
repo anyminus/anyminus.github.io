@@ -44,3 +44,12 @@ test('silent socket refreshes pending IDs once, reports delay and still accepts 
   assert.deepEqual(events,['5','retry6',['6'],'6']);
  }finally{stop();globalThis.WebSocket=original}
 });
+
+import {needsListLookup} from '../src/listLyrics.ts';
+test('navigation reuses confirmed results while the request inbox can refresh',()=>{
+ for(const state of ['found','not_found','TEXT','LRC']){
+  assert.equal(needsListLookup({state},false),false);
+  assert.equal(needsListLookup({state},true),true);
+ }
+ assert.equal(needsListLookup(undefined,false),true);
+});
