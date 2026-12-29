@@ -17,3 +17,19 @@ test('iPhone landscape launch and rotation keep the app visible', async ({page})
     await expect(page.locator('html')).not.toHaveAttribute('data-lock-requested','yes');
   }
 });
+
+test('returning to the app applies both changes without reloading',async({page})=>{
+ let enabled=false;
+ await page.addInitScript(()=>{
+  Object.defineProperty(screen.orientation,'type',{configurable:true,get:()=>'landscape-primary'});
+ });
+ await page.route('**/v1/screen-rotation',route=>route.fulfill({json:{enabled},headers:{'access-control-allow-origin':'*'}}));
+ await page.goto('/');
+ const guard=page.locator('.portrait-notice');
+ await expect(guard).toBeVisible();
+ for(const value of [true,false]){
+  enabled=value;
+  await page.evaluate(()=>window.dispatchEvent(new Event('anyminus:telegram-resume')));
+  await expect(guard).toHaveCount(value?0:1);
+ }
+});
