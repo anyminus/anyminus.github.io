@@ -1288,3 +1288,33 @@ test('Windows Telegram remuxes AVC/Opus to AVC/AAC, shares and reuses the same p
  const unchanged=await preview.evaluate(async el=>Array.from(new Uint8Array(await (await fetch((el as HTMLVideoElement).src)).arrayBuffer())));
  expect(Buffer.from(unchanged)).toEqual(fixture);expect(await page.evaluate(()=>Reflect.get(window,'__unexpectedOSShare'))).toBeFalsy();
 });
+
+test('simultaneous live muted inputs reopen once before recording without a premature alert',async({page})=>{
+ const alerts:string[]=[];
+ page.on('console',message=>{if(message.text().includes('recording_incident'))alerts.push(message.text())});
+ await page.addInitScript(()=>{
+  const media=navigator.mediaDevices,open=media.getUserMedia.bind(media);
+  const pairs:MediaStream[]=[];
+  Reflect.set(window,'__capturePairs',pairs);
+  Object.defineProperty(media,'getUserMedia',{value:async(options:MediaStreamConstraints)=>{
+   const stream=await open(options);
+   if(options.audio&&options.video){
+    pairs.push(stream);
+    if(pairs.length===1)for(const track of stream.getTracks())Object.defineProperty(track,'muted',{get:()=>true});
+   }
+   return stream;
+  }});
+ });
+ await mockApi(page);await page.goto('/');
+ await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Записать видео/}).click();
+ await page.getByRole('dialog',{name:'Вы в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();
+ await page.getByRole('button',{name:'Начать запись',exact:true}).click();
+ await expect(page.getByRole('timer').filter({hasText:/^REC \d+:\d{2}$/})).toBeVisible({timeout:30000});
+ expect(await page.evaluate(()=> (Reflect.get(window,'__capturePairs') as MediaStream[]).map(s=>s.getTracks().every(t=>t.readyState==='live')))).toEqual([false,true]);
+ expect(alerts).toEqual([]);
+ await page.waitForTimeout(1000);
+ await page.getByRole('button',{name:'Остановить',exact:true}).click();
+ await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
+});
