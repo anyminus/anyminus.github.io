@@ -19,7 +19,7 @@ export function publicDonationId(page:string,id:string){
  const encoded=btoa(String.fromCharCode(...new TextEncoder().encode(id.slice(0,100)))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
  return encoded.length<=64?encoded:undefined;
 }
-export function StarsSupport({token,source,trackId,navigation=false,compact=false,disabled=false}:{token:string;source?:string;navigation?:boolean;trackId?:string;compact?:boolean;disabled?:boolean}){
+export function StarsSupport({token,source,trackId,compact=false,disabled=false}:{token:string;source?:string;trackId?:string;compact?:boolean;disabled?:boolean}){
  const [host,setHost]=useState<HTMLElement|null>(null);
  const tg=(window as unknown as {Telegram?:{WebApp?:InvoiceApp}}).Telegram?.WebApp;
  const [visible,show]=useState(false),[amount,setAmount]=useState('100'),[custom,setCustom]=useState(false);
@@ -80,8 +80,8 @@ export function StarsSupport({token,source,trackId,navigation=false,compact=fals
  if((!compact&&total===null)||!tg?.openInvoice||tg.isVersionAtLeast?.('6.1')===false)return null;
  function renderSheet(sheet:React.ReactElement){return compact&&host?createPortal(<div className="am-star-overlay">{sheet}</div>,host):sheet}
  return <>
-  {navigation?<button type="button" className="am-nav-star" aria-label="Поддержать AnyMinus" aria-haspopup="dialog" onClick={()=>{setHost(document.body);start()}}><span className="ds-nav-indicator"><Star/></span><span className="ds-nav-label">Stars</span></button>:compact?<IconButton label="Поддержать AnyMinus" disabled={disabled} aria-haspopup="dialog" onClick={e=>{
-    setHost(e.currentTarget.closest<HTMLElement>('.recording-result-screen, .karaoke-screen')??document.body);
+  {compact?<IconButton label="Поддержать AnyMinus" disabled={disabled} aria-haspopup="dialog" onClick={e=>{
+    setHost(e.currentTarget.closest<HTMLElement>('.recording-result-screen, .karaoke-screen')??e.currentTarget.closest('main')?.parentElement??document.body);
     start();
   }}><Star/></IconButton>:<SettingsLink icon={<Star/>} label="Поддержать AnyMinus" value={total?total.toLocaleString('ru-RU')+' ★':undefined} onClick={start}/>}
   {visible&&renderSheet(<BottomSheet label="Поддержать AnyMinus" onClose={()=>{if(phase!=='busy')show(false)}}>
