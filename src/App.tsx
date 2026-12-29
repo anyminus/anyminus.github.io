@@ -404,12 +404,14 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const [requestResults,setRequestResults]=useState<Record<string,RequestResult>>({});
  const listRows=requestsOpen?Object.values(lyricsSubscriptions).map(s=>s.track):[...visibleRows.current,...listMetadataKey.split(',').map(id=>cache[id]).filter(Boolean)] as LiveTrack[];
  useEffect(()=>{
-  if(route.page==='artist')collectionHints.current?.add(artistPopular.items);
+  if(route.page==='artist'&&typeof WebSocket==='undefined')collectionHints.current?.add(artistPopular.items);
   if(listMetadataKey)collectionHints.current?.add(listMetadataKey.split(',').map(id=>cache[id]).filter((t):t is LiveTrack=>!!t&&!t.metadataUnavailable));
  },[route.page,route.id,artistPopular.items,listMetadataKey,cache]);
  const lyricIds=[...new Set(listRows.filter(t=>{
   const saved=cache[t.providerTrackId];
-  return isTrackId(t.providerTrackId)&&t.playbackBlockedReason!=='non_music'&&saved?.playbackBlockedReason!=='non_music'&&(requestsOpen||(!t.pairOperationId&&!saved?.pairOperationId&&(t.providerLyricsFormat??saved?.providerLyricsFormat)==='NONE'));
+  const format=t.providerLyricsFormat??saved?.providerLyricsFormat;
+  const needsCheck=format==='NONE'||(route.page==='artist'&&!format);
+  return isTrackId(t.providerTrackId)&&t.playbackBlockedReason!=='non_music'&&saved?.playbackBlockedReason!=='non_music'&&(requestsOpen||(!t.pairOperationId&&!saved?.pairOperationId&&needsCheck));
  }).map(t=>t.providerTrackId))].join(',');
  const [confirmedMissing,setConfirmedMissing]=useState<ReadonlySet<string>>(()=>new Set<string>());
  const [delayedLyrics,setDelayedLyrics]=useState<ReadonlySet<string>>(()=>new Set<string>());
@@ -434,7 +436,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
     const current=old[id]??row;
     if(current.playbackBlockedReason==='non_music'||current.pairOperationId||current.providerLyricsFormat==='TEXT'||current.providerLyricsFormat==='LRC')return old;
     const next:LiveTrack=state==='TEXT'||state==='LRC'?{...current,providerLyricsFormat:state}
-     :{...current,externalLyricsTextFound:state==='found',externalLyricsEligible:state==='found'&&(eligible??current.externalLyricsEligible??false)};
+     :{...current,providerLyricsFormat:'NONE',externalLyricsTextFound:state==='found',externalLyricsEligible:state==='found'&&(eligible??current.externalLyricsEligible??false)};
     return {...old,[id]:next};
    });
   },id=>setRetryingLyrics(old=>new Set([...old,id])),ids=>setDelayedLyrics(old=>new Set([...old,...ids]))));

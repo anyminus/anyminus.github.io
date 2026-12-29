@@ -854,3 +854,7 @@ html[data-telegram-fullscreen] .karaoke-screen.karaoke-video-mode{padding-top:ca
 .recording-result-preview video[data-wide="true"]{
  width:min(100%,800px,max(280px,calc((100dvh - 180px)*1.77778)));aspect-ratio:16/9;
 }
+
+.request-error-popup{position:fixed;z-index:35;top:calc(76px + env(safe-area-inset-top));inset-inline:0;margin:auto;width:min(500px,92vw);display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px;background:var(--card);border-radius:18px;box-shadow:0 10px 30px #0006;max-height:65dvh;overflow:auto}
+.request-error-popup>.icon-button{grid-area:1/2;font-size:24px}
+.request-error-popup>.secondary{grid-column:1/-1}

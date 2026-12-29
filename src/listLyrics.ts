@@ -35,7 +35,7 @@ export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],
   const refresh=setTimeout(()=>{
    if(!remaining.size||controller.signal.aborted)return;
    for(const id of remaining)retrying?.(id);
-   if(socket?.readyState===1)socket.close();
+   if(socket&&socket.readyState<=1)socket.close();
   },32000);
   const deadline=setTimeout(()=>{
    if(remaining.size&&!controller.signal.aborted)delayed?.([...remaining]);
