@@ -41,3 +41,18 @@ test('both review queues and vocal preview take playback from the original',asyn
  assert.match(source('FullLyricsReviewPlayer'),/<LiveCatalog [^>]*onKaraokeStart=\{onKaraokeStart\}/);
  assert.match(source('interface-templates/default/LyricsReviewView'),/<audio [^>]*onPlay=\{onKaraokeStart\}/);
 });
+
+test('track preparation takes priority over creation without a local order or admin list',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('../src/interface-templates/default/components/components.tsx',import.meta.url),'utf8');
+ const row=source.slice(source.indexOf('export function TrackRow('));
+ assert.match(row,/preparation\?<span[^>]*>\{trUi\(preparation\)\}/);
+ assert.ok(row.indexOf('preparation?')<row.indexOf('onClick={onCreateKaraoke}'));
+ const {preparationLabel:label}=await import('../src/lyrics-review.mjs');
+ for(const [reason,expected] of [['lyrics_quality_review','Ожидает проверки'],['lyrics_quality_blocked','Создание недоступно'],['lyrics_generation_pending','Синхронизация текста']]){
+  assert.equal(label({ready:false,karaokeUnavailableReason:reason,externalLyricsEligible:true},false),expected);
+ }
+ assert.equal(label({ready:true},true),null);
+ assert.equal(label({ready:false},true),'Ожидает проверки');
+ assert.equal(label({ready:false},false),null);
+});
