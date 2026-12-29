@@ -132,7 +132,7 @@ function useVideoKaraokeController(props:Props){
  function applyVocalMonitor(enabled:boolean,volume:number,persist=false){
   if(persist){setVocalMonitorPreferred(enabled);if(!account.patch({vocalMonitorPreferred:enabled,vocalMonitorVolume:volume}))saveGuestMonitor(volume,enabled)}
   try{const current=mix.current;if(current&&enabled&&!current.setVocalMonitor(true,volume,()=>setVocalMonitor(false))){setVocalMonitor(false);return}if(current&&!enabled)current.setVocalMonitor(false,volume);setVocalMonitor(enabled);setVocalMonitorVolume(volume)}
-  catch{mix.current?.setVocalMonitor(false,0);setVocalMonitor(false);setError(trUi('Не удалось включить мониторинг голоса.'))}
+  catch{mix.current?.setVocalMonitor(false,0);setVocalMonitor(false);warnRecording('monitor',trUi('Не удалось включить мониторинг голоса.'))}
  }
  const [hifi,setHiFi]=useState<HiFiMode>(()=>musicSessionOverride()?'music':accountInitial?.hifi??loadHiFiMode()),[activeHiFi,setActiveHiFi]=useState<HiFiMode>('standard'),[sessionType,setSessionType]=useState<string|null>(null);
  function updateHiFi(mode:HiFiMode){setHiFi(mode);setMusicSessionOverride(mode==='music');if(mode!=='music'&&!account.patch({hifi:mode}))saveHiFiMode(mode)}
@@ -142,8 +142,8 @@ function useVideoKaraokeController(props:Props){
  const [smart,setSmart]=useState<SmartVocalSettings>(()=>accountInitial?.smart??loadSmartVocal()),[smartReading,setSmartReading]=useState<SmartVocalReading|null>(null);
  function updateSmart(next:SmartVocalSettings){setSmart(next);if(!account.patch({smart:next}))saveSmartVocal(next);mix.current?.setSmartVocal(next);}
  const meter=(db:number)=>Math.max(0,Math.min(100,(db+60)/60*100));
- function updateVoiceEffects(value:VoiceEffects){const next=boundedVoiceEffects(value);try{mix.current?.setVoiceEffects(next);setVoiceEffects(next);if(!account.patch({effects:next}))saveVoiceEffects(next)}catch{setError(trUi('Не удалось изменить эффекты голоса.'))}}
- function updateMonitorBoost(value:boolean){try{mix.current?.setMonitorBoost(value);setMonitorBoost(value);if(!account.patch({monitorBoost:value}))saveMonitorBoost(value)}catch{setError(trUi('Не удалось изменить усиление прослушивания.'))}}
+ function updateVoiceEffects(value:VoiceEffects){const next=boundedVoiceEffects(value);try{mix.current?.setVoiceEffects(next);setVoiceEffects(next);if(!account.patch({effects:next}))saveVoiceEffects(next)}catch{warnRecording('effects',trUi('Не удалось изменить эффекты голоса.'))}}
+ function updateMonitorBoost(value:boolean){try{mix.current?.setMonitorBoost(value);setMonitorBoost(value);if(!account.patch({monitorBoost:value}))saveMonitorBoost(value)}catch{warnRecording('boost',trUi('Не удалось изменить усиление прослушивания.'))}}
  function updateLevels(value:RecordingLevels){setLevels(value);if(!account.patch({levels:value}))saveRecordingLevels(value);mix.current?.setLevels(value);}
  const [micProcessingWarning,setMicProcessingWarning]=useState(false);
  const [bleedMode,setBleedMode]=useState(loadBleedMode),[bleedWarning,setBleedWarning]=useState('');const capturedBleed=useRef<BleedMode>('off');
@@ -173,11 +173,11 @@ function useVideoKaraokeController(props:Props){
  function cameraLayout():CameraLayout{return {mirror:cameraFacing.current==='user',fixedSize:fixedCanvas.current??captureSize(profile.current,wide),pip:secondaryCamera.current&&pipPreview.current?{video:pipPreview.current,mirror:cameraFacing.current==='environment'}:undefined};}
  function primaryMask(){return cameraFacing.current==='user'?faceMask.current?.draw:undefined;}
  function detachSecondary(){secondaryCamera.current?.getTracks().forEach(t=>t.stop());secondaryCamera.current=null;attachVideo(pipPreview.current,null);setPipOn(false);}
- function watchPrimary(track:MediaStreamTrack,stream:MediaStream){track.addEventListener('ended',()=>{if(!mounted.current||camera.current!==stream||!stream.getTracks().includes(track)||(track.kind==='video'&&changingCamera.current))return;if(recorder.current)finish(trUi('Камера или микрофон отключились.'));else{cancel();setError(trUi('Камера или микрофон отключились.'));}},{once:true});}
+ function watchPrimary(track:MediaStreamTrack,stream:MediaStream){track.addEventListener('ended',()=>{if(!mounted.current||camera.current!==stream||!stream.getTracks().includes(track)||(track.kind==='video'&&changingCamera.current))return;if(recorder.current)interrupt('lost',trUi('Камера или микрофон отключились.'));else{cancel();warnRecording('previewLost',trUi('Камера или микрофон отключились.'));}},{once:true});}
  async function requestFacing(value:Facing){const requested=requestedProfile();const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{exact:value},width:{ideal:requested.width},height:{ideal:requested.height},frameRate:{ideal:requested.fps,max:requested.fps}}});const track=stream.getVideoTracks()[0];if(!track||track.readyState!=='live'||(track.getSettings().facingMode&&track.getSettings().facingMode!==value)){stream.getTracks().forEach(t=>t.stop());throw Error('Camera facing unavailable');}return stream;}
  function installPrimary(stream:MediaStream,next:MediaStream,value:Facing){const track=next.getVideoTracks()[0];for(const old of stream.getVideoTracks())stream.removeTrack(old);stream.addTrack(track);watchPrimary(track,stream);videoOnlyPreview.current=new MediaStream([track]);setPrimaryFacing(value);attachVideo(preview.current,videoOnlyPreview.current);}
  async function waitCameraFrame(video:HTMLVideoElement|null,track:MediaStreamTrack,valid:()=>boolean){const deadline=performance.now()+2200;while(valid()&&performance.now()<deadline){if(track.readyState!=='live')return false;if(!track.muted&&video&&video.readyState>=2&&video.videoWidth>0&&video.videoHeight>0)return true;await new Promise<void>(resolve=>window.setTimeout(resolve,60));}return false;}
- async function recoverPrimary(stream:MediaStream,value:Facing,valid:()=>boolean){if(!valid())return;try{for(const t of stream.getVideoTracks()){stream.removeTrack(t);t.stop();}const recovered=await requestFacing(value);if(!valid()){recovered.getTracks().forEach(t=>t.stop());return;}installPrimary(stream,recovered,value);if(!await waitCameraFrame(preview.current,recovered.getVideoTracks()[0],valid))throw Error('No recovered frame');}catch{if(!valid())return;if(recorder.current)finish(trUi('Камера отключилась. Запись сохранена.'));else{cancel();setError(trUi('Камера отключилась. Повторите запись.'));}}}
+ async function recoverPrimary(stream:MediaStream,value:Facing,valid:()=>boolean){if(!valid())return;try{for(const t of stream.getVideoTracks()){stream.removeTrack(t);t.stop();}const recovered=await requestFacing(value);if(!valid()){recovered.getTracks().forEach(t=>t.stop());return;}installPrimary(stream,recovered,value);if(!await waitCameraFrame(preview.current,recovered.getVideoTracks()[0],valid))throw Error('No recovered frame');}catch{if(!valid())return;if(recorder.current)interrupt('lost',trUi('Камера отключилась. Запись сохранена.'));else{cancel();warnRecording('previewLost',trUi('Камера отключилась. Повторите запись.'));}}}
  async function flipCamera(){
   const stream=camera.current;if(!stream||changingCamera.current||!(phase==='preview'||phase==='recording'))return;
   const id=generation.current,valid=()=>mounted.current&&generation.current===id&&camera.current===stream&&!finalizing.current&&!document.hidden,oldFacing=cameraFacing.current,nextFacing=opposite(oldFacing);
@@ -190,7 +190,7 @@ function useVideoKaraokeController(props:Props){
     const next=await requestFacing(nextFacing);if(!valid()){next.getTracks().forEach(t=>t.stop());return;}installPrimary(stream,next,nextFacing);
     if(!await waitCameraFrame(preview.current,next.getVideoTracks()[0],valid))throw Error('Camera frame unavailable');
    }
-  }catch{if(!valid())return;detachSecondary();await recoverPrimary(stream,oldFacing,valid);if(valid()&&!finalizing.current)setError(trUi('Не удалось переключить камеру.'));}
+  }catch{if(!valid())return;detachSecondary();await recoverPrimary(stream,oldFacing,valid);if(valid()&&!finalizing.current)warnRecording('switchCamera',trUi('Не удалось переключить камеру.'));}
   finally{if(camera.current===stream){changingCamera.current=false;setCameraChanging(false);}}
  }
  async function toggleDualCamera(){
@@ -206,18 +206,20 @@ function useVideoKaraokeController(props:Props){
    if(primary?.getSettings().deviceId&&primary.getSettings().deviceId===track.getSettings().deviceId){next.getTracks().forEach(t=>t.stop());throw Error('Same camera');}
    secondaryCamera.current=next;attachVideo(pipPreview.current,next);setPipOn(true);
    if(!await waitCameraFrame(pipPreview.current,track,valid)||!primary||primary.readyState!=='live'||primary.muted)throw Error('Dual camera unavailable');
-  }catch{if(!valid())return;setDualRejected(true);detachSecondary();if(!primary||primary.readyState!=='live'||primary.muted)await recoverPrimary(stream,value,valid);if(valid()&&!finalizing.current)setError(trUi('Две камеры одновременно недоступны на этом устройстве.'));}
+  }catch{if(!valid())return;setDualRejected(true);detachSecondary();if(!primary||primary.readyState!=='live'||primary.muted)await recoverPrimary(stream,value,valid);if(valid()&&!finalizing.current)warnRecording('dual',trUi('Две камеры одновременно недоступны на этом устройстве.'));}
   finally{if(camera.current===stream){changingCamera.current=false;setCameraChanging(false);}}
  }
  const [incident,setIncident]=useState<{operation:string;message:string;reason:string}|null>(null);
- function report(operation:string,reason:string){
+ function warnRecording(issue:string,message:string){setError(message);report('result','failed',issue)}
+ function interrupt(issue:string,message:string){if(recorder.current&&!stopReason.current)report('result','failed',issue);finish(message)}
+ function report(operation:string,reason:string,issue?:string,exception?:string){
   const token=props.accountToken;
-  reportIncident(token?(body:object)=>api.recordingIncident(body,token):null,operation,reason,(nativeShareClient() as {platform?:string}|undefined)?.platform??'other');
+  reportIncident(token?(body:object)=>api.recordingIncident({...body,trackId:String(props.trackId),issue,exception:exception&&/^(NotAllowed|NotSupported|NotReadable|InvalidState|Security|Abort|Unknown|Encoding|QuotaExceeded|Operation|Type)Error$/.test(exception)?exception:undefined},token):null,operation,reason,(nativeShareClient() as {platform?:string}|undefined)?.platform??'other');
  }
  function problem(operation:string,reason:string,message:string){
   setShareHint('');setStoryHint('');setIncident({operation,message,reason});report(operation,reason);
  }
- useEffect(()=>{if(error){report('result','failed');if(phase==='result')setIncident({operation:'result',message:error,reason:'failed'})}},[error]);
+ useEffect(()=>{if(error){if(phase==='result')setIncident({operation:'result',message:error,reason:'failed'})}},[error]);
  const [sharing,setSharing]=useState(false),[shareHint,setShareHint]=useState(''),[socialTarget,setSocialTarget]=useState<SocialPlatform|null>(null);const shareBusy=useRef(false),shareAttempt=useRef(0),videoShareAbort=useRef<AbortController|null>(null);const [videoShareBusy,setVideoShareBusy]=useState(false),[downloadBusy,setDownloadBusy]=useState(false),[downloadConsent,setDownloadConsent]=useState<File|null>(null);
  const [resultAdminToken,setResultAdminToken]=useState<string|null>(null),[adminResultOpen,setAdminResultOpen]=useState(false),[storyBusy,setStoryBusy]=useState(false);const storyAbort=useRef<AbortController|null>(null);const storyCache=useRef<{file:File;token:string;media?:{url:string;expiresAt:number};link?:string;readyFile?:File}|null>(null);const [storyProgress,setStoryProgress]=useState<number|null>(null),[storyStage,setStoryStage]=useState(''),[storyHint,setStoryHint]=useState('');
  const resultAdmin=!!props.accountToken&&resultAdminToken===props.accountToken;
@@ -282,14 +284,14 @@ function useVideoKaraokeController(props:Props){
   noteTake('recorder-stop',{mimeType:r.mimeType,audioBitsPerSecond:r.audioBitsPerSecond,videoBitsPerSecond:r.videoBitsPerSecond,timedOut,interrupted:!!stopReason.current,durationSinceRecorderStartMs:recordingStartedAt.current===undefined?null:Math.round(performance.now()-recordingStartedAt.current),snapshot:recordingSnapshot()});if(takeReport.current)takeReport.current.finished=true;
    stemTake.current?.stop();latest.current.onStop();release();if(!mounted.current)return;
   recordLyrics.current=false;setSyncOpen(false);latest.current.onMode(false);setError(stopReason.current);
-  if(!parts.length){enqueueJourney('video_interrupted',String(props.trackId));clearStems();setPhase('idle');setError(timedOut?trUi('Браузер не завершил запись. Начните новый дубль.'):stopReason.current||trUi('Видео не записалось. Попробуйте снова.'));return;}
-  if(type!=='video/mp4'&&type!=='video/webm'){enqueueJourney('video_interrupted',String(props.trackId));clearStems();setPhase('idle');setError(trUi('Не удалось определить формат записанного видео.'));return;}
-  if(timedOut)setError(trUi('Сохранена доступная часть записи. Браузер не завершил файл — он может не открываться. Можно начать новый дубль.'));
-  else if(appleMobile()&&type!=='video/mp4')setError(trUi('Браузер неожиданно вернул WebM вместо MP4. Этот файл можно сохранить для конвертации, но он может не открываться на iPhone/iPad.'));
+  if(!parts.length){enqueueJourney('video_interrupted',String(props.trackId));clearStems();setPhase('idle');if(timedOut||!stopReason.current)report('result','failed',timedOut?'timeout':'empty');setError(timedOut?trUi('Браузер не завершил запись. Начните новый дубль.'):stopReason.current||trUi('Видео не записалось. Попробуйте снова.'));return;}
+  if(type!=='video/mp4'&&type!=='video/webm'){enqueueJourney('video_interrupted',String(props.trackId));clearStems();setPhase('idle');warnRecording('format',trUi('Не удалось определить формат записанного видео.'));return;}
+  if(timedOut)warnRecording('timeout',trUi('Сохранена доступная часть записи. Браузер не завершил файл — он может не открываться. Можно начать новый дубль.'));
+  else if(appleMobile()&&type!=='video/mp4')warnRecording('webm',trUi('Браузер неожиданно вернул WebM вместо MP4. Этот файл можно сохранить для конвертации, но он может не открываться на iPhone/iPad.'));
   try{const file=new File(parts,'AnyMinus-'+Date.now()+(type==='video/mp4'?'.mp4':'.webm'),{type});url.current=URL.createObjectURL(file);setResult({url:url.current,file});finishStems();setPhase('result');
    enqueueJourney(file.size>0&&!timedOut&&!stopReason.current?'video_recorded':'video_interrupted',String(props.trackId));
    if(masterTake.current&&!timedOut){const controller=new AbortController();masterAbort.current=controller;setMasterProgress(0);void masterRecording(file,controller.signal,value=>{if(mounted.current&&masterAbort.current===controller)setMasterProgress(value)},masterTargetTake.current).then(out=>{if(!mounted.current||masterAbort.current!==controller)return;masterAbort.current=null;if(out.file!==file){const next=URL.createObjectURL(out.file);URL.revokeObjectURL(url.current);url.current=next;setResult({url:next,file:out.file})}setMasterStats(out.stats);setMasterMessage(trUi(out.unchanged?'Мастеринг: коррекция не требуется.':'Мастеринг завершён.'));setMasterProgress(null)}).catch(()=>{if(!mounted.current||masterAbort.current!==controller)return;masterAbort.current=null;setMasterProgress(null);problem('master','failed',trUi('Мастеринг недоступен. Сохранена исходная запись.'))})}}
-  catch{enqueueJourney('video_interrupted',String(props.trackId));clearStems();setPhase('idle');setError(trUi('Не удалось создать видеофайл. Начните новый дубль.'));}
+  catch{enqueueJourney('video_interrupted',String(props.trackId));clearStems();setPhase('idle');warnRecording('file',trUi('Не удалось создать видеофайл. Начните новый дубль.'));}
  }
  function finish(reason=''){
   const r=recorder.current;if(!r)return;if(reason&&!stopReason.current)stopReason.current=reason;
@@ -318,7 +320,7 @@ function useVideoKaraokeController(props:Props){
   const refresh=async()=>{const id=++revision;try{const devices=await media.enumerateDevices();if(live&&id===revision)setDualCandidate(devices.filter(d=>d.kind==='videoinput').length>=2);}catch{if(live&&id===revision)setDualCandidate(false);}};
   void refresh();media.addEventListener?.('devicechange',refresh);return()=>{live=false;media.removeEventListener?.('devicechange',refresh);};
  },[cameraActive]);
- useEffect(()=>{if(!pipOn||!(phase==='preview'||phase==='recording'))return;let invalidSince=0;const timer=window.setInterval(()=>{if(changingCamera.current)return;const track=secondaryCamera.current?.getVideoTracks()[0];if(track?.readyState==='live'&&!track.muted){invalidSince=0;return;}if(!invalidSince)invalidSince=performance.now();if(performance.now()-invalidSince>1000){setDualRejected(true);detachSecondary();setError(trUi('Вторая камера отключилась.'));}},300);return()=>clearInterval(timer);},[pipOn,phase]);
+ useEffect(()=>{if(!pipOn||!(phase==='preview'||phase==='recording'))return;let invalidSince=0;const timer=window.setInterval(()=>{if(changingCamera.current)return;const track=secondaryCamera.current?.getVideoTracks()[0];if(track?.readyState==='live'&&!track.muted){invalidSince=0;return;}if(!invalidSince)invalidSince=performance.now();if(performance.now()-invalidSince>1000){setDualRejected(true);detachSecondary();warnRecording('secondary',trUi('Вторая камера отключилась.'));}},300);return()=>clearInterval(timer);},[pipOn,phase]);
  useEffect(()=>{
   if(!showOverlay||!(phase==='preview'||phase==='starting'||phase==='recording'||phase==='finishing')){resetVideoMotion(canvas.current);return;}
   let raf=0,nextFrame=0,nextDisplay=0;const period=1000/profile.current.fps;const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -350,9 +352,9 @@ function useVideoKaraokeController(props:Props){
   }
   raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf);
  },[showOverlay,phase,includeLyrics,lyricsAtTop,wide]);
- useEffect(()=>{const hidden=()=>{if(!document.hidden)return;setSurveyOpen(false);if(recorder.current)finish(trUi('Запись остановлена: приложение свернули.'));else if(camera.current){cancel();setError(trUi('Камера отключена: приложение свернули.'));}};document.addEventListener('visibilitychange',hidden);return()=>document.removeEventListener('visibilitychange',hidden);},[]);
+ useEffect(()=>{const hidden=()=>{if(!document.hidden)return;setSurveyOpen(false);if(recorder.current)interrupt('background',trUi('Запись остановлена: приложение свернули.'));else if(camera.current){cancel();warnRecording('previewHidden',trUi('Камера отключена: приложение свернули.'));}};document.addEventListener('visibilitychange',hidden);return()=>document.removeEventListener('visibilitychange',hidden);},[]);
  async function enable(){
-  setError('');setMicProcessingWarning(false);setBleedWarning('');setSyncOpen(false);setDiagnostics(null);setAppliedDelay(0);clearResult();if(!supported){setError(trUi('Ваш телефон или браузер не поддерживает видеокараоке. Откройте AnyMinus в актуальном Chrome или Safari.'));return;}
+  setError('');setMicProcessingWarning(false);setBleedWarning('');setSyncOpen(false);setDiagnostics(null);setAppliedDelay(0);clearResult();if(!supported){warnRecording('browser',trUi('Ваш телефон или браузер не поддерживает видеокараоке. Откройте AnyMinus в актуальном Chrome или Safari.'));return;}
   beforeCaptureRoute.current=props.audio.current?.recordingPlaybackSnapshot()??null;const id=++generation.current;setLatencyState('idle');setPrimaryFacing('user');setPhase('permission');props.onMode(true);
   try{await props.onPrepare();if(!mounted.current||generation.current!==id)return;playbackSession(hifi==='auto'||hifi==='reset'||hifi==='music'?'auto':'play-and-record');
    let stream:MediaStream;const requested=requestedProfile();
@@ -369,8 +371,8 @@ function useVideoKaraokeController(props:Props){
    if(!mounted.current||generation.current!==id||camera.current!==stream)return;
    setMicProcessingWarning(processing);enqueueJourney('video_open',String(props.trackId));setPhase('preview');
   }catch(e){if(!mounted.current||generation.current!==id)return;cancel();const name=e instanceof Error?e.name:'';
-   if(name==='NotSupportedError'||name==='NotFoundError'){setUnsupported(true);setError(trUi('Ваш телефон или браузер не поддерживает видеокараоке: камера или микрофон недоступны.'));}
-   else if(name==='NotAllowedError'||name==='SecurityError')setError(trUi('Разрешите доступ к камере и микрофону.'));else if(name==='NotReadableError'||name==='AbortError')setError(trUi('Камера или микрофон заняты либо недоступны. Закройте другие приложения и повторите.'));else setError(trUi('Не удалось включить камеру или микрофон. Попробуйте открыть сайт в Chrome или Safari.'));}
+   if(name==='NotSupportedError'||name==='NotFoundError'){setUnsupported(true);warnRecording('missing',trUi('Ваш телефон или браузер не поддерживает видеокараоке: камера или микрофон недоступны.'));}
+   else if(name==='NotAllowedError'||name==='SecurityError')warnRecording('denied',trUi('Разрешите доступ к камере и микрофону.'));else if(name==='NotReadableError'||name==='AbortError')warnRecording('busy',trUi('Камера или микрофон заняты либо недоступны. Закройте другие приложения и повторите.'));else warnRecording('open',trUi('Не удалось включить камеру или микрофон. Попробуйте открыть сайт в Chrome или Safari.'));}
  }
  async function start(){
   if(changingCamera.current||account.status==='loading'||props.disabled||!camera.current||!props.audio.current||recorder.current||starting.current)return;starting.current=true;masterTake.current=mastering;masterTargetTake.current=masterTarget;const id=generation.current;const source=camera.current;recordLyrics.current=includeLyrics&&canIncludeLyrics;setError('');setPhase('starting');chunks.current=[];bytes.current=0;stopReason.current='';
@@ -404,18 +406,18 @@ function useVideoKaraokeController(props:Props){
     if(!mounted.current||generation.current!==id||camera.current!==source)return;
     try{fixedCanvas.current={width:cv.width,height:cv.height};canvasStream.current=cv.captureStream(profile.current.fps);videoTracks=canvasStream.current.getVideoTracks();if(!videoTracks.some(t=>t.readyState==='live'))throw Error('Canvas track unavailable');drawKaraokeFrame(cv,vid,visibleLyrics(latest.current,false),props.audio.current?.position??0,{title:latest.current.title,artist:latest.current.artist},undefined,latest.current.seekRevision.current,performance.now(),false,props.audio.current?.speed??1,primaryMask(),undefined,cameraLayout());}
     catch{releaseCanvas();throw Error(trUi('Не удалось создать видеопоток с оформлением. Повторите запись.'));}
-    for(const track of videoTracks)track.addEventListener('ended',()=>{if(mounted.current&&recorder.current?.state==='recording')finish(trUi('Видеопоток с текстом прерван.'));},{once:true});
+    for(const track of videoTracks)track.addEventListener('ended',()=>{if(mounted.current&&recorder.current?.state==='recording')interrupt('overlay',trUi('Видеопоток с текстом прерван.'));},{once:true});
    }
    const stream=new MediaStream([...videoTracks,...prepared.stream.getAudioTracks()]);
-   let r:MediaRecorder;try{r=startRecorder(stream,true,profile.current,desktopRecording(props.telegramMode));}catch(e){if(apple){cancel();setUnsupported(true);setError(trUi('На этом iPhone/iPad не удалось запустить запись MP4. Видеокараоке недоступно в текущем браузере.'));return;}throw e;}recordingStartedAt.current=performance.now();recorder.current=r;
+   let r:MediaRecorder;try{r=startRecorder(stream,true,profile.current,desktopRecording(props.telegramMode));}catch(e){if(apple){cancel();setUnsupported(true);warnRecording('mp4',trUi('На этом iPhone/iPad не удалось запустить запись MP4. Видеокараоке недоступно в текущем браузере.'));return;}throw e;}recordingStartedAt.current=performance.now();recorder.current=r;
    noteTake('recorder-start',{mimeType:r.mimeType,audioBitsPerSecond:r.audioBitsPerSecond,videoBitsPerSecond:r.videoBitsPerSecond,canvasSize:fixedCanvas.current??null,captureProfile:{...profile.current},snapshot:recordingSnapshot()});
    const {title,artist,album,releaseYear}=latest.current;
    try{stemTake.current=startStemCapture(prepared.musicStream,prepared.voiceStream,apple,{title,artist,album,releaseYear});noteTake('stem-recorders',stemTake.current.metadata.map(item=>item?{kind:item.kind,mimeType:item.mimeType,audioBitsPerSecond:item.audioBitsPerSecond,offsetFromVideoStartMs:Math.round(item.startedAt-(recordingStartedAt.current??item.startedAt))}:null))}catch{noteTake('stem-recorders',null)/* Video remains available even if audio-only encoding fails. */}
-   r.ondataavailable=e=>{if(recorder.current===r&&e.data.size){chunks.current.push(e.data);bytes.current+=e.data.size;if(bytes.current>=180*1024*1024&&r.state==='recording')finish(trUi('Достигнут предел размера записи.'));}};
-   r.onerror=e=>{const detail=(e as Event&{error?:DOMException}).error;stopReason.current=trUi('Ошибка записи видео')+(detail?': '+detail.name+' — '+detail.message:'.');finish(stopReason.current);};
+   r.ondataavailable=e=>{if(recorder.current===r&&e.data.size){chunks.current.push(e.data);bytes.current+=e.data.size;if(bytes.current>=180*1024*1024&&r.state==='recording')interrupt('limit',trUi('Достигнут предел размера записи.'));}};
+   r.onerror=e=>{const detail=(e as Event&{error?:DOMException}).error;report('result','failed','recorder',detail?.name);stopReason.current=trUi('Ошибка записи видео')+(detail?': '+detail.name+' — '+detail.message:'.');finish(stopReason.current);};
    r.onstop=()=>complete(r);
-   const ok=await props.onStart();if(!mounted.current||recorder.current!==r||finalizing.current)return;if(!ok||r.state!=='recording'){finish(trUi('Не удалось запустить музыку. Начните новый дубль.'));return;}noteTake('playback-start-confirmed',recordingSnapshot());if(vocalMonitor)applyVocalMonitor(true,vocalMonitorVolume);setPhase('recording');enqueueJourney('video_started',String(props.trackId));
-   }catch(e){if(!mounted.current||generation.current!==id)return;const r=recorder.current;if(r){finish(trUi('Не удалось начать запись.'));return;}takeReport.current=null;recorder.current=null;releaseCanvas();mix.current?.close();mix.current=null;recordDelay.current=0;clockHistory.current=[];recordLyrics.current=false;setVocalMonitor(false);setPhase('preview');setError(e instanceof Error?e.name+': '+e.message:trUi('Не удалось начать запись. Повторите попытку.'));}finally{if(generation.current===id)starting.current=false;}
+   const ok=await props.onStart();if(!mounted.current||recorder.current!==r||finalizing.current)return;if(!ok||r.state!=='recording'){interrupt('music',trUi('Не удалось запустить музыку. Начните новый дубль.'));return;}noteTake('playback-start-confirmed',recordingSnapshot());if(vocalMonitor)applyVocalMonitor(true,vocalMonitorVolume);setPhase('recording');enqueueJourney('video_started',String(props.trackId));
+   }catch(e){if(!mounted.current||generation.current!==id)return;const r=recorder.current;if(r){interrupt('start',trUi('Не удалось начать запись.'));return;}takeReport.current=null;recorder.current=null;releaseCanvas();mix.current?.close();mix.current=null;recordDelay.current=0;clockHistory.current=[];recordLyrics.current=false;setVocalMonitor(false);setPhase('preview');warnRecording('start',e instanceof Error?e.name+': '+e.message:trUi('Не удалось начать запись. Повторите попытку.'));}finally{if(generation.current===id)starting.current=false;}
  }
  function restoreAfterFileSheet(){
   // Discard the OS media decoder's playback state, but retain source URLs for
