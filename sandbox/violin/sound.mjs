@@ -40,6 +40,8 @@ export function createSound(ctx) {
   const waves = new Map(), active = new Map(), strokes = new Map(), samples = new Map();
   const profiles=new Map();
   let brilliance=.58,matched=false,recital=false,concertHall;
+  const mixes = new Map([['hybrid',[.78,.40]],['mix22',[.78,.22]],['mix38',[.62,.38]]]);
+  let mixVoice;
   let modern=false, physical = false, legacy = false, studio = true, mic = spaces.hall, volume = .9, vibrato = true;
   const hasSamples = () => samples.size === roots.length;
   let ready;
@@ -301,11 +303,12 @@ export function createSound(ctx) {
   // the piano level and the earlier comparison presets.
   const roomSend = x => x*(1.15+.34*x);
   function setTone(mode) {
+    mixVoice = mixes.get(mode);
     recital = mode === 'hall';
-    matched = recital || mode === 'concert' || mode === 'bow' || mode === 'bow10';
+    matched = !!mixVoice || recital || mode === 'concert' || mode === 'bow' || mode === 'bow10';
     legacy = mode === 'legacy';
     modern = mode === 'bow10';
-    physical = modern || mode === 'bow';
+    physical = !!mixVoice || modern || mode === 'bow';
     studio = !physical && mode !== 'model';
     for (const stroke of strokes.values()) stroke.expression(true);
   }
@@ -434,9 +437,9 @@ export function createSound(ctx) {
       // missing samples and the high register, rather than speeding up the bow.
       // The lowest G sample has almost no fundamental. Pitch down the
       // neighbouring A3 by at most two semitones for a fuller low register.
-      const [root, correction] = recital && midi<=56 ? roots[1] : roots.reduce((best, item) =>
+      const [root, correction] = (recital || mixVoice) && midi<=56 ? roots[1] : roots.reduce((best, item) =>
         Math.abs(item[0] - midi) < Math.abs(best[0] - midi) ? item : best);
-      const recording = !physical && Math.abs(midi - root) <= 4 && samples.get(root);
+      const recording = (!physical || (mixVoice && hasSamples() && midi<=80)) && Math.abs(midi - root) <= 4 && samples.get(root);
       const arco = recording ? gain(0) : null;
       if (arco) {
         const sample = ctx.createBufferSource();
@@ -445,7 +448,7 @@ export function createSound(ctx) {
         sample.loopStart = 1.4;
         sample.loopEnd = 3.4;
         sample.playbackRate.value = 2 ** ((midi - root - correction / 100) / 12);
-        if(recital){
+        if(recital || mixVoice){
           shape(sample,hallBands(root,midi,hz),arco);
         }else if(matched&&recording.getChannelData){
           if(!profiles.has(root)){
@@ -455,7 +458,11 @@ export function createSound(ctx) {
           }
           shape(sample,contours(profiles.get(root),target,hz),arco);
         }else sample.connect(arco);
-        arco.connect(blend);
+        if(mixVoice){
+          // Soften only the recorded layer. Web Audio lowpass Q is in dB.
+          arco.connect(gain(.38)).connect(blend);
+          arco.connect(filter('lowpass',3400,-3.01)).connect(gain(.62)).connect(blend);
+        }else arco.connect(blend);
         // Short strokes catch the attack slightly later, especially the
         // slower G4 sample. The original player's vibrato is already present.
         const lead = (1 - sustain) * (root === 67 ? .062 : .018);
@@ -463,7 +470,7 @@ export function createSound(ctx) {
         const alternate = matched && offset<.005 && duration<.36 && variation>.15;
         const entry=alternate ? .15+.31*variation : lead+(natural ? .014*(1+variation) : 0);
         let pos=entry;
-        if(recital){
+        if(recital || mixVoice){
           // Change fingers without reattacking the string on each step.
           const prev=session.lastStroke;
           const linked=prev && t-prev.end>=-.008 && t-prev.end<.05 &&
@@ -483,17 +490,17 @@ export function createSound(ctx) {
       }
       const expression = live => {
         const manual = openMidi != null, finger = !manual || vibrato;
-        const useSample = studio && arco && finger;
+        const useSample = (studio || mixVoice) && arco && finger;
         const set = (node, value) => {
           if (live) node.gain.setTargetAtTime(value, ctx.currentTime, .012);
           else node.gain.value = value;
         };
         // Mono arco files have 0.14 RMS, the normalized model about 0.707.
-        // Only the comparison preset mixes the oscillator with the recording.
-        set(model, useSample ? (legacy ? .245 : 0) : 1);
+        // Keep independent layer gains. Missing recordings leave v9 at unity.
+        set(model, useSample ? (mixVoice ? mixVoice[0] : legacy ? .245 : 0) : 1);
         if (arco) {
-          const level = recital ? 4.55*hallTrim(midi) : legacy ? 4.87 : 4.55;
-          set(arco, useSample ? level : 0);
+          const level = (recital || mixVoice) ? 4.55*hallTrim(midi) : legacy ? 4.87 : 4.55;
+          set(arco, useSample ? level * (mixVoice?.[1] ?? 1) : 0);
         }
         set(vibratoDepth, finger ? 1 : 0);
       };
