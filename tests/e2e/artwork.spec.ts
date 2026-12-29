@@ -92,7 +92,9 @@ for(const templateId of ['tablet','liquid'])test('Tablet artist portrait fits wi
 });
 
 test('karaoke cover toggles proportional blurred full-player background without changing mixer or audio',async({page})=>{
- const api=await mockApi(page);await page.setViewportSize({width:390,height:664});await page.goto('/');
+ const api=await mockApi(page);
+ await page.route('**/v1/screen-rotation',route=>route.fulfill({json:{enabled:false},headers:{'access-control-allow-origin':'*'}}));
+ await page.setViewportSize({width:390,height:664});await page.goto('/');
  await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Пауза',exact:true}).click();
  const cover=page.getByRole('button',{name:'Фон из обложки',exact:true}),background=page.locator('.karaoke-cover-background'),screen=page.locator('.karaoke-screen');

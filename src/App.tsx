@@ -278,7 +278,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  function chooseInterfaceTemplate(id:InterfaceTemplate['id']){if(!canViewArchitecture)return;const template=resolveInterfaceTemplate(id);setInterfacePreference(template);saveInterfaceTemplate(template.id);setTemplatePickerOpen(false)}
  function editProfile(){setProfileEdit(true)}
  useTelegramChrome(telegram.mode,theme);
- const landscapeBlocked=usePortraitOnly(telegram.mode);
+ const landscapeBlocked=usePortraitOnly(telegram.mode,origin);
  const [uiTextScale,setUiTextScale]=useProfileStored<number>('ui-text-scale',100,v=>[100,125,150,200].includes(v)?v:100);
  const [brightPlayerBackground,setBrightPlayerBackground]=useStored('bright-player-background',true);
  const [radioEnabled,setRadioEnabled]=useState(()=>guestProfileStorage.getItem('anyminus:karaoke-autoplay-v1')==='true');

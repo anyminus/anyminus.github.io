@@ -14,13 +14,35 @@ function phoneDevice(mode:'checking'|'mini'|'browser',platform:string){
  return applePhone||/Android/i.test(ua)||mode==='mini'&&phonePlatforms.includes(platform);
 }
 
-export function usePortraitOnly(mode:'checking'|'mini'|'browser'){
+export function usePortraitOnly(mode:'checking'|'mini'|'browser',origin:string){
  const [blocked,setBlocked]=useState(false);
+ const [portraitOnly,setPortraitOnly]=useState(false);
  useEffect(()=>{
-  if(mode==='checking')return;
+  let pending:AbortController|undefined;
+  async function refresh(){
+   if(document.hidden||pending)return;
+   const controller=new AbortController();
+   pending=controller;
+   const timeout=setTimeout(()=>controller.abort(),5000);
+   try{
+    const response=await fetch(origin+'/v1/screen-rotation',{signal:controller.signal,credentials:'omit',cache:'no-store'});
+    if(!response.ok)return;
+    const value=await response.json();
+    if(!controller.signal.aborted&&typeof value?.enabled==='boolean')setPortraitOnly(!value.enabled);
+   }catch{/* Keep the last confirmed policy. */}
+   finally{clearTimeout(timeout);pending=undefined}
+  }
+  void refresh();
+  document.addEventListener('visibilitychange',refresh);
+  window.addEventListener('anyminus:telegram-resume',refresh);
+  return()=>{pending?.abort();document.removeEventListener('visibilitychange',refresh);window.removeEventListener('anyminus:telegram-resume',refresh)};
+ },[origin]);
+ useEffect(()=>{
+  if(mode==='checking'||!portraitOnly)return;
   const tg=()=> (window as TelegramWindow).Telegram;
   const orientation=screen.orientation as Orientation|undefined;
   let app:TelegramOrientation|undefined,platform='',issuedFor:TelegramOrientation|undefined,releasedFor:TelegramOrientation|undefined;
+  let disposed=false,webLocked=false;
   let lastAttempt=-Infinity,previousSideways:boolean|undefined,previousFullscreen:boolean|undefined,webLockPending=false;
   function landscape(){const type=orientation?.type;if(type)return type.startsWith('landscape');const angle=(window as Window&{orientation?:number}).orientation;return typeof angle==='number'?Math.abs(angle)===90:screen.width>screen.height}
   function detach(){try{app?.offEvent?.('fullscreenChanged',onFullscreen)}catch{}try{app?.offEvent?.('viewportChanged',onGeometry)}catch{}}
@@ -68,14 +90,14 @@ export function usePortraitOnly(mode:'checking'|'mini'|'browser'){
   function onResume(){sync(true)}
   function attemptBrowserLock(){
    if(mode==='mini'||!phoneDevice(mode,platform)||!orientation?.lock||webLockPending||landscape())return;
-   webLockPending=true;try{void orientation.lock('portrait').catch(()=>{}).finally(()=>{webLockPending=false})}catch{webLockPending=false}
+   webLockPending=true;try{void orientation.lock('portrait').then(()=>{if(disposed)orientation.unlock();else webLocked=true}).catch(()=>{}).finally(()=>{webLockPending=false})}catch{webLockPending=false}
   }
   sync(true);attemptBrowserLock();
   window.addEventListener('orientationchange',onGeometry);window.addEventListener('resize',onGeometry);orientation?.addEventListener?.('change',onGeometry);
   document.addEventListener('visibilitychange',onResume);window.addEventListener('anyminus:telegram-resume',onResume);
   document.addEventListener('pointerdown',attemptBrowserLock,{passive:true});
-  return()=>{window.removeEventListener('orientationchange',onGeometry);window.removeEventListener('resize',onGeometry);orientation?.removeEventListener?.('change',onGeometry);document.removeEventListener('visibilitychange',onResume);window.removeEventListener('anyminus:telegram-resume',onResume);document.removeEventListener('pointerdown',attemptBrowserLock);detach();releaseOwned();setBlocked(false)};
- },[mode]);
- return blocked;
+  return()=>{disposed=true;if(webLocked)try{orientation?.unlock()}catch{}window.removeEventListener('orientationchange',onGeometry);window.removeEventListener('resize',onGeometry);orientation?.removeEventListener?.('change',onGeometry);document.removeEventListener('visibilitychange',onResume);window.removeEventListener('anyminus:telegram-resume',onResume);document.removeEventListener('pointerdown',attemptBrowserLock);detach();releaseOwned();setBlocked(false)};
+ },[mode,portraitOnly]);
+ return portraitOnly&&blocked;
 }
 export function PortraitNotice(){return resolveInterfaceView(useInterfaceTemplateId(),portraitNoticeViews)();}

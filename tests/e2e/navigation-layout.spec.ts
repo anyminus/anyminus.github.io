@@ -85,6 +85,7 @@ test('lyrics notifications open a separate profile subroute with count and remov
 
 test('portrait-only mobile guard blocks landscape interaction and restores portrait navigation',async({page})=>{
  await mockApi(page);
+ await page.route('**/v1/screen-rotation',route=>route.fulfill({json:{enabled:false},headers:{'access-control-allow-origin':'*'}}));
  // Explicit orientation events make this independent of Chromium's emulated
  // screen resize timing. Exercise the actual mobile guard, not a CSS bypass.
  await page.addInitScript(()=>{
@@ -158,6 +159,7 @@ test.describe('native portrait orientation policy',()=>{
  ]){
   test(scenario.name,async({page})=>{
    await mockApi(page);
+ await page.route('**/v1/screen-rotation',route=>route.fulfill({json:{enabled:false},headers:{'access-control-allow-origin':'*'}}));
    await page.addInitScript(s=>{
     Object.defineProperty(navigator,'userAgent',{configurable:true,value:s.ua});
     Object.defineProperty(navigator,'platform',{configurable:true,value:s.ua==='iPad'?'iPad':s.ua==='Macintosh'?'MacIntel':'Linux'});
