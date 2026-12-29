@@ -38,3 +38,12 @@ export function reviewDecision(detail,action,reason=''){
  if(!detail||!isReviewId(detail.id)||detail.id.startsWith('pilot-')||!Number.isSafeInteger(detail.version)||detail.version<0||cleaned.length>2000||(action==='publish'?!detail.canPublish:action==='rework'?(!detail.canRework||!cleaned):true))throw Error('invalid review decision');
  return {id:detail.id,version:detail.version,action,...(action==='rework'?{reason:cleaned}:{})};
 }
+
+export function preparationLabel(track,inReview){
+ switch(track.karaokeUnavailableReason){
+  case 'lyrics_quality_review':return 'Ожидает проверки';
+  case 'lyrics_quality_blocked':return 'Создание недоступно';
+  case 'lyrics_generation_pending':return 'Синхронизация текста';
+  default:return !track.ready&&inReview?'Ожидает проверки':null;
+ }
+}
