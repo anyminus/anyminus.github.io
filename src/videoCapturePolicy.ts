@@ -1,9 +1,13 @@
 export const VIDEO_CAPTURE_RATIO=9/16;
-// Requested camera dimensions remain landscape-friendly; the output is a
-// separate portrait composition at the same established encoder budget.
+// Rotate the same encoder budget without stretching the camera.
 export function portraitCaptureSize(profile:{width:number;height:number}){
  const units=Math.max(2,Math.floor(Math.min(profile.width/16,profile.height/9)/2)*2);
  return {width:9*units,height:16*units};
+}
+
+export function captureSize(profile:{width:number;height:number},wide:boolean){
+ const size=portraitCaptureSize(profile);
+ return wide?{width:size.height,height:size.width}:size;
 }
 
 /** Stable toolbar position for the upper teleprompter. All dimensions are CSS pixels. */
