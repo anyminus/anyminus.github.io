@@ -99,7 +99,7 @@ export function useSessionAnalytics(token:string|null|undefined){
 
 // Optional consented journey, sent in order with the captured verified token.
 // The server owns consent; no device identifier or raw query is transmitted.
-type JourneyKind='favorite_add'|'favorite_remove'|'list_favorite_add'|'list_favorite_remove'|'video_save_request'|'video_saved'|'video_save_handoff'|'video_download_accepted'|'video_download_cancel'|'video_download_unknown'|'video_download_error'|'video_telegram_request'|'video_telegram_sent'|'video_telegram_cancel'|'video_telegram_unknown'|'video_telegram_error'|'video_started'|'video_recorded'|'video_interrupted'|'video_create_click'|'mixer_open'|'artist_open'|'song_open'|'collection_open'|'playlist_open'|'search_open'|'favorites_open'|'profile_open'|'home_open'|'settings_open'|'player_open'|'video_open'|'recordings_open'|'share_open'|'track_selected'|'generation_requested'|'generation_accepted'|'generation_ready'|'generation_error'|'playback_error'|'share_copy'|'share_reported';
+type JourneyKind='video_recovery_recorded'|'video_recovery_interrupted'|'video_recovery_failed'|'video_recovery_cancelled'|'video_recovery_started'|'video_recovery_ready'|'favorite_add'|'favorite_remove'|'list_favorite_add'|'list_favorite_remove'|'video_save_request'|'video_saved'|'video_save_handoff'|'video_download_accepted'|'video_download_cancel'|'video_download_unknown'|'video_download_error'|'video_telegram_request'|'video_telegram_sent'|'video_telegram_cancel'|'video_telegram_unknown'|'video_telegram_error'|'video_started'|'video_recorded'|'video_interrupted'|'video_create_click'|'mixer_open'|'artist_open'|'song_open'|'collection_open'|'playlist_open'|'search_open'|'favorites_open'|'profile_open'|'home_open'|'settings_open'|'player_open'|'video_open'|'recordings_open'|'share_open'|'track_selected'|'generation_requested'|'generation_accepted'|'generation_ready'|'generation_error'|'playback_error'|'share_copy'|'share_reported';
 type ListAction='list_favorite_add'|'list_favorite_remove'|'collection_open'|'playlist_open';
 type JourneyEvent={eventId:string;kind:ListAction;listId:string}|{eventId:string;kind:'track_selected'|'song_open';trackId:string;origin:string}|{eventId:string;kind:'ui_click';screen:string;control:string}|{eventId:string;kind:JourneyKind;trackId:string|null}|{eventId:string;kind:'context';device:'mobile'|'desktop'|'unknown';language:string};
 const journeyPending:{event:JourneyEvent;token:string}[]=[];
@@ -125,13 +125,13 @@ async function flushJourney(){
 function queueJourney(event:JourneyEvent){
  if(typeof window==='undefined'||!productionAnalytics()||journeyPending.length>=100)return;
  const token=tokenProvider();if(!token||journeyAllowed!==token)return;
- journeyPending.push({event,token});if(event.kind==='video_recorded')void flushJourney();else scheduleJourney();
+ journeyPending.push({event,token});if(event.kind==='video_recorded'||event.kind.startsWith('video_recovery_'))void flushJourney();else scheduleJourney();
 }
 export function enqueueJourney(kind:JourneyKind,trackId:string|null=null){
  countAction(kind);
  const numeric=trackId&&/^\d{1,20}$/.test(trackId)?trackId:null;
  // The consented server contract requires a numeric track for these actions.
- if(kind==='list_favorite_add'||kind==='list_favorite_remove'||(!numeric&&(/^(?:favorite_|video_(?:save|download|telegram|recorded|started|interrupted))/.test(kind))))return;
+ if(kind==='list_favorite_add'||kind==='list_favorite_remove'||(!numeric&&(/^(?:favorite_|video_(?:recovery_|save|download|telegram|recorded|started|interrupted))/.test(kind))))return;
  try{queueJourney({eventId:crypto.randomUUID(),kind,trackId:numeric})}catch{/* optional */}
 }
 export function listAction(kind:ListAction,id:string){
