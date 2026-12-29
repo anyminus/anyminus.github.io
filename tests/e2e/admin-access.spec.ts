@@ -55,14 +55,12 @@ for(const admin of [false,true]){
    expect(req.headers().authorization).toBe('Bearer test-telegram-only');checks++;
    await route.fulfill({json:{admin},headers});
   });
-  // Preserve a verified administrator's explicit preference only.
-  await page.addInitScript(()=>{if(!localStorage.getItem('anyminus:interface-template-v1'))localStorage.setItem('anyminus:interface-template-v1','default')});
   await page.goto('/#/profile');
   await expect.poll(()=>checks).toBeGreaterThan(0);
   const link=page.getByText('Архитектура проекта',{exact:true});
   const panel=page.getByRole('link',{name:panelName,exact:true});
   const picker=page.getByRole('button',{name:'Шаблоны интерфейса',exact:true});
-  await expect(page.locator('.app')).toHaveAttribute('data-interface-template',admin?'default':'tablet');
+  await expect(page.locator('.app')).toHaveAttribute('data-interface-template','tablet');
   if(admin){
    await expect(link).toBeVisible();await expect(picker).toBeVisible();
    await expect(panel).toBeVisible();
@@ -70,16 +68,20 @@ for(const admin of [false,true]){
    await expect(panel).toHaveAttribute('target','_blank');
    await expect(panel).toHaveAttribute('rel','noopener noreferrer');
    expect(await panel.evaluate(el=>el.nextElementSibling?.textContent?.trim())).toBe('Архитектура проекта');
-   await expect(picker).toHaveAttribute('aria-description','default');
+   await expect(picker).toHaveAttribute('aria-description','tablet');
    await picker.click();
    const dialog=page.getByRole('dialog',{name:'Шаблоны интерфейса',exact:true});
    const baseline=dialog.getByRole('button',{name:'default',exact:true});
    await expect(dialog).toBeVisible();
    await expect(dialog.locator('button[aria-pressed]')).toHaveCount(3);
-   await expect(baseline).toHaveAttribute('aria-pressed','true');
+   await expect(baseline).toHaveAttribute('aria-pressed','false');
    const tablet=dialog.getByRole('button',{name:'Tablet',exact:true});
    const root=await page.locator('.app').elementHandle();
    if(!root)throw Error('Missing host');
+   await expect(tablet).toHaveAttribute('aria-pressed','true');
+   await baseline.click();
+   await expect(page.locator('.app')).toHaveAttribute('data-interface-template','default');
+   await picker.click();
    await expect(tablet).toHaveAttribute('aria-pressed','false');
    await tablet.click();
    await expect(dialog).toHaveCount(0);
