@@ -1,6 +1,6 @@
 import {useSongReadiness} from './useSongReadiness';
 import {reportIncident} from "./recordingIncident.mjs";
-import {needsListLookup,incrementalLyrics,subscribeLyrics,allowRequestedExternal,type RequestResult} from "./listLyrics";
+import {freshResult,needsListLookup,incrementalLyrics,subscribeLyrics,allowRequestedExternal,type RequestResult} from "./listLyrics";
 import {ReviewTracks,useReviewTracks} from './reviewTracks';
 import {playlistCatalogTrack,usePublishedPlaylistTracks,type PlaylistCatalogTrack} from './usePublishedPlaylistTracks';
 import {useCollectionOpen} from './useCollectionOpen';
@@ -407,10 +407,11 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
   if(route.page==='artist'&&typeof WebSocket==='undefined')collectionHints.current?.add(artistPopular.items);
   if(listMetadataKey)collectionHints.current?.add(listMetadataKey.split(',').map(id=>cache[id]).filter((t):t is LiveTrack=>!!t&&!t.metadataUnavailable));
  },[route.page,route.id,artistPopular.items,listMetadataKey,cache]);
+ const settledPlaylistIds=new Set(collectionRows.filter(t=>freshResult(t.playlistResult)).map(t=>t.providerTrackId));
  const lyricIds=[...new Set(listRows.filter(t=>{
   const saved=cache[t.providerTrackId];
   const format=t.providerLyricsFormat??saved?.providerLyricsFormat;
-  if(!needsListLookup(requestResults[t.providerTrackId],requestsOpen))return false;
+  if((!requestsOpen&&settledPlaylistIds.has(t.providerTrackId))||!needsListLookup(requestResults[t.providerTrackId],requestsOpen))return false;
   const needsCheck=format==='NONE'||(route.page==='artist'&&!format);
   return isTrackId(t.providerTrackId)&&t.playbackBlockedReason!=='non_music'&&saved?.playbackBlockedReason!=='non_music'&&(requestsOpen||(!t.pairOperationId&&!saved?.pairOperationId&&needsCheck));
  }).map(t=>t.providerTrackId))].join(',');
@@ -423,7 +424,8 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
   setDelayedLyrics(new Set<string>());
   setRetryingLyrics(new Set<string>());
   // Keep confirmed results across list navigation. Refresh on explicit inbox visits.
-  if(requestsOpen)setRequestResults({});
+  if(requestsOpen){setRequestResults({});setConfirmedMissing(new Set<string>())}
+  else setRequestResults(old=>Object.values(old).some(r=>!freshResult(r))?Object.fromEntries(Object.entries(old).filter(([,r])=>freshResult(r))):old);
   if(typeof WebSocket==='undefined')return;
   const group=incrementalLyrics(batch=>subscribeLyrics(batch,origin,async(ids,signal)=>{
    const token=telegram.getToken()??(await api.auth(signal)).accessToken;
@@ -431,7 +433,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
   },(id,state,eligible)=>{
    const row=lyricsRowsRef.current.find(t=>t.providerTrackId===id);
    if(!row)return;
-   setRequestResults(old=>({...old,[id]:{state,eligible}}));
+   setRequestResults(old=>({...old,[id]:{state,eligible,checkedAt:Date.now()}}));
    setConfirmedMissing(old=>{
     if(old.has(id)===(state==='not_found'))return old;
     const next=new Set(old);

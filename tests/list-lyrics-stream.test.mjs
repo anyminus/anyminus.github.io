@@ -53,3 +53,27 @@ test('navigation reuses confirmed results while the request inbox can refresh',(
  }
  assert.equal(needsListLookup(undefined,false),true);
 });
+
+import {playlistResult,freshResult} from '../src/listLyrics.ts';
+test('exact playlist result skips lookup, keeps admission separate and expires',()=>{
+ const row={providerTrackId:'51789478',providerLyricsFormat:'NONE',externalLyricsTextFound:true,externalLyricsEligible:true};
+ assert.equal(playlistResult(row,'560468'),undefined);
+ assert.equal(playlistResult({...row,externalLyricsTextFound:undefined},row.providerTrackId),undefined);
+ const result=playlistResult(row,row.providerTrackId);
+ assert.equal(needsListLookup(result,false),false);
+ assert.equal(requestLyricsFields(result).externalLyricsEligible,true);
+ assert.equal(playlistResult({...row,externalLyricsTextFound:false},row.providerTrackId).eligible,false);
+ assert.equal(freshResult({...result,checkedAt:Date.now()-300001}),undefined);
+});
+test('pongs cannot indefinitely stall unresolved rows',async t=>{
+ t.mock.timers.enable({apis:['Date','setTimeout','setInterval']});
+ const original=globalThis.WebSocket,tickets=[];let ws;
+ globalThis.WebSocket=class{readyState=1;constructor(){ws=this}send(){this.onmessage({data:'pong'})}close(){this.onclose?.()}};
+ const stop=subscribeLyrics(['5','6'],'https://example.test',async ids=>{tickets.push(ids);return 'ticket'},()=>{});
+ try{
+  t.mock.timers.tick(1);await Promise.resolve();
+  ws.onmessage({data:JSON.stringify({type:'lyrics.status',trackId:'5',state:'TEXT'})});
+  for(let i=0;i<17;i++){t.mock.timers.tick(10000);await Promise.resolve()}
+  assert.deepEqual(tickets,[['5','6'],['6'],['6']]);
+ }finally{stop();globalThis.WebSocket=original}
+});
