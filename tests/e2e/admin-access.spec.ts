@@ -42,7 +42,7 @@ for(const storedTemplate of ['tablet','liquid'])test('architecture profile link 
  await expect(page.getByText('Архитектура проекта',{exact:true})).toHaveCount(0);
  await expect(page.getByRole('link',{name:panelName,exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Шаблоны интерфейса',exact:true})).toHaveCount(0);
- await expect(page.locator('.app')).toHaveAttribute('data-interface-template','default');
+ await expect(page.locator('.app')).toHaveAttribute('data-interface-template','tablet');
 });
 for(const admin of [false,true]){
  test('architecture profile link follows server admin permission: '+admin,async({page})=>{
@@ -55,12 +55,14 @@ for(const admin of [false,true]){
    expect(req.headers().authorization).toBe('Bearer test-telegram-only');checks++;
    await route.fulfill({json:{admin},headers});
   });
+  // Preserve a verified administrator's explicit preference only.
+  await page.addInitScript(()=>{if(!localStorage.getItem('anyminus:interface-template-v1'))localStorage.setItem('anyminus:interface-template-v1','default')});
   await page.goto('/#/profile');
   await expect.poll(()=>checks).toBeGreaterThan(0);
   const link=page.getByText('Архитектура проекта',{exact:true});
   const panel=page.getByRole('link',{name:panelName,exact:true});
   const picker=page.getByRole('button',{name:'Шаблоны интерфейса',exact:true});
-  await expect(page.locator('.app')).toHaveAttribute('data-interface-template','default');
+  await expect(page.locator('.app')).toHaveAttribute('data-interface-template',admin?'default':'tablet');
   if(admin){
    await expect(link).toBeVisible();await expect(picker).toBeVisible();
    await expect(panel).toBeVisible();
@@ -145,13 +147,13 @@ for(const storedTemplate of ['tablet','liquid'])test('template picker fails clos
  await expect(page.getByRole('heading',{name:'Профиль',exact:true})).toBeVisible();
  await expect(page.getByRole('link',{name:panelName,exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Шаблоны интерфейса',exact:true})).toHaveCount(0);
- await expect(page.locator('.app')).toHaveAttribute('data-interface-template','default');
+ await expect(page.locator('.app')).toHaveAttribute('data-interface-template','tablet');
 });
 
-test('default template keeps the same mounted host and styles across ordinary routes',async({page})=>{
+test('tablet template keeps the same mounted host and styles across ordinary routes',async({page})=>{
  await mockApi(page,'guest');
  await page.goto('/#/home');
- const host=page.locator('.app[data-interface-template="default"]');
+ const host=page.locator('.app[data-interface-template="tablet"]');
  await expect(host).toHaveCount(1);
  await expect(host).toHaveAttribute('data-am-host','true');
  await expect(host.locator('[data-am-surface="content"]')).toHaveCount(1);
