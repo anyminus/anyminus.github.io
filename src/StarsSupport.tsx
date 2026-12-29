@@ -1,6 +1,7 @@
+import {createPortal} from 'react-dom';
 import {useEffect,useRef,useState} from 'react';
 import {origin} from './catalog';
-import {BottomSheet,SettingsLink} from './design-system';
+import {BottomSheet,SettingsLink,IconButton} from './design-system';
 import './interface-templates/default/styles/stars.css';
 
 type InvoiceApp={openInvoice?:(url:string,done:(status:string)=>void)=>void;isVersionAtLeast?:(version:string)=>boolean};
@@ -9,7 +10,8 @@ const presets=[10,25,50,100,250,500,1000,2500];
 function Star({hero=false}:{hero?:boolean}){
  return <span aria-hidden="true" className={hero?'am-gold am-hero':'am-gold'}><i/></span>;
 }
-export function StarsSupport({token}:{token:string}){
+export function StarsSupport({token,compact=false,disabled=false}:{token:string;compact?:boolean;disabled?:boolean}){
+ const [host,setHost]=useState<HTMLElement|null>(null);
  const tg=(window as unknown as {Telegram?:{WebApp?:InvoiceApp}}).Telegram?.WebApp;
  const [visible,show]=useState(false),[amount,setAmount]=useState('100'),[custom,setCustom]=useState(false);
  const [total,setTotal]=useState<number|null>(null),[message,note]=useState(''),[phase,setPhase]=useState<'choose'|'busy'|'pending'|'done'>('choose');
@@ -67,9 +69,13 @@ export function StarsSupport({token}:{token:string}){
   }catch{lock.current=false;order.current=null;setPhase('choose');note('Не удалось открыть счёт. Попробуйте позже.')}
  }
  if(total===null||!tg?.openInvoice||tg.isVersionAtLeast?.('6.1')===false)return null;
+ function renderSheet(sheet:React.ReactElement){return compact&&host?createPortal(<div className="am-star-overlay">{sheet}</div>,host):sheet}
  return <>
-  <SettingsLink icon={<Star/>} label="Поддержать AnyMinus" value={total?total.toLocaleString('ru-RU')+' ★':undefined} onClick={start}/>
-  {visible&&<BottomSheet label="Поддержать AnyMinus" onClose={()=>{if(phase!=='busy')show(false)}}>
+  {compact?<IconButton label="Поддержать AnyMinus" disabled={disabled} aria-haspopup="dialog" onClick={e=>{
+    setHost(e.currentTarget.closest<HTMLElement>('.recording-result-screen, .karaoke-screen')??document.body);
+    start();
+  }}><Star/></IconButton>:<SettingsLink icon={<Star/>} label="Поддержать AnyMinus" value={total?total.toLocaleString('ru-RU')+' ★':undefined} onClick={start}/>}
+  {visible&&renderSheet(<BottomSheet label="Поддержать AnyMinus" onClose={()=>{if(phase!=='busy')show(false)}}>
    <div className={'am-stars '+phase}>
     <button className="am-close" aria-label="Закрыть" disabled={phase==='busy'} onClick={()=>show(false)}>×</button>
     <Star hero/>
@@ -89,6 +95,6 @@ export function StarsSupport({token}:{token:string}){
      <small>Разовая поддержка без подписки и привилегий.<br/>Сумму вы подтвердите в Telegram.</small>
     </>}
    </div>
-  </BottomSheet>}
+  </BottomSheet>)}
  </>;
 }
