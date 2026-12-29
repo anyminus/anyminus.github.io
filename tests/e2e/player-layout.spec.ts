@@ -46,8 +46,12 @@ test('active and immediate adjacent lyrics scale to 100 percent and distant lyri
  await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible({timeout:15000});await page.getByRole('button',{name:'Пауза',exact:true}).click();
  await expect(page.getByRole('button',{name:'Воспроизвести',exact:true})).toBeVisible();
  const lines=page.locator('.karaoke-lyrics .lyric');await expect(lines).toHaveCount(7);const slider=page.getByRole('slider',{name:'Позиция песни'});
- // Sample inside each cue so audio clock rounding cannot select the preceding line.
- await slider.fill('0.5');await expect(lines.nth(0)).toHaveAttribute('aria-current','true');
+ // Pause can land at any timestamp. Reset through the player's explicit Home
+ // handler before filling the range so the first seek always changes its value.
+ await slider.press('Home');
+ await expect(slider).toHaveValue('0');
+ await slider.fill('0.5');
+ await expect(slider).toHaveValue('0.5');await expect(lines.nth(0)).toHaveAttribute('aria-current','true');
  const scale=(i:number)=>lines.nth(i).locator('.lyric-text').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)/parseFloat(getComputedStyle(el.parentElement!).fontSize));
  await expect.poll(()=>scale(0)).toBeCloseTo(1,2);await expect.poll(()=>scale(1)).toBeCloseTo(1,2);await expect.poll(()=>scale(2)).toBeCloseTo(.75,2);
  expect(await lines.nth(0).locator('.lyric-text').evaluate(el=>getComputedStyle(el).transitionDuration)).not.toBe('0s');
