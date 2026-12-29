@@ -464,7 +464,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const selected=trackPage&&isTrackId(route.id)?cache[route.id]:undefined;
  function watchKaraoke(t:LiveTrack){setKaraokeNotices(old=>{if(old[t.providerTrackId]?.state==='waiting')return old;const bounded=Object.fromEntries(Object.entries(old).filter(([id])=>id!==t.providerTrackId).sort(([,a],[,b])=>b.requestedAt-a.requestedAt).slice(0,49));return {...bounded,[t.providerTrackId]:{track:t,state:'waiting',requestedAt:Date.now()}}})}
  function dismissKaraoke(id:string){setKaraokeNotices(old=>{if(!old[id])return old;const next={...old};delete next[id];return next})}
- const {observe:confirmRowReady,resolveRow,subscriptions:statusIds,hint:statusHint}=useSongReadiness({
+ const {observe:confirmRowReady,resolveRow,recentPublications,subscriptions:statusIds,hint:statusHint}=useSongReadiness({
   rows:route.page==='karaoke-ready'?Object.values(karaokeNotices).map(n=>n.track):listRows,
   saved:listMetadataKey,selected,orders:karaokeNotices,getToken:telegram.getToken,remember,
   clearError:id=>setQueueErrors(old=>{if(!old[id])return old;const next={...old};delete next[id];return next})
@@ -622,7 +622,12 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  }
  const savedPlaylists=favoritePlaylists.flatMap(id=>featuredPlaylistId(id)?featuredSaved.filter(p=>p.id===id):playlists.filter(p=>p.id===id));
  function sharePlaylist(ids:string[]){const navigation=encodeSharePlaylist(ids);if(!navigation){notify(trUi('Подборка слишком длинная или пуста. Поделитесь меньшим списком песен.'));return}setPromotion({placement:'playlist',navigation})}
- const artistReady=route.page==='artist'?catalog.items.map(resolveRow).filter(t=>t.pairOperationId&&t.karaokeAvailable!==false&&(route.author_id?t.artistCredits?.some(a=>a.author_id===route.author_id):matchesArtist(t.artist,route.id))):[];
+ const artistTracks=new Map<string,LiveTrack>();
+ if(route.page==='artist'){
+  for(const item of catalog.items)artistTracks.set(item.providerTrackId,resolveRow(item));
+  for(const item of recentPublications)if(!artistTracks.has(item.providerTrackId))artistTracks.set(item.providerTrackId,item);
+ }
+ const artistReady=route.page==='artist'?[...artistTracks.values()].filter(t=>t.pairOperationId&&!t.karaokeUnavailableReason&&t.karaokeAvailable!==false&&(route.author_id?t.artistCredits?.some(a=>a.author_id===route.author_id):matchesArtist(t.artist,route.id))):[];
  const artistPortraitIds=[...new Set(artistReady.flatMap(t=>(t.artistCredits??[]).filter(a=>matchesArtist(a.name,route.id)).map(a=>a.author_id)))];
  const artistPortraitId=route.author_id??artistPopular.artistId??(artistPortraitIds.length===1?artistPortraitIds[0]:null);
  const artistPortrait=artistPortraitId?artistCoverFor(artistPortraitId):null;

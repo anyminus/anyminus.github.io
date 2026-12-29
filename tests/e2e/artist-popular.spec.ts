@@ -153,6 +153,7 @@ test('Bi-2 publications update the open artist and survive stale list snapshots'
  const subscriptions:string[][]=[];
  const songs=[['560468','Варвара'],['98098296','Мой рок-н-ролл']];
  const pair='33000000-0000-4000-8000-000000000003';
+ const reads:string[]=[];
  const ready=new Set<string>();
  const headers={'Access-Control-Allow-Origin':'*'};
  const status=(id:string)=>({state:'ready',pairOperationId:pair,...(ready.has(id)?
@@ -162,12 +163,12 @@ test('Bi-2 publications update the open artist and survive stale list snapshots'
  await page.route(/^https:\/\/[^/]+\/demo\/notifications\/ticket$/,r=>{const req=r.request();if(req.method()==='OPTIONS')return r.fallback();const ids=req.postDataJSON().trackIds;subscriptions.push(ids);return r.fulfill({json:{ticket:ids.length?'track.signature':'public.signature',expiresIn:60},headers:{'Access-Control-Allow-Origin':'*'}})});
  await page.route(/\/demo\/artists\/popular(?:\?|$)/,r=>r.fulfill({headers,json:{
   artistId:'41114',name:'Би-2',items:songs.map(([providerTrackId,title])=>({
-   providerTrackId,title,artist:'Би-2',durationMs:8000,providerLyricsFormat:'TEXT',karaokeStatus:status(providerTrackId)
+   providerTrackId,title,artist:'Би-2',artistCredits:[{name:'Би-2',author_id:'41114'}],durationMs:8000,providerLyricsFormat:'TEXT',karaokeStatus:status(providerTrackId)
   })),nextCursor:null}}));
  await page.route(/\/demo\/karaoke\/status(?:\?|$)/,r=>{
   const id=new URL(r.request().url()).searchParams.get('providerTrackId');
   if(r.request().method()==='OPTIONS'||!id||!songs.some(([key])=>key===id))return r.fallback();
-  return r.fulfill({headers,json:status(id)});
+  reads.push(id);return r.fulfill({headers,json:status(id)});
  });
  await page.goto('/#/profile');
  await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
@@ -176,7 +177,9 @@ test('Bi-2 publications update the open artist and survive stale list snapshots'
  await expect(rows.getByText('Синхронизация текста',{exact:true})).toHaveCount(2);
  await expect.poll(()=>subscriptions.some(ids=>songs.every(([id])=>ids.includes(id)))).toBe(true);
  await page.waitForFunction(()=>Reflect.get(window,'__readyProtocols')?.[1]==='track.signature');
+ const before=reads.length;
  await page.evaluate(()=>{for(const trackId of ['560468','98098296'])Reflect.get(window,'__readySocket').onmessage(new MessageEvent('message',{data:JSON.stringify({type:'karaoke.ready',v:1,trackId})}))});
+ await expect.poll(()=>new Set(reads.slice(before)).size).toBe(2);
  await expect(rows.getByText('Синхронизация текста',{exact:true})).toHaveCount(2);
  for(const [id] of songs)ready.add(id);
  await page.evaluate(()=>{for(const trackId of ['560468','98098296'])Reflect.get(window,'__readySocket').onmessage(new MessageEvent('message',{data:JSON.stringify({type:'karaoke.ready',v:1,trackId})}))});
@@ -186,5 +189,9 @@ test('Bi-2 publications update the open artist and survive stale list snapshots'
   await expect(row.getByText('Создать караоке')).toHaveCount(0);
  }
  await expect(rows.getByText('Синхронизация текста')).toHaveCount(0);
+ await page.getByText('Готовые караоке',{exact:true}).click();
+ for(const [,title] of songs)await expect(rows.getByRole('button',{name:title,exact:true})).toBeVisible();
+ await page.getByText('Популярные песни',{exact:true}).click();
+ for(const [,title] of songs)await expect(rows.getByRole('button',{name:'Открыть '+title,exact:true})).toBeVisible();
  expect(app.enqueued).toBe(0);
 });

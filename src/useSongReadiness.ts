@@ -3,7 +3,7 @@ import {api,isTrackId,type LiveTrack} from './catalog';
 import {normalizeJob,validPairId} from './api.mjs';
 import type {KaraokeNotices} from './karaokeNotifications';
 
-type Receipt={track:LiveTrack;at:number};
+type Receipt={track:LiveTrack;at:number;source?:LiveTrack};
 type Input={rows:LiveTrack[];saved:string;selected?:LiveTrack;orders:KaraokeNotices;
  getToken:()=>string|null;remember:(tracks:LiveTrack[])=>void;clearError:(id:string)=>void};
 const pending=(t:LiveTrack)=>!!t.karaokeUnavailableReason||t.karaokeAvailable===false;
@@ -12,10 +12,13 @@ const published=(t:LiveTrack)=>!!t.pairOperationId&&!pending(t)&&t.karaokeAvaila
 // Only authenticated observations can override a list snapshot. Never transfer
 // approval to a different audio pair or override a new explicit quality block.
 function resolve(t:LiveTrack,receipt?:Receipt){
- if(!receipt||receipt.track===t||Date.now()-receipt.at>120000)return t;
+ if(!receipt||receipt.track===t)return t;
  const r=receipt.track;
  if(t.pairOperationId&&r.pairOperationId&&t.pairOperationId!==r.pairOperationId)return t;
- if(t.karaokeUnavailableReason==='lyrics_quality_blocked'&&(!r.qualityEditorRevisionId||r.qualityEditorRevisionId===t.qualityEditorRevisionId))return t;
+ if(t!==receipt.source&&t.karaokeUnavailableReason==='lyrics_quality_blocked')return t;
+ if(t!==receipt.source&&published(t)&&t.qualityEditorRevisionId&&t.qualityEditorRevisionId!==r.qualityEditorRevisionId)return t;
+ if(t!==receipt.source&&!published(r)&&Date.now()-receipt.at>60000)return t;
+ if(!r.pairOperationId&&t.pairOperationId)return t;
  if(published(t)&&r.karaokeUnavailableReason==='lyrics_generation_pending')return t;
  return {...t,readyObserved:true,pairOperationId:r.pairOperationId,karaokeAvailable:r.karaokeAvailable,
   karaokeUnavailableReason:r.karaokeUnavailableReason,qualityEditorRevisionId:r.qualityEditorRevisionId,
@@ -32,7 +35,7 @@ export function useSongReadiness(input:Input){
   if(!isTrackId(id))return;
   const next=new Map(revisions.current);
   next.delete(id);
-  next.set(id,{track,at:Date.now()});
+  next.set(id,{track,at:Date.now(),source:latest.current.rows.find(t=>t.providerTrackId===id)});
   if(next.size>500)next.delete(next.keys().next().value!);
   revisions.current=next;
   setReceipts(next);
@@ -40,6 +43,7 @@ export function useSongReadiness(input:Input){
   if(published(track))latest.current.clearError(id);
  },[]);
  const resolveRow=(track:LiveTrack)=>resolve(track,receipts.get(track.providerTrackId));
+ const recentPublications=Array.from(receipts.values()).filter(r=>published(r.track)).map(r=>r.track);
  const saved=new Set(input.saved.split(',').filter(isTrackId));
  const rows=new Map<string,LiveTrack>();
  const active=new Set<string>(),legacy=new Set<string>(),unknown=new Set<string>();
@@ -89,7 +93,7 @@ export function useSongReadiness(input:Input){
        if(published(t)&&!published(before))continue;
        if(job.state!=='ready'||!validPairId(job.pairOperationId))continue;
        if(t.pairOperationId&&job.karaokeAvailable===undefined&&!job.karaokeUnavailableReason&&
-        !(t.lyricsFormat==='TEXT'&&t.pairOperationId===job.pairOperationId&&job.lyricsFormat==='LRC'))continue;
+        !(t.pairOperationId===job.pairOperationId&&job.lyricsFormat==='LRC'&&!job.lyricsPreparationState&&t.karaokeUnavailableReason!=='lyrics_quality_blocked'))continue;
        const duration=Number(raw.durationSeconds);
        const next={...t,readyObserved:true,pairOperationId:job.pairOperationId,karaokeAvailable:job.karaokeAvailable,
         karaokeUnavailableReason:job.karaokeUnavailableReason,qualityEditorRevisionId:job.qualityEditorRevisionId,
@@ -118,7 +122,7 @@ export function useSongReadiness(input:Input){
    const ids=[...current.current].filter(([id,t])=>{
     const saved=savedIds.current.has(id);
     if(!saved&&!t.pairOperationId&&!checked.has(id))checked.set(id,now);
-    const interval=pending(t)?10000:!t.pairOperationId||saved&&t.lyricsFormat==='TEXT'?60000:0;
+    const interval=pending(t)?10000:(!t.pairOperationId||saved&&t.lyricsFormat==='TEXT')?60000:0;
     return interval&&((force&&(pending(t)||saved))||now-(checked.get(id)??0)>=interval);
    }).map(([id])=>id);
    if(ids.length){
@@ -137,5 +141,5 @@ export function useSongReadiness(input:Input){
    window.removeEventListener('focus',wake);window.removeEventListener('online',wake);
    document.removeEventListener('visibilitychange',wake)};
  },[getToken,observe]);
- return {observe,resolveRow,subscriptions,hint};
+ return {observe,resolveRow,subscriptions,hint,recentPublications};
 }
