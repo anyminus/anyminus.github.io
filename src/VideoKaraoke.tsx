@@ -210,11 +210,24 @@ function useVideoKaraokeController(props:Props){
   finally{if(camera.current===stream){changingCamera.current=false;setCameraChanging(false);}}
  }
  const [incident,setIncident]=useState<{operation:string;message:string;reason:string}|null>(null);
- function warnRecording(issue:string,message:string){setError(message);report('result','failed',issue)}
- function interrupt(issue:string,message:string){if(recorder.current&&!stopReason.current)report('result','failed',issue);finish(message)}
+ const step=useRef('access'),frozenStats=useRef<Record<string,unknown>|null>(null);
+ function captureStats(){
+  const state=(track?:MediaStreamTrack)=>!track?'off':track.readyState==='ended'?'ended':track.muted?'muted':'live';
+  const r=recorder.current,start=recordingStartedAt.current;
+  const format=(r?.mimeType||chunks.current[0]?.type||'').split(';')[0];
+  return {build:__ANYMINUS_VERSION__,step:step.current,
+   camera:state(camera.current?.getVideoTracks()[0]),mic:state(camera.current?.getAudioTracks()[0]),
+   recorder:r?.state??'off',format:format==='video/mp4'?'mp4':format==='video/webm'?'webm':'other',
+   visibility:document.visibilityState,network:navigator.onLine?'online':'offline',
+   ms:r&&start!==undefined?Math.round(performance.now()-start):undefined,
+   chunks:chunks.current.length,bytes:bytes.current};
+ }
+ function warnRecording(issue:string,message:string,exception?:string){setError(message);report('result','failed',issue,exception)}
+ function interrupt(issue:string,message:string,exception?:string){if(recorder.current&&!stopReason.current)report('result','failed',issue,exception);finish(message)}
  function report(operation:string,reason:string,issue?:string,exception?:string){
   const token=props.accountToken;
-  reportIncident(token?(body:object)=>api.recordingIncident({...body,trackId:String(props.trackId),issue,exception:exception&&/^(NotAllowed|NotSupported|NotReadable|InvalidState|Security|Abort|Unknown|Encoding|QuotaExceeded|Operation|Type)Error$/.test(exception)?exception:undefined},token):null,operation,reason,(nativeShareClient() as {platform?:string}|undefined)?.platform??'other');
+  const stats=operation==='result'?(frozenStats.current??captureStats()):{build:__ANYMINUS_VERSION__,step:'result',network:navigator.onLine?'online':'offline',visibility:document.visibilityState};
+  reportIncident(token?(body:object)=>api.recordingIncident({...body,trackId:String(props.trackId),issue,stats,exception:exception&&/^(NotFound|Overconstrained|NotAllowed|NotSupported|NotReadable|InvalidState|Security|Abort|Unknown|Encoding|QuotaExceeded|Operation|Type)Error$/.test(exception)?exception:undefined},token):null,operation,reason,(nativeShareClient() as {platform?:string}|undefined)?.platform??'other');
  }
  function problem(operation:string,reason:string,message:string){
   setShareHint('');setStoryHint('');setIncident({operation,message,reason});report(operation,reason);
@@ -278,6 +291,7 @@ function useVideoKaraokeController(props:Props){
  function clearResult(){setIncident(null);takeReport.current=null;lastSmartReading.current=null;videoShareAbort.current?.abort();videoShareAbort.current=null;setVideoShareBusy(false);setDownloadBusy(false);setDownloadConsent(null);storyAbort.current?.abort();storyAbort.current=null;storyCache.current=null;setStoryBusy(false);setStoryProgress(null);setStoryStage('');setStoryHint('');setAdminResultOpen(false);releaseMediaElement(previewResult.current);releaseMediaElement(resultThumb.current);clearStems();masterAbort.current?.abort();masterAbort.current=null;setMasterProgress(null);setMasterStats(null);setMasterMessage('');closeViewer();shareAttempt.current++;shareBusy.current=false;setSharing(false);setShareHint('');setSocialTarget(null);if(url.current)URL.revokeObjectURL(url.current);url.current='';setResult(null);}
  function complete(r:MediaRecorder,timedOut=false){
   if(recorder.current!==r)return;
+  step.current='finalize';frozenStats.current=captureStats();
   clearTimeout(finishTimer.current);clearTimeout(tailTimer.current);tailTimer.current=undefined;finishTimer.current=undefined;finalizing.current=false;recorder.current=null;
   r.ondataavailable=null;r.onstop=null;r.onerror=null;
   const type=(chunks.current.find(b=>b.type)?.type||r.mimeType||'').split(';')[0].trim().toLowerCase(),parts=chunks.current;chunks.current=[];bytes.current=0;
@@ -354,6 +368,8 @@ function useVideoKaraokeController(props:Props){
  },[showOverlay,phase,includeLyrics,lyricsAtTop,wide]);
  useEffect(()=>{const hidden=()=>{if(!document.hidden)return;setSurveyOpen(false);if(recorder.current)interrupt('background',trUi('Запись остановлена: приложение свернули.'));else if(camera.current){cancel();warnRecording('previewHidden',trUi('Камера отключена: приложение свернули.'));}};document.addEventListener('visibilitychange',hidden);return()=>document.removeEventListener('visibilitychange',hidden);},[]);
  async function enable(){
+  frozenStats.current=null;
+   step.current='access';
   setError('');setMicProcessingWarning(false);setBleedWarning('');setSyncOpen(false);setDiagnostics(null);setAppliedDelay(0);clearResult();if(!supported){warnRecording('browser',trUi('Ваш телефон или браузер не поддерживает видеокараоке. Откройте AnyMinus в актуальном Chrome или Safari.'));return;}
   beforeCaptureRoute.current=props.audio.current?.recordingPlaybackSnapshot()??null;const id=++generation.current;setLatencyState('idle');setPrimaryFacing('user');setPhase('permission');props.onMode(true);
   try{await props.onPrepare();if(!mounted.current||generation.current!==id)return;playbackSession(hifi==='auto'||hifi==='reset'||hifi==='music'?'auto':'play-and-record');
@@ -367,31 +383,37 @@ function useVideoKaraokeController(props:Props){
    if(!mounted.current||generation.current!==id||document.hidden){stream.getTracks().forEach(t=>t.stop());if(mounted.current&&generation.current===id)cancel();return;}camera.current=stream;const actualFacing=stream.getVideoTracks()[0].getSettings().facingMode;setPrimaryFacing(actualFacing==='environment'?'environment':'user');profile.current=cameraProfile(stream.getVideoTracks()[0],requested);
    videoOnlyPreview.current=new MediaStream(stream.getVideoTracks());
    for(const t of stream.getTracks())watchPrimary(t,stream);
+   step.current='verify';
    const processing=await verifyMicrophone(stream.getAudioTracks().find(t=>t.readyState==='live')!,bleedMode);
    if(!mounted.current||generation.current!==id||camera.current!==stream)return;
+   step.current='preview';
    setMicProcessingWarning(processing);enqueueJourney('video_open',String(props.trackId));setPhase('preview');
-  }catch(e){if(!mounted.current||generation.current!==id)return;cancel();const name=e instanceof Error?e.name:'';
-   if(name==='NotSupportedError'||name==='NotFoundError'){setUnsupported(true);warnRecording('missing',trUi('Ваш телефон или браузер не поддерживает видеокараоке: камера или микрофон недоступны.'));}
-   else if(name==='NotAllowedError'||name==='SecurityError')warnRecording('denied',trUi('Разрешите доступ к камере и микрофону.'));else if(name==='NotReadableError'||name==='AbortError')warnRecording('busy',trUi('Камера или микрофон заняты либо недоступны. Закройте другие приложения и повторите.'));else warnRecording('open',trUi('Не удалось включить камеру или микрофон. Попробуйте открыть сайт в Chrome или Safari.'));}
+  }catch(e){if(!mounted.current||generation.current!==id)return;frozenStats.current=captureStats();cancel();const name=e instanceof Error?e.name:'';
+   if(name==='NotSupportedError'||name==='NotFoundError'){setUnsupported(true);warnRecording('missing',trUi('Ваш телефон или браузер не поддерживает видеокараоке: камера или микрофон недоступны.'),name);}
+   else if(name==='NotAllowedError'||name==='SecurityError')warnRecording('denied',trUi('Разрешите доступ к камере и микрофону.'),name);else if(name==='NotReadableError'||name==='AbortError')warnRecording('busy',trUi('Камера или микрофон заняты либо недоступны. Закройте другие приложения и повторите.'),name);else warnRecording('open',trUi('Не удалось включить камеру или микрофон. Попробуйте открыть сайт в Chrome или Safari.'),name);}
  }
  async function start(){
-  if(changingCamera.current||account.status==='loading'||props.disabled||!camera.current||!props.audio.current||recorder.current||starting.current)return;starting.current=true;masterTake.current=mastering;masterTargetTake.current=masterTarget;const id=generation.current;const source=camera.current;recordLyrics.current=includeLyrics&&canIncludeLyrics;setError('');setPhase('starting');chunks.current=[];bytes.current=0;stopReason.current='';
+  if(changingCamera.current||account.status==='loading'||props.disabled||!camera.current||!props.audio.current||recorder.current||starting.current)return;starting.current=true;masterTake.current=mastering;masterTargetTake.current=masterTarget;const id=generation.current;const source=camera.current;recordLyrics.current=includeLyrics&&canIncludeLyrics;setError('');setPhase('starting');chunks.current=[];bytes.current=0;stopReason.current='';frozenStats.current=null;
   try{
    if(apple&&captureUsed.current){props.audio.current.markOutputStalled(false);}
+   step.current='mic';
    const track=source.getAudioTracks().find(t=>t.readyState==='live');if(!track)throw Error(trUi('Микрофон отключён'));
+   step.current='constraints';
    setBleedWarning('');const changed=capturedBleed.current!==bleedMode;
    if(changed){try{await track.applyConstraints(micPreferences(bleedMode));capturedBleed.current=bleedMode}catch{/* verify actual settings below */}}
    if(bleedMode!=='off'||changed){const mismatch=await verifyMicrophone(track,bleedMode);if(!mounted.current||generation.current!==id||camera.current!==source)return;setMicProcessingWarning(mismatch);
     const actual=track.getSettings().echoCancellation;
-    if(bleedMode==='anyminus'&&actual===true)throw Error(trUi('Не удалось выключить системное эхоподавление. Выберите системный режим или Выкл.'));
+    if(bleedMode==='anyminus'&&actual===true){step.current='echo';throw Error(trUi('Не удалось выключить системное эхоподавление. Выберите системный режим или Выкл.'));}
     if(bleedMode==='system'&&actual!==true)setBleedWarning(trUi('Браузер не подтвердил системное эхоподавление.'));
     if(bleedMode==='anyminus'&&actual===undefined)setBleedWarning(trUi('Браузер не сообщает состояние системного эхоподавления.'));
    }
    lastSmartReading.current=null;takeReport.current={originMs:performance.now(),initial:{version:__ANYMINUS_VERSION__,createdAt:new Date().toISOString(),environment:{appleMobile:apple,platform:navigator.platform,userAgent:navigator.userAgent.slice(0,300),telegramMode:props.telegramMode},song:{title:props.title,artist:props.artist},beforeCaptureRoute:beforeCaptureRoute.current,requestedOutputMode:readAudioOutputMode(),initialSettings:takeSettingsSnapshot(),initialMicrophone:microphoneReport(track),requestedCaptureProfile:{...profile.current}},events:[],droppedEvents:0};noteTake('prepare-start',recordingSnapshot());noteOutputEvidence();
+   step.current='mix';
    setSmartReading(null);setLatencyState(smartLatency?'measuring':'idle');const prepared=await props.audio.current.createRecordingMix(source,syncSettings,levels,monitorBoost,voiceEffects,smart,reading=>{if(mounted.current&&generation.current===id&&camera.current===source){lastSmartReading.current=reading;setSmartReading(reading)}},smartLatency,hifi,bleedMode,()=>{if(mounted.current&&generation.current===id){noteTake('music-bleed-fallback',null);setBleedWarning(trUi('Подавление музыки AnyMinus прервалось. Запись продолжается без него.'))}});
    if(!mounted.current||generation.current!==id||camera.current!==source){prepared.close();return;}mix.current=prepared;setActiveHiFi(prepared.hifi);setSessionType(prepared.sessionType);setLatencyState(smartLatency?(prepared.calibration?'measured':'fallback'):'idle');captureUsed.current=true;recordDelay.current=prepared.delayMs;clockHistory.current=[];setAppliedDelay(prepared.delayMs);setDiagnostics(prepared.diagnostics);setSyncOpen(false);
    const d=prepared.diagnostics,safeDiagnostics={inputMs:d.inputMs,baseMs:d.baseMs,outputMs:d.outputMs,sampleRate:d.sampleRate,micRate:d.micRate,channels:d.channels,outputMode:d.outputMode};
    noteTake('calibration',{reading:prepared.calibration,probeDetails:prepared.probeDetails,delay:prepared.delayBreakdown,clocks:{displayLyricsDelayMs:0,recordedLyricsDelayMs:prepared.delayMs,recordedMusicDelayMs:prepared.delayMs,extraVoiceDelayMs:0},physicalCarPlay:'not-verified',browserDiagnostics:safeDiagnostics,requestedHiFi:hifi,activeHiFi:prepared.hifi,audioSession:prepared.sessionType,monitorPath:prepared.monitorPath,dsp:prepared.dsp,microphone:microphoneReport(track),playback:props.audio.current?.recordingPlaybackSnapshot()??null});
+   step.current='frame';
    let videoTracks:MediaStreamTrack[];
    {
     const cv=canvas.current,vid=preview.current;
@@ -404,20 +426,23 @@ function useVideoKaraokeController(props:Props){
      await new Promise<void>(resolve=>window.setTimeout(resolve,50));
     }
     if(!mounted.current||generation.current!==id||camera.current!==source)return;
+   step.current='canvas';
     try{fixedCanvas.current={width:cv.width,height:cv.height};canvasStream.current=cv.captureStream(profile.current.fps);videoTracks=canvasStream.current.getVideoTracks();if(!videoTracks.some(t=>t.readyState==='live'))throw Error('Canvas track unavailable');drawKaraokeFrame(cv,vid,visibleLyrics(latest.current,false),props.audio.current?.position??0,{title:latest.current.title,artist:latest.current.artist},undefined,latest.current.seekRevision.current,performance.now(),false,props.audio.current?.speed??1,primaryMask(),undefined,cameraLayout());}
     catch{releaseCanvas();throw Error(trUi('Не удалось создать видеопоток с оформлением. Повторите запись.'));}
     for(const track of videoTracks)track.addEventListener('ended',()=>{if(mounted.current&&recorder.current?.state==='recording')interrupt('overlay',trUi('Видеопоток с текстом прерван.'));},{once:true});
    }
+   step.current='encoder';
    const stream=new MediaStream([...videoTracks,...prepared.stream.getAudioTracks()]);
-   let r:MediaRecorder;try{r=startRecorder(stream,true,profile.current,desktopRecording(props.telegramMode));}catch(e){if(apple){cancel();setUnsupported(true);warnRecording('mp4',trUi('На этом iPhone/iPad не удалось запустить запись MP4. Видеокараоке недоступно в текущем браузере.'));return;}throw e;}recordingStartedAt.current=performance.now();recorder.current=r;
+   let r:MediaRecorder;try{r=startRecorder(stream,true,profile.current,desktopRecording(props.telegramMode));}catch(e){if(apple){frozenStats.current=captureStats();cancel();setUnsupported(true);warnRecording('mp4',trUi('На этом iPhone/iPad не удалось запустить запись MP4. Видеокараоке недоступно в текущем браузере.'),e instanceof Error?e.name:undefined);return;}throw e;}recordingStartedAt.current=performance.now();recorder.current=r;
    noteTake('recorder-start',{mimeType:r.mimeType,audioBitsPerSecond:r.audioBitsPerSecond,videoBitsPerSecond:r.videoBitsPerSecond,canvasSize:fixedCanvas.current??null,captureProfile:{...profile.current},snapshot:recordingSnapshot()});
    const {title,artist,album,releaseYear}=latest.current;
    try{stemTake.current=startStemCapture(prepared.musicStream,prepared.voiceStream,apple,{title,artist,album,releaseYear});noteTake('stem-recorders',stemTake.current.metadata.map(item=>item?{kind:item.kind,mimeType:item.mimeType,audioBitsPerSecond:item.audioBitsPerSecond,offsetFromVideoStartMs:Math.round(item.startedAt-(recordingStartedAt.current??item.startedAt))}:null))}catch{noteTake('stem-recorders',null)/* Video remains available even if audio-only encoding fails. */}
    r.ondataavailable=e=>{if(recorder.current===r&&e.data.size){chunks.current.push(e.data);bytes.current+=e.data.size;if(bytes.current>=180*1024*1024&&r.state==='recording')interrupt('limit',trUi('Достигнут предел размера записи.'));}};
    r.onerror=e=>{const detail=(e as Event&{error?:DOMException}).error;report('result','failed','recorder',detail?.name);stopReason.current=trUi('Ошибка записи видео')+(detail?': '+detail.name+' — '+detail.message:'.');finish(stopReason.current);};
    r.onstop=()=>complete(r);
-   const ok=await props.onStart();if(!mounted.current||recorder.current!==r||finalizing.current)return;if(!ok||r.state!=='recording'){interrupt('music',trUi('Не удалось запустить музыку. Начните новый дубль.'));return;}noteTake('playback-start-confirmed',recordingSnapshot());if(vocalMonitor)applyVocalMonitor(true,vocalMonitorVolume);setPhase('recording');enqueueJourney('video_started',String(props.trackId));
-   }catch(e){if(!mounted.current||generation.current!==id)return;const r=recorder.current;if(r){interrupt('start',trUi('Не удалось начать запись.'));return;}takeReport.current=null;recorder.current=null;releaseCanvas();mix.current?.close();mix.current=null;recordDelay.current=0;clockHistory.current=[];recordLyrics.current=false;setVocalMonitor(false);setPhase('preview');warnRecording('start',e instanceof Error?e.name+': '+e.message:trUi('Не удалось начать запись. Повторите попытку.'));}finally{if(generation.current===id)starting.current=false;}
+   step.current='play';
+   const ok=await props.onStart();if(!mounted.current||recorder.current!==r||finalizing.current)return;if(!ok||r.state!=='recording'){interrupt('music',trUi('Не удалось запустить музыку. Начните новый дубль.'));return;}step.current='capture';noteTake('playback-start-confirmed',recordingSnapshot());if(vocalMonitor)applyVocalMonitor(true,vocalMonitorVolume);setPhase('recording');enqueueJourney('video_started',String(props.trackId));
+   }catch(e){if(!mounted.current||generation.current!==id)return;const r=recorder.current;if(r){interrupt('start',trUi('Не удалось начать запись.'),e instanceof Error?e.name:undefined);return;}takeReport.current=null;recorder.current=null;releaseCanvas();mix.current?.close();mix.current=null;recordDelay.current=0;clockHistory.current=[];recordLyrics.current=false;setVocalMonitor(false);setPhase('preview');warnRecording('start',e instanceof Error?e.name+': '+e.message:trUi('Не удалось начать запись. Повторите попытку.'),e instanceof Error?e.name:undefined);}finally{if(generation.current===id)starting.current=false;}
  }
  function restoreAfterFileSheet(){
   // Discard the OS media decoder's playback state, but retain source URLs for
