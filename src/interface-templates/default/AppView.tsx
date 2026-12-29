@@ -2,7 +2,7 @@ import {useState as usePopupState} from 'react';
 import {DeveloperUsageCount} from '../../DeveloperUsageCount';
 import {showTour} from '../../karaokeTour.mjs';
 import '../../karaokeTour.css';
-import {hideMissingSong,requestLyricsFields} from '../../listLyrics';
+import {freshResult,hideMissingSong,requestLyricsFields} from '../../listLyrics';
 import {originalPlaybackBlocked,originalOfferBlocked,songPlaybackBlocked,songCreationBlocked} from '../../api.mjs';
 import {StarsSupport,canDonate,publicDonationId} from '../../StarsSupport';
 import {ExternalPlaylistRail} from '../../ExternalPlaylistRail';
@@ -75,10 +75,12 @@ export function renderDefaultApp(model:AppViewModel & ExternalPlaylistViewAction
   else if(prior?.externalLyricsTextFound!==undefined&&prior.externalLyricsEligible!==undefined)displayed.externalLyricsEligible=prior.externalLyricsTextFound&&prior.externalLyricsEligible;
  }
  const id=displayed.providerTrackId;
- if((!developerMode||route.page==='search')&&!inbox&&!statusPending&&!known&&!t.pairOperationId&&!t.externalLyricsTextFound
+ const snapshot=!inbox&&!displayed.pairOperationId&&t.providerLyricsFormat==='NONE'?freshResult(t.playlistResult):undefined;
+ if(snapshot)Object.assign(displayed,requestLyricsFields(snapshot));
+ if((!developerMode||route.page==='search')&&!inbox&&!statusPending&&!known&&!t.pairOperationId&&!(snapshot?snapshot.state==='found':t.externalLyricsTextFound)
   &&!queueBusy[id]&&!karaokeNotices[id]&&original.track?.providerTrackId!==id
-  &&hideMissingSong(route.page,model.confirmedMissing?.has(id)===true,displayed))return null;
- const requestResult=!displayed.pairOperationId&&(inbox?.lyricsRequest||displayed.providerLyricsFormat==='NONE'||(route.page==='artist'&&!displayed.providerLyricsFormat))?model.requestResults?.[id]:undefined;
+  &&hideMissingSong(route.page,snapshot?snapshot.state==='not_found':model.confirmedMissing?.has(id)===true&&freshResult(model.requestResults?.[id])?.state==='not_found',displayed))return null;
+ const requestResult=!displayed.pairOperationId&&(inbox?.lyricsRequest||displayed.providerLyricsFormat==='NONE'||(route.page==='artist'&&!displayed.providerLyricsFormat))?snapshot??freshResult(model.requestResults?.[id]):undefined;
  const resolved=requestResult?{...displayed,...requestLyricsFields(requestResult)}:displayed;
  const track=toTrack(resolved);
  if(track.providerLyricsFormat==='NONE'&&!track.ready&&!requestResult&&!(track.externalLyricsTextFound===true&&typeof track.externalLyricsEligible==='boolean')&&!track.karaokeUnavailableReason){
