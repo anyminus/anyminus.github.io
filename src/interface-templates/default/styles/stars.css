@@ -24,3 +24,6 @@
  @keyframes am-glow{0%{transform:translateY(25px) scale(.1)}60%{transform:translateY(-10px) scale(1.5)}}
 }
 @media(max-height:600px){.am-stars .am-hero{font-size:42px;margin:0 auto 6px}.am-stars p{margin:6px auto}}
+
+.am-star-overlay{position:fixed;inset:0;z-index:2147483646;pointer-events:auto}
+.recording-star-actions{display:flex;justify-self:end;align-items:center;width:max-content}
