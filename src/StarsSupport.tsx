@@ -10,7 +10,16 @@ const presets=[10,25,50,100,250,500,1000,2500];
 function Star({hero=false}:{hero?:boolean}){
  return <span aria-hidden="true" className={hero?'am-gold am-hero':'am-gold'}><i/></span>;
 }
-export function StarsSupport({token,source,trackId,compact=false,disabled=false}:{token:string;source?:'profile'|'player'|'video';trackId?:string;compact?:boolean;disabled?:boolean}){
+export function canDonate(){
+ const app=(window as unknown as {Telegram?:{WebApp?:InvoiceApp}}).Telegram?.WebApp;
+ return !!app?.openInvoice&&app.isVersionAtLeast?.('6.1')!==false;
+}
+export function publicDonationId(page:string,id:string){
+ if(!id||!['artist','collection','public-playlist'].includes(page))return;
+ const encoded=btoa(String.fromCharCode(...new TextEncoder().encode(id.slice(0,100)))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+ return encoded.length<=64?encoded:undefined;
+}
+export function StarsSupport({token,source,trackId,navigation=false,compact=false,disabled=false}:{token:string;source?:string;navigation?:boolean;trackId?:string;compact?:boolean;disabled?:boolean}){
  const [host,setHost]=useState<HTMLElement|null>(null);
  const tg=(window as unknown as {Telegram?:{WebApp?:InvoiceApp}}).Telegram?.WebApp;
  const [visible,show]=useState(false),[amount,setAmount]=useState('100'),[custom,setCustom]=useState(false);
@@ -26,9 +35,9 @@ export function StarsSupport({token,source,trackId,compact=false,disabled=false}
  useEffect(()=>{
   alive.current=true;
   let active=true;
-  void call('status').then(x=>{if(active)setTotal(x.total??0)}).catch(()=>{});
+  if(!compact)void call('status').then(x=>{if(active)setTotal(x.total??0)}).catch(()=>{});
   return ()=>{active=false;alive.current=false};
- },[token]);
+ },[token,compact]);
  function start(){
   if(phase!=='pending'){
    setPhase('choose');note('');setCustom(false);setAmount('100');
@@ -68,10 +77,10 @@ export function StarsSupport({token,source,trackId,compact=false,disabled=false}
    });
   }catch{lock.current=false;order.current=null;setPhase('choose');note('Не удалось открыть счёт. Попробуйте позже.')}
  }
- if(total===null||!tg?.openInvoice||tg.isVersionAtLeast?.('6.1')===false)return null;
+ if((!compact&&total===null)||!tg?.openInvoice||tg.isVersionAtLeast?.('6.1')===false)return null;
  function renderSheet(sheet:React.ReactElement){return compact&&host?createPortal(<div className="am-star-overlay">{sheet}</div>,host):sheet}
  return <>
-  {compact?<IconButton label="Поддержать AnyMinus" disabled={disabled} aria-haspopup="dialog" onClick={e=>{
+  {navigation?<button type="button" className="am-nav-star" aria-label="Поддержать AnyMinus" aria-haspopup="dialog" onClick={()=>{setHost(document.body);start()}}><span className="ds-nav-indicator"><Star/></span><span className="ds-nav-label">Stars</span></button>:compact?<IconButton label="Поддержать AnyMinus" disabled={disabled} aria-haspopup="dialog" onClick={e=>{
     setHost(e.currentTarget.closest<HTMLElement>('.recording-result-screen, .karaoke-screen')??document.body);
     start();
   }}><Star/></IconButton>:<SettingsLink icon={<Star/>} label="Поддержать AnyMinus" value={total?total.toLocaleString('ru-RU')+' ★':undefined} onClick={start}/>}

@@ -30,6 +30,23 @@ export function miniAppStartPath(value){
  if(value.startsWith('rp1_'))return decodeRecordingPreset(value)?recordingPresetPath(value):null;
  // Explicit allowlisted public landing marker: navigation only, not a referral or authentication proof.
  if(value==='promo_v1')return '/home';
+ if(value.startsWith('donate_')){
+  const match=/^donate_([a-z-]+)(?:_([A-Za-z0-9_-]{1,64}))?$/.exec(value);
+  if(!match||!["home","live","search","favorites","history","settings","karaoke-notifications","karaoke-ready","lyrics-notifications","lyrics-review","collection","public-playlist","public-playlists-admin","shared-playlist","artist","playlists","playlist"].includes(match[1]))return null;
+  const [,page,code]=match;
+  if(['artist','collection','public-playlist'].includes(page)){
+   if(!code)return '/search';
+   try{
+    const id=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(code.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0)));
+    if(!id||id==='.'||id==='..'||/[\x00-\x1f]/.test(id))return null;
+    return '/'+page+'/'+encodeURIComponent(id);
+   }catch{return null}
+  }
+  if(code)return null;
+  if(page==='playlist')return '/playlists';
+  if(page==='shared-playlist')return '/favorites';
+  return '/'+page;
+ }
  if(value==='profile')return '/profile';
  if(value==='lyrics_ab_62663933')return '/track/62663933?lyrics_ab=1';
  const preview=value.match(/^lyrics_ab_62663933_([A-Za-z0-9_-]{32})$/);
