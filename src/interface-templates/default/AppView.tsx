@@ -81,8 +81,7 @@ export function renderDefaultApp(model:AppViewModel & ExternalPlaylistViewAction
  const requestResult=!displayed.pairOperationId&&(inbox?.lyricsRequest||displayed.providerLyricsFormat==='NONE'||(route.page==='artist'&&!displayed.providerLyricsFormat))?model.requestResults?.[id]:undefined;
  const resolved=requestResult?{...displayed,...requestLyricsFields(requestResult)}:displayed;
  const track=toTrack(resolved);
- if((track.providerLyricsFormat==='NONE'||(route.page==='artist'&&!track.providerLyricsFormat))&&!track.ready&&!requestResult&&!(track.externalLyricsTextFound===true&&typeof track.externalLyricsEligible==='boolean')&&!track.karaokeUnavailableReason){
-  if(!track.providerLyricsFormat)track.providerLyricsFormat="NONE";
+ if(track.providerLyricsFormat==='NONE'&&!track.ready&&!requestResult&&!(track.externalLyricsTextFound===true&&typeof track.externalLyricsEligible==='boolean')&&!track.karaokeUnavailableReason){
   track.delayedLyrics=model.delayedLyrics?.has(id);
   track.retryingLyrics=model.retryingLyrics?.has(id);
   track.externalLyricsEligible=false;

@@ -122,7 +122,7 @@ test('artist rows keep the standard create action for existing unpublished lyric
 test('artist streams unknown tracks while pagination fails',async({page})=>{
  await mockApi(page);
  const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
- const items=Array.from({length:20},(_,i)=>({providerTrackId:String(801+i),title:'Song '+i,artist:'Artist',durationMs:120000}));
+ const items=Array.from({length:20},(_,i)=>({providerTrackId:String(801+i),title:'Song '+i,artist:'Artist',durationMs:120000,...(i===0?{providerLyricsFormat:'NONE'}:{})}));
  await page.route(/\/demo\/artists\/popular(?:\?|$)/,r=>r.request().url().includes('cursor=')?
   r.fulfill({headers,status:503,json:{error:'artist_database_unavailable'}}):
   r.fulfill({headers,json:{artistId:'42',name:'Artist',items,nextCursor:'20'}}));
