@@ -326,3 +326,23 @@ test('physical duet fetches no audio, seeks past the hammer and preserves piano 
   audio.stop();
   assert.equal(key.to,3.012);
 });
+
+import {hallTrim} from '../sandbox/violin/hall.mjs?v=8';
+test('hybrid keeps v9 and softened hall at independent levels', async t => {
+  t.mock.method(globalThis,'fetch',async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(16)}));
+  for(const [mode,bow,hall] of [['hybrid',.78,.40],['mix22',.78,.22],['mix38',.62,.38]]){
+    const ctx=context();
+    ctx.decodeAudioData=async()=>({duration:3.6});
+    const audio=createSound(ctx);
+    await audio.ready;
+    audio.setTone(mode);
+    audio.setPiano('grand');
+    audio.schedule('violin',69,0,.4);
+    assert.ok(ctx.sources[0].buffer);
+    assert.equal(ctx.sources.filter(s=>s.loopEnd===3.4).length,1);
+    assert.ok(ctx.filters.some(f=>f.type==='lowpass' && f.frequency.value===3400));
+    for(const value of [bow,4.55*hallTrim(69)*hall])
+      assert.ok(ctx.gains.some(g=>g.gain.value===value));
+    audio.stop();
+  }
+});

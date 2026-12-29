@@ -1,5 +1,5 @@
 import { arrangement, timeAt, tickAt, changeAt } from './score.mjs';
-import { createSound } from './sound.mjs?v=duet10';
+import { createSound } from './sound.mjs?v=mix7840';
 import { createScene, shots } from './scene.mjs?v=studio4';
 import { planStrokes } from './strokes.mjs';
 import { parseMidi, MAX_MIDI_BYTES } from './midi.mjs';
@@ -64,7 +64,7 @@ function levels(){
  $('pianoSettings').hidden=mode==='old'||sequence!==score;
  sound?.setWidth(level('width'));
  sound?.setAir(level('air'));
- $('width').disabled=$('air').disabled=!['hall','concert','bow','bow10'].includes($('tone').value);
+ $('width').disabled=$('air').disabled=!['hall','concert','bow','bow10','hybrid','mix22','mix38'].includes($('tone').value);
  sound?.setVarnish($('varnish').checked);
  pressed($('mute'),$('pianoOn').checked);
 }
@@ -73,8 +73,8 @@ $('bowSpeed').addEventListener('input',plan);
 function toneStatus(){
  if(!sound)return;
  const mode=$('tone').value;
- const labels={hall:'VSCO · v8',concert:'VSCO · v7',studio:'VSCO · Стереозал',legacy:'VSCO · v4'};
- $('soundInfo').textContent=mode==='bow10'?'Волновод · v10':mode==='bow'?'Волновод · v9':mode==='model'?'Модель струн':sound.hasSamples()?labels[mode]:'Синтез';
+ const labels={hybrid:'v9 + VSCO · 78/40',mix22:'v9 + VSCO · 78/22',mix38:'v9 + VSCO · 62/38',hall:'VSCO · v8',concert:'VSCO · v7',studio:'VSCO · Стереозал',legacy:'VSCO · v4'};
+ $('soundInfo').textContent=mode==='bow10'?'Волновод · v10':mode==='bow'?'Волновод · v9':mode==='model'?'Модель струн':sound.hasSamples()?labels[mode]:['hybrid','mix22','mix38'].includes(mode)?'Волновод · v9':'Синтез';
 }
 $('gl').addEventListener('handerror',()=>{
  $('hands').value='robot';$('hands').options[0].disabled=true;
@@ -169,11 +169,11 @@ function restart(t){
  if(!playing){if(!manual)sound?.stop();return}
  sound.stop();cursor={violin:0,piano:0};
  // Leave time to calculate the first chord before the audio clock catches up.
- const lead=['bow','bow10'].includes($('tone').value)||$('pianoTone').value==='physical' ? .095 : .035;
+ const lead=['bow','bow10','hybrid','mix22','mix38'].includes($('tone').value)||$('pianoTone').value==='physical' ? .095 : .035;
  origin=ctx.currentTime+lead-pos/rate;schedule();
 }
 function release(){
- if(!['hall','bow','bow10'].includes($('tone').value)&&manual)return pause();
+ if(!['hall','bow','bow10','hybrid','mix22','mix38'].includes($('tone').value)&&manual)return pause();
  pendingKey=null;pending++;pos=now();playing=false;manual=null;sound?.release();indicator();
 }
 function pause(){
