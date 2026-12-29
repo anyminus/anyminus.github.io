@@ -519,12 +519,15 @@ test('search trusts exact nested LRC over source TEXT without another status req
  const api=await mockApi(page);const pair='00000000-0000-4000-8000-000000000001';let statusReads=0,playbackReads=0;
  const cors=(o:string|undefined)=>({'Access-Control-Allow-Origin':o||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'});
  const s={providerTrackId:'101',title:'Ready source TEXT',artist:'Test artist',providerLyricsFormat:'TEXT',lyricsFormat:'TEXT',durationMs:8000};
- await page.route(/\/demo\/search(?:\?|$)/,r=>r.fulfill({json:{items:[{...s,karaokeStatus:{state:'ready',pairOperationId:pair,lyricsFormat:'LRC',karaokeAvailable:true,qualityEditorRevisionId:'00000000-0000-4000-8000-000000000022'}},{...s,providerTrackId:'102',title:'Waiting for alignment',karaokeStatus:{state:'ready',pairOperationId:pair,lyricsFormat:'TEXT',karaokeAvailable:false,karaokeUnavailableReason:'lyrics_generation_pending'}}],nextCursor:null},headers:cors(r.request().headers().origin)}));
+ await page.route(/\/demo\/search(?:\?|$)/,r=>r.fulfill({json:{items:[{...s,karaokeStatus:{state:'ready',pairOperationId:pair,lyricsFormat:'LRC',karaokeAvailable:true,qualityEditorRevisionId:'00000000-0000-4000-8000-000000000022'}},{...s,providerTrackId:'102',title:'Waiting for alignment',karaokeStatus:{state:'ready',pairOperationId:pair,lyricsFormat:'TEXT',karaokeAvailable:false,karaokeUnavailableReason:'lyrics_generation_pending'}}, {...s,providerTrackId:'103',title:'Varvara review',karaokeStatus:{state:'ready',pairOperationId:pair,lyricsFormat:'LRC',karaokeAvailable:false,karaokeUnavailableReason:'lyrics_quality_review'}}],nextCursor:null},headers:cors(r.request().headers().origin)}));
  await page.route(/\/demo\/karaoke\/status(?:\?|$)/,r=>{if(r.request().method()==='GET')statusReads++;return r.fallback()});
  await page.route(/\/demo\/catalog\/playback(?:\?|$)/,r=>{if(r.request().method()==='POST')playbackReads++;return r.fallback()});
  await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Ready source');
  const rows=page.locator('.track-row'),ok=rows.filter({hasText:'Ready source TEXT'}),wait=rows.filter({hasText:'Waiting for alignment'});
- await expect(ok.getByText('Синхронизация текста',{exact:true})).toHaveCount(0);await expect(wait.getByText('Синхронизация текста',{exact:true})).toBeVisible();await expect(wait.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
+ await expect(ok.getByText('Синхронизация текста',{exact:true})).toHaveCount(0);await expect(wait.getByText('Синхронизация текста',{exact:true})).toBeVisible();await expect(wait.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
+ const review=rows.filter({hasText:'Varvara review'});
+ await expect(review.getByText('Ожидает проверки',{exact:true})).toBeVisible();
+ await expect(review.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
  await ok.getByRole('button',{name:'Ready source TEXT',exact:true}).click();
  await expect(page.getByRole('slider',{name:'Позиция песни'})).toBeEnabled({timeout:15000});
  expect(statusReads).toBe(0);expect(playbackReads).toBe(1);expect(api.media).toBe(2);expect(api.enqueued).toBe(0);
