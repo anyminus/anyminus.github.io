@@ -244,6 +244,25 @@ function useVideoKaraokeController(props:Props){
  async function copyDiagnosticReport(){if(!resultAdmin||!adminResultOpen)return;try{await navigator.clipboard.writeText(recordingReportText());setShareHint(trUi('Отчёт скопирован'));}catch{reportTextArea.current?.focus();reportTextArea.current?.select();setShareHint(trUi('Не удалось скопировать отчёт. Выделите текст вручную.'));}}
  function releaseCanvas(){fixedCanvas.current=undefined;resetVideoMotion(canvas.current);resetVideoMotion(displayCanvas.current);canvasStream.current?.getTracks().forEach(t=>t.stop());canvasStream.current=null;}
  function release(){if(mounted.current)setVocalMonitor(false);clearTimeout(tailTimer.current);tailTimer.current=undefined;clockHistory.current=[];recordDelay.current=0;releaseCanvas();const hadMix=!!mix.current;mix.current?.close();mix.current=null;const stream=camera.current;camera.current=null;videoOnlyPreview.current=null;secondaryCamera.current?.getTracks().forEach(t=>t.stop());secondaryCamera.current=null;attachVideo(pipPreview.current,null);changingCamera.current=false;if(mounted.current){setPipOn(false);setCameraChanging(false);}if(preview.current)preview.current.srcObject=null;stream?.getTracks().forEach(t=>t.stop());const audio=latest.current.audio.current;if(audio)audio.restorePlaybackSession();else playbackSession();if((hadMix||stream)&&appleMobile())audio?.resetMediaOutput();}
+ const startedPreview=useRef<string|null>(null);
+ const readyPreview=phase==='result'&&masterProgress===null&&!adminResultOpen?result?.url:null;
+ useEffect(()=>{
+  if(!readyPreview||startedPreview.current===readyPreview)return;
+  const video=resultThumb.current;
+  if(!video)return;
+  const start=()=>{
+   if(document.hidden||resultThumb.current!==video||startedPreview.current===readyPreview)return;
+   startedPreview.current=readyPreview;
+   void video.play().catch(error=>{
+    if(error?.name!=='NotAllowedError'||document.hidden||resultThumb.current!==video||video.src!==readyPreview||!video.paused)return;
+    video.muted=true;
+    void video.play().catch(()=>{video.muted=false});
+   });
+  };
+  if(!document.hidden){start();return}
+  document.addEventListener('visibilitychange',start);
+  return()=>document.removeEventListener('visibilitychange',start);
+ },[readyPreview]);
  function closeViewer(){previewResult.current?.pause();setViewOpen(false);}
  useEffect(()=>{if(!viewOpen)return;const dialog=viewer.current;if(!dialog)return;dialog.showModal();return()=>{previewResult.current?.pause();if(dialog.open)dialog.close();viewButton.current?.focus();};},[viewOpen]);
  function clearResult(){setIncident(null);takeReport.current=null;lastSmartReading.current=null;videoShareAbort.current?.abort();videoShareAbort.current=null;setVideoShareBusy(false);setDownloadBusy(false);setDownloadConsent(null);storyAbort.current?.abort();storyAbort.current=null;storyCache.current=null;setStoryBusy(false);setStoryProgress(null);setStoryStage('');setStoryHint('');setAdminResultOpen(false);releaseMediaElement(previewResult.current);releaseMediaElement(resultThumb.current);clearStems();masterAbort.current?.abort();masterAbort.current=null;setMasterProgress(null);setMasterStats(null);setMasterMessage('');closeViewer();shareAttempt.current++;shareBusy.current=false;setSharing(false);setShareHint('');setSocialTarget(null);if(url.current)URL.revokeObjectURL(url.current);url.current='';setResult(null);}
