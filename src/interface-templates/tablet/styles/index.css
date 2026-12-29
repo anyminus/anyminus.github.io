@@ -66,7 +66,7 @@
   --am-tablet-gutter:clamp(32px,6.5vw,100px);
   display:grid;
   grid-template-columns:minmax(0,var(--am-tablet-column)) minmax(0,1fr);
-  grid-template-rows:auto minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) auto;
   column-gap:var(--am-tablet-gutter);row-gap:0;
   padding-inline:max(clamp(26px,4.8vw,72px),env(safe-area-inset-left,0px)) max(clamp(26px,4.8vw,72px),env(safe-area-inset-right,0px));
   padding-bottom:max(16px,var(--am-safe-bottom));
@@ -75,21 +75,16 @@
   --am-tablet-column:clamp(240px,min(38vw,calc(100dvh - 195px - var(--am-content-top) - var(--am-safe-bottom))),480px);
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-top{
-  grid-column:1;grid-row:1;min-width:0;min-height:0;max-height:100%;
-  align-self:start;max-height:calc(100dvh - 230px - var(--am-content-top) - var(--am-safe-bottom));
-  overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;
- }
- .app[data-interface-template="tablet"] .karaoke-screen.karaoke-focus:not(.karaoke-video-mode)>.karaoke-top{
-  max-height:calc(100dvh - 135px - var(--am-content-top) - var(--am-safe-bottom));
+  grid-column:1;grid-row:1;min-width:0;min-height:0;align-self:stretch;
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-header{
   display:grid;grid-template-columns:minmax(0,1fr) auto auto;
-  grid-template-rows:minmax(44px,auto) auto auto;
+  height:100%;grid-template-rows:minmax(44px,auto) minmax(0,1fr) auto;
   gap:8px 6px;justify-items:start;align-items:center;border:0;padding:0 0 2px;
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-header>.icon-button{grid-column:1;grid-row:1;justify-self:start}
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-header>.karaoke-cover{
-  grid-column:1/-1;grid-row:2;justify-self:stretch;width:100%;height:auto;aspect-ratio:1;
+  grid-column:1/-1;grid-row:2;place-self:start center;min-height:0;height:100%;max-height:var(--am-tablet-column);width:auto;max-width:100%;aspect-ratio:1;
   margin:0;padding:0;border-radius:var(--am-radius-md);overflow:hidden;
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-cover .artwork{
@@ -145,8 +140,8 @@
   font-size:1em;line-height:1.18;letter-spacing:inherit;
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode)>.karaoke-dock{
-  grid-column:1;grid-row:2;align-self:start;min-height:0;max-height:min(48dvh,100%);
-  overflow:auto;overscroll-behavior:contain;border:0;padding:4px 0 0;gap:8px;scrollbar-width:thin;
+  grid-column:1;grid-row:2;align-self:end;min-height:0;max-height:48dvh;
+  overflow-y:auto;overscroll-behavior:contain;border:0;padding:4px 0 0;gap:8px;
  }
  .app[data-interface-template="tablet"] .karaoke-screen:not(.karaoke-video-mode) .karaoke-timeline .time-label{
   font-size:12px;

@@ -42,7 +42,7 @@ for(const storedTemplate of ['tablet','liquid'])test('architecture profile link 
  await expect(page.getByText('Архитектура проекта',{exact:true})).toHaveCount(0);
  await expect(page.getByRole('link',{name:panelName,exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Шаблоны интерфейса',exact:true})).toHaveCount(0);
- await expect(page.locator('.app')).toHaveAttribute('data-interface-template','default');
+ await expect(page.locator('.app')).toHaveAttribute('data-interface-template','tablet');
 });
 for(const admin of [false,true]){
  test('architecture profile link follows server admin permission: '+admin,async({page})=>{
@@ -60,7 +60,7 @@ for(const admin of [false,true]){
   const link=page.getByText('Архитектура проекта',{exact:true});
   const panel=page.getByRole('link',{name:panelName,exact:true});
   const picker=page.getByRole('button',{name:'Шаблоны интерфейса',exact:true});
-  await expect(page.locator('.app')).toHaveAttribute('data-interface-template','default');
+  await expect(page.locator('.app')).toHaveAttribute('data-interface-template','tablet');
   if(admin){
    await expect(link).toBeVisible();await expect(picker).toBeVisible();
    await expect(panel).toBeVisible();
@@ -68,16 +68,20 @@ for(const admin of [false,true]){
    await expect(panel).toHaveAttribute('target','_blank');
    await expect(panel).toHaveAttribute('rel','noopener noreferrer');
    expect(await panel.evaluate(el=>el.nextElementSibling?.textContent?.trim())).toBe('Архитектура проекта');
-   await expect(picker).toHaveAttribute('aria-description','default');
+   await expect(picker).toHaveAttribute('aria-description','tablet');
    await picker.click();
    const dialog=page.getByRole('dialog',{name:'Шаблоны интерфейса',exact:true});
    const baseline=dialog.getByRole('button',{name:'default',exact:true});
    await expect(dialog).toBeVisible();
    await expect(dialog.locator('button[aria-pressed]')).toHaveCount(3);
-   await expect(baseline).toHaveAttribute('aria-pressed','true');
+   await expect(baseline).toHaveAttribute('aria-pressed','false');
    const tablet=dialog.getByRole('button',{name:'Tablet',exact:true});
    const root=await page.locator('.app').elementHandle();
    if(!root)throw Error('Missing host');
+   await expect(tablet).toHaveAttribute('aria-pressed','true');
+   await baseline.click();
+   await expect(page.locator('.app')).toHaveAttribute('data-interface-template','default');
+   await picker.click();
    await expect(tablet).toHaveAttribute('aria-pressed','false');
    await tablet.click();
    await expect(dialog).toHaveCount(0);
@@ -145,13 +149,13 @@ for(const storedTemplate of ['tablet','liquid'])test('template picker fails clos
  await expect(page.getByRole('heading',{name:'Профиль',exact:true})).toBeVisible();
  await expect(page.getByRole('link',{name:panelName,exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Шаблоны интерфейса',exact:true})).toHaveCount(0);
- await expect(page.locator('.app')).toHaveAttribute('data-interface-template','default');
+ await expect(page.locator('.app')).toHaveAttribute('data-interface-template','tablet');
 });
 
-test('default template keeps the same mounted host and styles across ordinary routes',async({page})=>{
+test('tablet template keeps the same mounted host and styles across ordinary routes',async({page})=>{
  await mockApi(page,'guest');
  await page.goto('/#/home');
- const host=page.locator('.app[data-interface-template="default"]');
+ const host=page.locator('.app[data-interface-template="tablet"]');
  await expect(host).toHaveCount(1);
  await expect(host).toHaveAttribute('data-am-host','true');
  await expect(host.locator('[data-am-surface="content"]')).toHaveCount(1);

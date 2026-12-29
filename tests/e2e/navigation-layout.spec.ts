@@ -59,8 +59,8 @@ test('tabs restore their nested route without reopening playback',async({page})=
 });
 test('tablet portrait shell and navigation fit in both themes',async({page})=>{
  await mockApi(page);await page.setViewportSize({width:768,height:1024});await page.goto('/#/settings');
- const nav=page.getByRole('navigation'),app=page.locator('.app');await expect(app).toHaveCSS('max-width','720px');
- for(let i=0;i<2;i++){const b=await nav.boundingBox();expect(b!.x).toBeGreaterThanOrEqual(24);expect(b!.x+b!.width).toBeLessThanOrEqual(744);await page.getByRole('button',{name:'Сменить тему'}).click()}
+ const nav=page.getByRole('navigation'),app=page.locator('.app');await expect(app).toHaveAttribute('data-interface-template','tablet');
+ for(let i=0;i<2;i++){const b=await nav.boundingBox();expect(b!.x).toBe(0);expect(b!.width).toBe(168);expect(b!.height).toBe(1024);await page.getByRole('button',{name:'Сменить тему'}).click()}
 });
 
 test('compact profile separates account actions and app settings',async({page})=>{

@@ -36,7 +36,7 @@ for(const {code:lang} of languages)test('application matrix '+lang,async({page})
    await test.step(theme+' '+width,async()=>{
     await page.setViewportSize({width,height:width===320?664:width===768?1024:844});
     await expect(page.locator('.app')).toHaveAttribute('data-theme',theme);
-    await expect(page.locator('.app')).toHaveAttribute('data-interface-template','default');
+    await expect(page.locator('.app')).toHaveAttribute('data-interface-template','tablet');
     await expect(page.getByRole('button',{name:t('Шаблоны интерфейса',lang),exact:true})).toHaveCount(0);
     await expect(page.getByRole('heading',{name:t('Профиль',lang),exact:true})).toBeVisible();
     await expect(page.getByRole('combobox',{name:t('Язык приложения',lang)})).toHaveCount(0);await page.getByRole('button',{name:t('Настройки',lang),exact:true}).click();await expect(page.getByRole('combobox',{name:t('Язык приложения',lang)})).toHaveValue(lang);await geometry(page,width);await page.goto('/#/profile');
