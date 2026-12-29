@@ -1,0 +1,53 @@
+name: Verify public web assets
+on:
+  push:
+    branches: ['qa/web-assets-29-*']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 464d64382873bd2ac13aa94c850c120d1cc6cedf
+          persist-credentials: false
+      - name: Check release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/52484357083 --jq '.head_sha' | grep -Fx 7b67a14d172aa6188bd2bf581c2c3ebe3571b6c3
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/18128218943/zip > "$RUNNER_TEMP/web.zip"
+          echo "6eadc52435f05adafe0564a8b2ea051284fc7fe93449f59679d6a74bd1522d04  $RUNNER_TEMP/web.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/web.zip" -d "$RUNNER_TEMP/site"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os,json,subprocess,hashlib,base64,re
+          root=Path(os.environ['RUNNER_TEMP'])/'site'
+          old=Path('app')
+          v=json.loads((root/'version.json').read_text())
+          assert v['originBuild']=='7b67a14d172aa6188bd2bf581c2c3ebe3571b6c3' and v['version']=='0.9.5+2079.1',v['version']
+          files={}
+          for p in root.rglob('*'):
+              assert not p.is_symlink()
+              if not p.is_file():continue
+              key=p.relative_to(root).as_posix()
+              if key.startswith(('panel/','demo/')):continue
+              assert not key.startswith('.') and not key.endswith(('.map','.ts','.tsx','.env'))
+              if (old/key).is_file() and (old/key).read_bytes()==p.read_bytes():continue
+              assert re.fullmatch(r'(index\.html|version\.json|assets/[\w.-]+\.(js|css))',key),key
+              data=p.read_bytes()
+              assert not re.search(rb'-----BEGIN [A-Z ]*PRIVATE KEY|ghp_[a-zA-Z0-9]{36}|github_pat_|sourceMappingURL=<(?!data)',data)
+              files[key]=data
+          assert 'index.html' in files and 'version.json' in files
+          for key,data in files.items():
+              print('WEBFILE',key,subprocess.check_output(['git','hash-object','--stdin'],input=data).decode().strip(),len(data),hashlib.sha256(data).hexdigest())
+          for p in (old/'assets').glob('*'):
+              if p.suffix in ['.css','.js'] and not (root/'assets'/p.name).exists():print('WEBOLD',p.as_posix())
+          for key,data in files.items():
+              for i in range(0,len(data),6000):
+                  print('WEBPART',key,i,base64.b64encode(data[i:i+6000]).decode())
+          PY
