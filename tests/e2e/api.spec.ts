@@ -752,7 +752,7 @@ test('global generation pause updates list and detail without reloading and does
 });
 
 
-test('generation 502 disables creation across the app without hiding ready playback',async({page})=>{
+test('generation 502 keeps creation available without hiding ready playback',async({page})=>{
  const api=await mockApi(page,'accepted');let attempts=0;
  await page.route(/^https:\/\/[^/]+\/demo\/karaoke$/,async route=>{
   const req=route.request();const headers={'Access-Control-Allow-Origin':req.headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
@@ -762,13 +762,13 @@ test('generation 502 disables creation across the app without hiding ready playb
  await page.goto('/#/search');await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song two');
  await page.getByRole('button',{name:'Test song two',exact:true}).click();
  await page.getByRole('button',{name:'Создать караоке',exact:true}).click();
- await expect(page.getByRole('button',{name:'Временно недоступно',exact:true})).toBeDisabled();
- await expect(page.getByText('Создание караоке временно недоступно. Попробуйте позже.',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
+ await expect(page.getByText('Не удалось добавить в очередь. Попробуйте ещё раз.',{exact:true})).toBeVisible();
  await expect(page.getByText('API HTTP 502',{exact:false})).toHaveCount(0);
  api.setGenerationEnabled(true);
- await expect(page.getByRole('button',{name:'Временно недоступно',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
  await page.reload();
- await expect(page.getByRole('button',{name:'Временно недоступно',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Создать караоке',exact:true})).toBeEnabled();
  expect(attempts).toBe(1);
  await page.getByRole('navigation').getByRole('button',{name:'Поиск',exact:true}).click();
  await page.getByRole('textbox',{name:'Поиск песни'}).fill('Other artist');

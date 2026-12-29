@@ -38,7 +38,11 @@ export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],
    if(socket&&socket.readyState<=1)socket.close();
   },32000);
   const deadline=setTimeout(()=>{
-   if(remaining.size&&!controller.signal.aborted)delayed?.([...remaining]);
+   if(remaining.size&&!controller.signal.aborted){
+    delayed?.([...remaining]);
+    // Reconnect only the unresolved IDs if the server still sends just pongs.
+    if(socket?.readyState===1)socket.close();
+   }
   },75000);
   const heartbeat=setInterval(()=>{
    if(!socket)return;
