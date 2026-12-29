@@ -3,7 +3,9 @@ type BackButton={show:()=>unknown;hide:()=>unknown;onClick:(fn:()=>void)=>unknow
 type NativeBridge={postEvent?:(event:string,callback:false,params:{is_visible:boolean})=>void};
 type NativeApp={BackButton?:BackButton;isVersionAtLeast?:(version:string)=>boolean;onEvent?:(event:string,fn:()=>void)=>unknown;offEvent?:(event:string,fn:()=>void)=>unknown};
 export function useTelegramBack(mode:'checking'|'mini'|'browser',nested:boolean,routeKey:string,onBack:()=>void){
- const latest=useRef({nested,routeKey,onBack});latest.current={nested,routeKey,onBack};
+ const latest=useRef({nested,routeKey,onBack});
+ // A suspended render must not replace the callback of the visible screen.
+ useLayoutEffect(()=>{latest.current={nested,routeKey,onBack}});
  const synchronize=useRef<(()=>void)|null>(null);
  // Keep one bridge subscription for the lifetime of the Mini App. A nested
  // route change must not briefly hide the native button or detach its callback.
@@ -52,11 +54,10 @@ export function useTelegramBack(mode:'checking'|'mini'|'browser',nested:boolean,
   }
   function activated(){resync()}
   function resume(){if(document.visibilityState!=='hidden')resync()}
-  function bridgeChanged(){if(document.visibilityState!=='hidden'&&app!==(window as Window & {Telegram?:{WebApp?:NativeApp}}).Telegram?.WebApp)resync()}
   synchronize.current=()=>{attempts=0;window.clearTimeout(timer);timer=undefined;attach()};
   resync();
-  window.addEventListener('focus',resume);window.addEventListener('pageshow',resume);window.addEventListener('anyminus:telegram-resume',bridgeChanged);document.addEventListener('visibilitychange',resume);
-  return()=>{alive=false;synchronize.current=null;window.clearTimeout(timer);window.clearTimeout(settleTimer);window.removeEventListener('focus',resume);window.removeEventListener('pageshow',resume);window.removeEventListener('anyminus:telegram-resume',bridgeChanged);document.removeEventListener('visibilitychange',resume);detachApp();detach(true)};
+  window.addEventListener('focus',resume);window.addEventListener('pageshow',resume);window.addEventListener('anyminus:telegram-resume',resume);document.addEventListener('visibilitychange',resume);
+  return()=>{alive=false;synchronize.current=null;window.clearTimeout(timer);window.clearTimeout(settleTimer);window.removeEventListener('focus',resume);window.removeEventListener('pageshow',resume);window.removeEventListener('anyminus:telegram-resume',resume);document.removeEventListener('visibilitychange',resume);detachApp();detach(true)};
  },[mode]);
  useLayoutEffect(()=>{synchronize.current?.()},[mode,nested,routeKey]);
  // Suppress in-page arrows during launch detection and for every Mini App,

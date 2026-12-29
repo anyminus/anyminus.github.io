@@ -1143,3 +1143,12 @@ test('search opt-in uses a bounded cursor and preserves the exact query and auth
  for(const bad of ['1','sp1.0123456789abcdef01234567.5.0.0','sp1.0123456789abcdef01234567.0.0.0','sp1.0123456789abcdef01234567.1.0.2'])assert.throws(()=>api.search('Synthetic query',undefined,undefined,bad));
  assert.equal(calls.length,2);
 });
+
+test('review and original song detail return one profile level at a time',()=>{
+ const nav=createTabHistory('#/lyrics-review');
+ assert.equal(nav.active,'profile');
+ nav.push('#/track/101');
+ const restored=createTabHistory(nav.current,nav.snapshot());
+ assert.equal(restored.back(),'#/lyrics-review');
+ assert.equal(restored.back(),'#/profile');
+});
