@@ -29,7 +29,7 @@ export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],
      }catch{}
     };
     ws.onclose=()=>{socket=undefined;retry()};
-   }catch{if(!controller.signal.aborted)for(const id of remaining)retrying?.(id);retry()}
+   }catch{retry()}
   }
   // A live socket may keep replying pong without delivering a track result.
   const refresh=setTimeout(()=>{
