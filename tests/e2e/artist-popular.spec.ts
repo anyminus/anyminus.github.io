@@ -112,7 +112,7 @@ test('artist rows show pending and review states without duplicate orders',async
  await expect(row.getByText('Синхронизация текста',{exact:true})).toBeVisible();
  await expect(review.getByText('Ожидает проверки',{exact:true})).toBeVisible();
  for(const item of [row,review])await expect(item.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
- await expect(rows.filter({hasText:'No lyrics song'}).getByText('Поиск текста…',{exact:true})).toBeVisible();
+ await expect(rows.filter({hasText:'No lyrics song'}).getByText('Уточняем статус текста…',{exact:true})).toBeVisible();
  await expect(rows.getByText('Подготавливаем текст песни',{exact:true})).toHaveCount(0);
  await expect(rows.getByText('Текст на проверке',{exact:true})).toHaveCount(0);
  const create=rows.filter({hasText:'New song'}).getByRole('button',{name:'Создать караоке',exact:true});
@@ -145,7 +145,7 @@ test('artist streams unknown tracks while pagination fails',async({page})=>{
  await expect.poll(()=>!!send).toBe(true);
  send!(JSON.stringify({type:'lyrics.status',state:'LRC',trackId:'802'}));
  await expect(rows.nth(1).getByText('Создать караоке')).toBeVisible();
- await expect(rows.first().getByText('Поиск текста…')).toBeVisible();
+ await expect(rows.first().getByText('Уточняем статус текста…')).toBeVisible();
 });
 
 test('Bi-2 publications update the open artist and survive stale list snapshots',async({page})=>{
