@@ -118,3 +118,26 @@ test('artist rows keep the standard create action for existing unpublished lyric
  await expect(page).toHaveURL(/#\/artist\/Artist\?author_id=42$/);
  expect(app.enqueued).toBe(0);
 });
+
+test('artist streams unknown tracks while pagination fails',async({page})=>{
+ await mockApi(page);
+ const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+ const items=Array.from({length:20},(_,i)=>({providerTrackId:String(801+i),title:'Song '+i,artist:'Artist',durationMs:120000}));
+ await page.route(/\/demo\/artists\/popular(?:\?|$)/,r=>r.request().url().includes('cursor=')?
+  r.fulfill({headers,status:503,json:{error:'artist_database_unavailable'}}):
+  r.fulfill({headers,json:{artistId:'42',name:'Artist',items,nextCursor:'20'}}));
+ await page.route(/\/demo\/notifications\/ticket\?scope=lyrics/,r=>r.fulfill({headers,json:{ticket:'test-ticket'}}));
+ let send:((s:string)=>void)|undefined;
+ await page.routeWebSocket(/\/demo\/notifications\/ws/,socket=>{send=s=>socket.send(s)});
+ await page.goto('/#/artist/Artist');
+ await page.getByRole('button',{name:'Популярные песни'}).click();
+ const rows=page.locator('.track-row');
+ await rows.last().scrollIntoViewIfNeeded();
+ await expect(page.getByText(/HTTP 503.*DB/)).toBeInViewport();
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await expect(page.getByRole('button',{name:'Повторить запрос'})).toBeInViewport();
+ await expect.poll(()=>!!send).toBe(true);
+ send!(JSON.stringify({type:'lyrics.status',state:'LRC',trackId:'802'}));
+ await expect(rows.nth(1).getByText('Создать караоке')).toBeVisible();
+ await expect(rows.first().getByText('Поиск текста…')).toBeVisible();
+});

@@ -29,13 +29,13 @@ export function subscribeLyrics(ids:string[],origin:string,ticket:(ids:string[],
      }catch{}
     };
     ws.onclose=()=>{socket=undefined;retry()};
-   }catch{retry()}
+   }catch{if(!controller.signal.aborted)for(const id of remaining)retrying?.(id);retry()}
   }
   // A live socket may keep replying pong without delivering a track result.
   const refresh=setTimeout(()=>{
    if(!remaining.size||controller.signal.aborted)return;
    for(const id of remaining)retrying?.(id);
-   if(socket?.readyState===1)socket.close();
+   if(socket&&socket.readyState<=1)socket.close();
   },32000);
   const deadline=setTimeout(()=>{
    if(remaining.size&&!controller.signal.aborted)delayed?.([...remaining]);

@@ -392,7 +392,7 @@ export async function lookupTrack(id:string,signal:AbortSignal):Promise<LiveTrac
     if(next!==undefined&&next!==null&&(typeof next!=='string'||!['20','40','60','80'].includes(next)||Number(next)!==Number(cursor??0)+20))throw Error(trUi('Некорректная пагинация артиста'));
     if(!c.signal.aborted&&active.current===c){const complete={name:artistName,artistId:payload.artistId,items:[...previous.items,...items],cursor:typeof next==='string'?next:null,error:'',loading:false};snapshot.current={key,at:Date.now(),result:complete};setResult(complete)}
    }catch(e){
-    if(!c.signal.aborted&&active.current===c)setResult({...previous,error:e instanceof ApiError&&[404,501].includes(e.status)?trUi('Популярные песни пока недоступны: требуется обновление API.'):e instanceof Error?e.message:trUi('Не удалось загрузить популярные песни'),loading:false});
+    if(!c.signal.aborted&&active.current===c)setResult({...previous,error:e instanceof ApiError&&e.status===503?trUi('Не удалось загрузить популярные песни')+' (HTTP 503'+('apiCode' in e&&e.apiCode==='artist_database_unavailable'?' · DB':'')+')':e instanceof ApiError&&[404,501].includes(e.status)?trUi('Популярные песни пока недоступны: требуется обновление API.'):e instanceof Error?e.message:trUi('Не удалось загрузить популярные песни'),loading:false});
    }finally{clearTimeout(deadline);if(active.current===c)busy.current=false}
   }
   useEffect(()=>{
