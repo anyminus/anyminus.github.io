@@ -1,3 +1,4 @@
+import {androidCaptureRate} from './videoBudget.mjs';
 import {awaitCapture,captureReady,CaptureStalled,reopenCapture} from './captureRecovery';
 import {sendPrepared,classifyTransfer,reportIncident} from './recordingIncident.mjs';
 import {readProfiles,videoPreset} from './videoProfiles';
@@ -493,6 +494,7 @@ function useVideoKaraokeController(props:Props){
    }
    step.current='encoder';
    const stream=new MediaStream([...videoTracks,...prepared.stream.getAudioTracks()]);
+   if(androidRecorder())profile.current={...profile.current,bitrate:androidCaptureRate(profile.current.bitrate,props.audio.current?.length)};
    let r:MediaRecorder;try{r=startRecorder(stream,true,profile.current,desktopRecording(props.telegramMode));}catch(e){if(apple){frozenStats.current=captureStats();cancel();setUnsupported(true);warnRecording('mp4',trUi('На этом iPhone/iPad не удалось запустить запись MP4. Видеокараоке недоступно в текущем браузере.'),e instanceof Error?e.name:undefined);return;}throw e;}recordingStartedAt.current=performance.now();recorder.current=r;
    noteTake('recorder-start',{mimeType:r.mimeType,audioBitsPerSecond:r.audioBitsPerSecond,videoBitsPerSecond:r.videoBitsPerSecond,canvasSize:fixedCanvas.current??null,captureProfile:{...profile.current},snapshot:recordingSnapshot()});
    const {title,artist,album,releaseYear}=latest.current;

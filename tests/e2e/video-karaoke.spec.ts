@@ -229,20 +229,25 @@ test('unsupported recorder leaves normal karaoke available without requesting ca
  await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeEnabled();
  expect(await page.evaluate(()=>Reflect.get(window,'__cameraCalls'))).toBe(0);
 });
-test('Android camera constraints fallback preserves branded canvas recording',async({page})=>{
- await page.addInitScript(()=>{
+for(const webmOnly of [false,true])test('Android camera constraints fallback preserves branded canvas recording '+(webmOnly?'WebM only':'preferred MP4'),async({page})=>{
+ await page.addInitScript(forceWebm=>{
+ if(forceWebm){
+  const supports=MediaRecorder.isTypeSupported.bind(MediaRecorder);
+  MediaRecorder.isTypeSupported=type=>!type.startsWith('video/mp4')&&supports(type);
+ }
  Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (Linux; Android 14) Chrome/134.0.0.0 Mobile Safari/537.36'});
  const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);Reflect.set(window,'__cameraCalls',0);
  Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async(c:MediaStreamConstraints)=>{const count=Number(Reflect.get(window,'__cameraCalls'))+1;Reflect.set(window,'__cameraCalls',count);if(count===1)throw new DOMException('unsupported constraints','OverconstrainedError');return get(c)}});
  const start=MediaRecorder.prototype.start;MediaRecorder.prototype.start=function(...args:Parameters<MediaRecorder['start']>){if(this.stream.getVideoTracks().length)Reflect.set(window,'__androidMime',this.mimeType);return start.apply(this,args)};
- });
+ },webmOnly);
  await mockApi(page);
  await page.route(/^https:\/\/[^/]+\/demo\/catalog\/media\/[^/]+\/lyrics(?:\?|$)/,r=>r.fulfill({json:{state:'available',format:'LRC',timing:'line',lines:[{text:'Android line',startMs:0,endMs:5000,startOrigin:'source'}]},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173','Access-Control-Allow-Credentials':'true'}}));
  await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();await expect(page.getByRole('button',{name:'Android line',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы в наушниках?'}).getByRole('button',{name:'Нет',exact:true}).click();await page.getByRole('button',{name:'Настройки звука',exact:true}).click();await expect(page.getByRole('checkbox',{name:'Текст на видео'})).toBeChecked();await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await expect(page.locator('canvas.video-overlay')).toHaveClass(/visible/);
  expect(await page.evaluate(()=>Reflect.get(window,'__cameraCalls'))).toBe(2);
  await page.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(page.getByRole('timer').filter({hasText:/^REC \d+:\d{2}$/})).toBeVisible({timeout:20000});
- expect(await page.evaluate(()=>Reflect.get(window,'__androidMime'))).toMatch(/video\/webm/);
+ const mp4Supported=await page.evaluate(()=>['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4'].some(type=>MediaRecorder.isTypeSupported(type)));
+ expect(await page.evaluate(()=>Reflect.get(window,'__androidMime'))).toMatch(mp4Supported?/video\/mp4/:/video\/webm/);
  await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
 

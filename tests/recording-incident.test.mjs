@@ -29,3 +29,10 @@ test('long karaoke fits upload budget with audio and even dimensions',()=>{
  }
  for(const seconds of [NaN,0,901])assert.throws(()=>storyVideoPlan(seconds,720));
 });
+
+import {androidCaptureRate} from '../src/videoBudget.mjs';
+test('Android capture preserves short takes and budgets 15 minutes under the stop limit',()=>{
+ assert.equal(androidCaptureRate(2800000,240),2800000);
+ assert.ok((androidCaptureRate(2800000,900)+256000)*900/8<180*1024*1024);
+ assert.equal(androidCaptureRate(500000,900),500000);
+});
