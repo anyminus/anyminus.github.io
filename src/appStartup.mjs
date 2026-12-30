@@ -4,6 +4,9 @@ const statusCopy = {
  en: ['Loading is taking longer. Checking your connection…','Could not load the app. We’ll keep trying…','Could not open the app. Please reopen it.'],
  de: ['Das Laden dauert länger. Verbindung wird geprüft…','Die App konnte nicht geladen werden. Wir versuchen es weiter…','Die App konnte nicht geöffnet werden. Öffnen Sie sie erneut.'],
  es: ['La carga está tardando más. Comprobando tu conexión…','No se pudo cargar la aplicación. Seguiremos intentándolo…','No se pudo abrir la aplicación. Vuelve a abrirla.'],
+ id: ['Pemuatan lebih lama. Memeriksa koneksi…','Aplikasi gagal dimuat. Mencoba lagi…','Aplikasi tidak dapat dibuka. Silakan buka kembali.'],
+ vi: ['Tải lâu hơn dự kiến. Đang kiểm tra kết nối…','Không tải được ứng dụng. Đang thử lại…','Không mở được ứng dụng. Vui lòng mở lại.'],
+ th: ['ใช้เวลาโหลดนานกว่าปกติ กำลังตรวจสอบการเชื่อมต่อ…','โหลดแอปไม่ได้ กำลังลองอีกครั้ง…','ไม่สามารถเปิดแอปได้ โปรดเปิดใหม่อีกครั้ง'],
  el: ['Η φόρτωση διαρκεί περισσότερο. Ελέγχουμε τη σύνδεση…','Δεν ήταν δυνατή η φόρτωση της εφαρμογής. Θα συνεχίσουμε να προσπαθούμε…','Δεν ήταν δυνατό το άνοιγμα της εφαρμογής. Ανοίξτε την ξανά.'],
 };
 const startupCss = '#am-startup-status{box-sizing:border-box;position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(90vw,24rem);margin:0;padding:1rem;text-align:center;font:400 1rem/1.5 system-ui,sans-serif;color:#f5f4fa;background:#101019;border-radius:1rem;}#am-startup-status[hidden]{display:none;}@media(prefers-color-scheme:light){#am-startup-status{color:#181726;background:#f7f6fb;}}';

@@ -1,3 +1,4 @@
+import {t as trUi} from './i18n.mjs';
 import {createReviewMedia} from './reviewMedia.mjs';
 import {readReviewWithReconnect,reviewFailure,type ReviewConnection} from './lyricsReviewConnection';
 import {useEffect,useRef,useState} from 'react';
@@ -51,9 +52,9 @@ export function LyricsReview({token,recheck,onKaraokeStart}:{onKaraokeStart:()=>
   try{
    const result=await api.lyricsReviewRetry(id,version,token,c.signal);
    if(result?.queued!==true)throw Error('retry declined');
-   if(!c.signal.aborted)setPendingPublishNotice('Обработка текста поставлена в очередь.');
+   if(!c.signal.aborted)setPendingPublishNotice(trUi('Обработка текста поставлена в очередь.'));
   }catch{
-   if(!c.signal.aborted)setPendingPublishNotice('Не удалось подтвердить запуск. Проверь статус песни в обновлённой очереди.');
+   if(!c.signal.aborted)setPendingPublishNotice(trUi('Не удалось подтвердить запуск. Проверь статус песни в обновлённой очереди.'));
   }finally{
    if(retryRequest.current===c){retryRequest.current=null;setRetrying('');setPendingReload(v=>v+1)}
   }
@@ -103,7 +104,7 @@ export function LyricsReview({token,recheck,onKaraokeStart}:{onKaraokeStart:()=>
    if(receipt?.accepted!==true)throw Error('decision unconfirmed');
    const latest=await api.lyricsQualityReview(draft.id,token,signal);
    if(!matchesPendingReviewReadback(latest,draft,kind))throw Error('decision readback unconfirmed');
-   if(!c.signal.aborted){setPendingSelected(null);setPendingPublishNotice(kind==='publish'?'Караоке опубликовано.':'Отмечено: требуется доработка.');setPendingReload(v=>v+1)}
+   if(!c.signal.aborted){setPendingSelected(null);setPendingPublishNotice(kind==='publish'?trUi('Караоке опубликовано.'):trUi('Отмечено: требуется доработка.'));setPendingReload(v=>v+1)}
   }catch{if(!c.signal.aborted)setPendingActionError(true)}
   finally{if(pendingWrite.current===c){pendingWrite.current=null;setPendingPublishBusy(false)}}
  }
@@ -193,27 +194,27 @@ export function LyricsReview({token,recheck,onKaraokeStart}:{onKaraokeStart:()=>
      const receipt=await api.lyricsQualitySelect(draft.id,token,signal);
      const latest=await api.lyricsQualityReview(draft.id,token,signal);
      if(receipt?.accepted!==true||!matchesPendingReviewReadback(latest,{...draft,candidate:false,version:draft.version+1},'loaded'))throw Error('selection conflict');
-     if(!c.signal.aborted){setPendingSelected(null);setPendingReload(v=>v+1);setPendingPublishNotice('Версия выбрана для проверки. Песня ещё не опубликована.')}
+     if(!c.signal.aborted){setPendingSelected(null);setPendingReload(v=>v+1);setPendingPublishNotice(trUi('Версия выбрана для проверки. Песня ещё не опубликована.'))}
     }catch{if(!c.signal.aborted)setPendingActionError(true)}
     finally{if(pendingWrite.current===c){pendingWrite.current=null;setPendingPublishBusy(false)}}
    }:undefined} busy={pendingPublishBusy} error={pendingActionError} onBack={()=>{if(!pendingWrite.current)setPendingSelected(null)}} onDecision={decidePending} loadStems={(signal,report)=>loadReviewMedia(draft,token,signal,report)}/>;
  }
- return <><section className="ds-profile am-lyrics-review" aria-label="Караоке без исходного текста">
-  <h2>Караоке без исходного текста</h2>
+ return <><section className="ds-profile am-lyrics-review" aria-label={trUi('Караоке без исходного текста')}>
+  <h2>{trUi('Караоке без исходного текста')}</h2>
   {pendingPublishNotice&&<p role="status">{pendingPublishNotice}</p>}
-  <Button variant="secondary" disabled={pendingPublishBusy||!!retrying} onClick={()=>{setPendingSelected(null);setPendingReload(v=>v+1)}}>Обновить очередь</Button>
-  {pendingLoading&&<p role="status">Загрузка очереди…</p>}
-  {pendingError&&<p role="alert">Не удалось загрузить очередь проверки.</p>}
-  {pending.map(row=><ReviewTrackRow key={row.id} {...row} label={row.candidate?'Выбери версию · '+(pending.filter(p=>p.trackId===row.trackId).indexOf(row)+1):'Текст на проверке'} disabled={pendingPublishBusy||!!retrying} open={()=>{setPendingPublishNotice('');setSelected(null);setPendingSelected(row)}}/>)}
- {jobsLoading&&<p role="status">Загрузка заданий обработки…</p>}
- {jobsError&&<p role="alert">Не удалось загрузить задания обработки.</p>}
- {jobs.filter(row=>!pending.some(p=>p.trackId===row.trackId)).map(row=><div key={row.id}><ReviewTrackRow trackId={row.trackId} title={row.title||'Трек '+row.trackId} artist={row.artist} label={row.status==='failed'?'Ошибка обработки':row.status==='awaiting_revision'?'Ожидает регистрации ревизии':'Текст обрабатывается'}/>
+  <Button variant="secondary" disabled={pendingPublishBusy||!!retrying} onClick={()=>{setPendingSelected(null);setPendingReload(v=>v+1)}}>{trUi('Обновить очередь')}</Button>
+  {pendingLoading&&<p role="status">{trUi('Загрузка очереди…')}</p>}
+  {pendingError&&<p role="alert">{trUi('Не удалось загрузить очередь проверки.')}</p>}
+  {pending.map(row=><ReviewTrackRow key={row.id} {...row} label={row.candidate?trUi('Выбери версию · ')+(pending.filter(p=>p.trackId===row.trackId).indexOf(row)+1):trUi('Текст на проверке')} disabled={pendingPublishBusy||!!retrying} open={()=>{setPendingPublishNotice('');setSelected(null);setPendingSelected(row)}}/>)}
+ {jobsLoading&&<p role="status">{trUi('Загрузка заданий обработки…')}</p>}
+ {jobsError&&<p role="alert">{trUi('Не удалось загрузить задания обработки.')}</p>}
+ {jobs.filter(row=>!pending.some(p=>p.trackId===row.trackId)).map(row=><div key={row.id}><ReviewTrackRow trackId={row.trackId} title={row.title||trUi('Трек ')+row.trackId} artist={row.artist} label={row.status==='failed'?trUi('Ошибка обработки'):row.status==='awaiting_revision'?trUi('Ожидает регистрации ревизии'):trUi('Текст обрабатывается')}/>
   {row.status==='failed'&&typeof row.failureReason==='string'&&row.failureReason&&<p>{row.failureReason}</p>}
-  {row.status==='failed'&&row.failureVersion&&<Button variant="secondary" disabled={!!retrying||pendingPublishBusy} onClick={()=>void repeatText(row.id,row.failureVersion!)}>{retrying===row.id?'Запускаем…':'Повторить обработку текста'}</Button>}
+  {row.status==='failed'&&row.failureVersion&&<Button variant="secondary" disabled={!!retrying||pendingPublishBusy} onClick={()=>void repeatText(row.id,row.failureVersion!)}>{retrying===row.id?trUi('Запускаем…'):trUi('Повторить обработку текста')}</Button>}
  </div>)}
  {pendingSelected&&<div>
-  <button type="button" disabled={pendingPublishBusy} onClick={()=>setPendingSelected(null)}>Назад</button>
-  {pendingDetailError?<p role="alert">Не удалось открыть ревизию.</p>:<p role="status">Загрузка черновика…</p>}
+  <button type="button" disabled={pendingPublishBusy} onClick={()=>setPendingSelected(null)}>{trUi('Назад')}</button>
+  {pendingDetailError?<p role="alert">{trUi('Не удалось открыть ревизию.')}</p>:<p role="status">{trUi('Загрузка черновика…')}</p>}
  </div>}
  </section><LyricsReviewView onKaraokeStart={onKaraokeStart} suppressEmpty={pendingLoading||jobsLoading||pendingError||jobsError||pending.length>0||jobs.length>0} list={list} selected={selected} select={id=>{setNotice(null);setPendingSelected(null);setSelected(id)}} detail={detail?.id===selected?detail:null} audio={detail?.id===selected?audio:''} status={status} error={error} busy={busy} filter={filter} setFilter={v=>{setNotice(null);setFilter(v)}} reload={()=>{if(status==='session'||status==='denied')recheck();else setRetry(v=>v+1)}} next={next} decide={decide} notice={notice}/></>;
 }
