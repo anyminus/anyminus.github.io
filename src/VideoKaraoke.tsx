@@ -1,3 +1,4 @@
+import {androidCaptureRate} from './videoBudget.mjs';
 import {awaitCapture,captureReady,CaptureStalled,reopenCapture} from './captureRecovery';
 import {sendPrepared,classifyTransfer,reportIncident} from './recordingIncident.mjs';
 import {readProfiles,videoPreset} from './videoProfiles';
@@ -85,12 +86,18 @@ const webm=['video/webm;codecs=vp8,opus','video/webm'];
 function basicSupport(){
  return window.isSecureContext&&typeof navigator.mediaDevices?.getUserMedia==='function'&&typeof MediaRecorder==='function'&&typeof MediaStream==='function'&&typeof AudioContext==='function'&&typeof AudioContext.prototype.createMediaStreamDestination==='function'&&typeof AudioContext.prototype.createMediaStreamSource==='function'&&typeof HTMLVideoElement.prototype.play==='function';
 }
-// Android Chromium generally prefers WebM; Safari can use MP4. A positive
+// Prefer directly shareable AVC/AAC on Android. A positive
 // isTypeSupported does not guarantee available hardware/resources at start().
 function desktopRecording(mode:Props['telegramMode']){return mode==='mini'&&!appleMobile()&&desktopRecordingClient(nativeShareClient(),navigator.platform,navigator.userAgent)}
+function androidRecorder(){return /Android/i.test(navigator.userAgent)}
+function androidFormats(){
+ return ['video/mp4;codecs=avc1.42E01F,mp4a.40.2',...mp4,...webm].filter(type=>{
+  try{return typeof MediaRecorder.isTypeSupported!=='function'||MediaRecorder.isTypeSupported(type)}catch{return false}
+ });
+}
 function startRecorder(stream:MediaStream,overlay:boolean,profile:CaptureProfile,desktop:boolean){
  let last:unknown;
- for(const mimeType of (appleMobile()?mp4:[...(!desktop&&(overlay||/Android/i.test(navigator.userAgent))?[...webm,...mp4]:[...mp4,...webm]),''])){
+ for(const mimeType of (appleMobile()?mp4:androidRecorder()?androidFormats():[...(!desktop&&overlay?[...webm,...mp4]:[...mp4,...webm]),''])){
   try{
    if(mimeType&&typeof MediaRecorder.isTypeSupported==='function'&&!MediaRecorder.isTypeSupported(mimeType))continue;
    const recorder=new MediaRecorder(stream,{...(mimeType?{mimeType}:{}),videoBitsPerSecond:profile.bitrate,audioBitsPerSecond:256000});
@@ -225,9 +232,10 @@ function useVideoKaraokeController(props:Props){
  }
  function warnRecording(issue:string,message:string,exception?:string){setError(message);report('result','failed',issue,exception)}
  function interrupt(issue:string,message:string,exception?:string){if(recorder.current&&!stopReason.current)report('result','failed',issue,exception);finish(message)}
+ const conversionInfo=useRef<Record<string,string>>({});
  function report(operation:string,reason:string,issue?:string,exception?:string){
   const token=props.accountToken;
-  const stats=operation==='result'?(frozenStats.current??captureStats()):{build:__ANYMINUS_VERSION__,step:'result',network:navigator.onLine?'online':'offline',visibility:document.visibilityState};
+  const stats=operation==='result'?(frozenStats.current??captureStats()):{...conversionInfo.current,bytes:result?.file.size,format:result?.file.type.split('/')[1],ms:frozenStats.current?.ms,width:frozenStats.current?.width,height:frozenStats.current?.height,android:navigator.userAgent.match(/Android ([0-9.]+)/)?.[1],chrome:navigator.userAgent.match(/Chrome\/([0-9.]+)/)?.[1],model:navigator.userAgent.match(/Android [\d.]+; ([-A-Za-z0-9 _+.]{1,36}) Build\//)?.[1],build:__ANYMINUS_VERSION__,step:'result',network:navigator.onLine?'online':'offline',visibility:document.visibilityState};
   reportIncident(token?(body:object)=>api.recordingIncident({...body,trackId:String(props.trackId),issue,stats,exception:exception&&/^(NotFound|Overconstrained|NotAllowed|NotSupported|NotReadable|InvalidState|Security|Abort|Unknown|Encoding|QuotaExceeded|Operation|Type)Error$/.test(exception)?exception:undefined},token):null,operation,reason,(nativeShareClient() as {platform?:string}|undefined)?.platform??'other');
  }
  function problem(operation:string,reason:string,message:string){
@@ -248,7 +256,7 @@ function useVideoKaraokeController(props:Props){
  const [includeLyrics,setIncludeLyrics]=useState(()=>accountInitial?.includeLyrics??readGuestVideoOptions().includeLyrics);
  const [lyricsAtTop,setLyricsAtTop]=useState(readLyricsAtTop);
  function updateLyricsAtTop(value:boolean){setLyricsAtTop(value);saveLyricsAtTop(value);}
- function updateVideoOptions(value:{maskEnabled?:boolean;includeLyrics?:boolean}){if(value.maskEnabled!==undefined)setMaskEnabled(value.maskEnabled);if(value.includeLyrics!==undefined)setIncludeLyrics(value.includeLyrics);if(!account.patch(value))saveGuestVideoOptions(value)}const recordLyrics=useRef(false);const [unsupported,setUnsupported]=useState(false);const apple=appleMobile(),missingMP4=apple&&!mp4Available(),missingCanvas=!overlaySupported();const supported=basicSupport()&&!unsupported&&!missingMP4&&!missingCanvas;
+ function updateVideoOptions(value:{maskEnabled?:boolean;includeLyrics?:boolean}){if(value.maskEnabled!==undefined)setMaskEnabled(value.maskEnabled);if(value.includeLyrics!==undefined)setIncludeLyrics(value.includeLyrics);if(!account.patch(value))saveGuestVideoOptions(value)}const recordLyrics=useRef(false);const [unsupported,setUnsupported]=useState(false);const apple=appleMobile(),missingMP4=apple&&!mp4Available(),missingCanvas=!overlaySupported();const supported=basicSupport()&&(!androidRecorder()||androidFormats().length>0)&&!unsupported&&!missingMP4&&!missingCanvas;
  const displayCanvas=useRef<HTMLCanvasElement|null>(null);
  const previewResult=useRef<HTMLVideoElement|null>(null),resultThumb=useRef<HTMLVideoElement|null>(null);const canvas=useRef<HTMLCanvasElement|null>(null),canvasStream=useRef<MediaStream|null>(null);
  const finishTimer=useRef<number|undefined>(undefined),finalizing=useRef(false),captureUsed=useRef(false);
@@ -300,7 +308,7 @@ function useVideoKaraokeController(props:Props){
  }
  function complete(r:MediaRecorder,timedOut=false){
   if(recorder.current!==r)return;
-  step.current='finalize';frozenStats.current=captureStats();
+  step.current='finalize';conversionInfo.current={};frozenStats.current={...captureStats(),...fixedCanvas.current};
   clearTimeout(finishTimer.current);clearTimeout(tailTimer.current);tailTimer.current=undefined;finishTimer.current=undefined;finalizing.current=false;recorder.current=null;
   r.ondataavailable=null;r.onstop=null;r.onerror=null;
   const type=(chunks.current.find(b=>b.type)?.type||r.mimeType||'').split(';')[0].trim().toLowerCase(),parts=chunks.current;chunks.current=[];bytes.current=0;
@@ -376,7 +384,7 @@ function useVideoKaraokeController(props:Props){
   }
   raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf);
  },[showOverlay,phase,includeLyrics,lyricsAtTop,wide]);
- useEffect(()=>{const hidden=()=>{if(!document.hidden)return;setSurveyOpen(false);if(recorder.current)interrupt('background',trUi('Запись остановлена: приложение свернули.'));else if(camera.current){cancel();warnRecording('previewHidden',trUi('Камера отключена: приложение свернули.'));}};document.addEventListener('visibilitychange',hidden);return()=>document.removeEventListener('visibilitychange',hidden);},[]);
+ useEffect(()=>{const hidden=()=>{if(!document.hidden)return;setSurveyOpen(false);if(recorder.current)interrupt('background',trUi('Запись остановлена: приложение свернули.'));else if(camera.current){cancel();setError(trUi('Камера отключена: приложение свернули.'));}};document.addEventListener('visibilitychange',hidden);return()=>document.removeEventListener('visibilitychange',hidden);},[]);
  async function enable(){
   frozenStats.current=null;
    step.current='access';
@@ -486,6 +494,7 @@ function useVideoKaraokeController(props:Props){
    }
    step.current='encoder';
    const stream=new MediaStream([...videoTracks,...prepared.stream.getAudioTracks()]);
+   if(androidRecorder())profile.current={...profile.current,bitrate:androidCaptureRate(profile.current.bitrate,props.audio.current?.length)};
    let r:MediaRecorder;try{r=startRecorder(stream,true,profile.current,desktopRecording(props.telegramMode));}catch(e){if(apple){frozenStats.current=captureStats();cancel();setUnsupported(true);warnRecording('mp4',trUi('На этом iPhone/iPad не удалось запустить запись MP4. Видеокараоке недоступно в текущем браузере.'),e instanceof Error?e.name:undefined);return;}throw e;}recordingStartedAt.current=performance.now();recorder.current=r;
    noteTake('recorder-start',{mimeType:r.mimeType,audioBitsPerSecond:r.audioBitsPerSecond,videoBitsPerSecond:r.videoBitsPerSecond,canvasSize:fixedCanvas.current??null,captureProfile:{...profile.current},snapshot:recordingSnapshot()});
    const {title,artist,album,releaseYear}=latest.current;
@@ -555,6 +564,7 @@ function useVideoKaraokeController(props:Props){
   };
   recordSave('video_save_request');
   if(desktop&&(!picker||window.top!==window.self)){offerDesktopDownload(file);return}
+  if(!picker&&!canShareFile(file)&&androidRecorder()&&file===result?.file){offerDesktopDownload(file);return}
   if(!picker&&!canShareFile(file)){recordSave('video_download_error');problem('save','unsupported',trUi('Сохранение файлов недоступно в этой версии Telegram. Обновите Telegram и повторите.'));return;}
   shareBusy.current=true;setSharing(true);setShareHint(desktop?'':trUi('Выберите «Сохранить в Файлы» в системном меню.'));
   const attempt=++shareAttempt.current;
@@ -562,7 +572,7 @@ function useVideoKaraokeController(props:Props){
    if(!desktop&&canShareFile(file)){await navigator.share({files:[file]});if(shareAttempt.current===attempt)recordSave('video_save_handoff');}
    else if(picker){const handle=await picker.call(window,{suggestedName:file.name});const writable=await handle.createWritable();await writable.write(file);await writable.close();if(shareAttempt.current===attempt)recordSave('video_saved');}
   }catch(e){if(shareAttempt.current===attempt){if(e instanceof DOMException&&e.name==='AbortError')recordSave('video_download_cancel');else if(!desktop)recordSave('video_download_error');}
-   if(mounted.current&&shareAttempt.current===attempt&&!(e instanceof DOMException&&e.name==='AbortError')){if(desktop)offerDesktopDownload(file);else problem('save','failed',trUi('Не удалось открыть сохранение файла. Повторите попытку.'));}}
+   if(mounted.current&&shareAttempt.current===attempt&&!(e instanceof DOMException&&e.name==='AbortError')){if(desktop||(androidRecorder()&&file===result?.file))offerDesktopDownload(file);else problem('save','failed',trUi('Не удалось открыть сохранение файла. Повторите попытку.'));}}
   finally{if(mounted.current&&shareAttempt.current===attempt){restoreAfterFileSheet();shareBusy.current=false;setSharing(false);}}
  }
  async function sharePreparedVideo(){
@@ -572,12 +582,13 @@ function useVideoKaraokeController(props:Props){
   const controller=new AbortController();videoShareAbort.current=controller;const attempt=++shareAttempt.current;
   const current=()=>mounted.current&&videoShareAbort.current===controller&&shareAttempt.current===attempt&&!controller.signal.aborted&&latest.current.accountToken===token;
   enqueueJourney('video_telegram_request',String(trackId));
+  delete conversionInfo.current.detail;
   shareBusy.current=true;setSharing(true);setVideoShareBusy(true);setSocialTarget(null);setShareHint(trUi('Готовим видео для отправки…'));previewResult.current?.pause();resultThumb.current?.pause();pauseStems();
   const timer=window.setTimeout(()=>controller.abort(new DOMException('Timeout','TimeoutError')),300000);
   let stage:'compress'|'upload'|'dialog'='compress';
   try{
    const cache=storyCache.current?.file===file&&storyCache.current.token===token?storyCache.current:{file,token};storyCache.current=cache;
-   const preparedFile=cache.readyFile??await prepareStoryFile(file,controller.signal,p=>{if(current())setShareHint(trUi('Готовим видео для отправки…')+' '+p+'%')},desktopRecording(props.telegramMode));
+   const preparedFile=cache.readyFile??await prepareStoryFile(file,controller.signal,p=>{if(current())setShareHint(trUi('Готовим видео для отправки…')+' '+p+'%')},androidRecorder()||desktopRecording(props.telegramMode),info=>{if(current())conversionInfo.current=info});
    if(!current())return;cache.readyFile=preparedFile;
    stage='upload';
    setShareHint(trUi('Отправляем видео в Telegram…'));
@@ -605,6 +616,7 @@ function useVideoKaraokeController(props:Props){
      reason==='network'?'Проверьте подключение к интернету и повторите попытку.':
      reason==='codec'?'Не удалось подготовить формат видео. Оригинал можно сохранить.':
      stage==='dialog'?'Не удалось отправить видео через Telegram. Запись можно сохранить.':'Не удалось передать видео. Повторите попытку или сохраните оригинал.';
+    conversionInfo.current.detail=stage==='compress'?(cause as {conversion?:string})?.conversion??'worker':stage==='upload'&&reason==='codec'?'http415':stage;
     problem('chat',reason,trUi(label));
 
 
@@ -642,9 +654,9 @@ function useVideoKaraokeController(props:Props){
    const linkTask=cache.link?Promise.resolve(cache.link):api.sharePrepare({requestId:crypto.randomUUID(),placement:'video_result',locale:getLanguage(),trackId:props.trackId},token,controller.signal).then(value=>{const prepared=normalizePreparedShare(value,props.trackId);if(!prepared||!current())throw Error('Invitation unavailable');cache.link=prepared.url;return prepared.url});
    const mediaTask=(async()=>{
     if(cache.media&&cache.media.expiresAt>Date.now()+60000&&normalizeRecordingStory(cache.media,origin))return cache.media;
-    const compress=desktopRecording(props.telegramMode)||file.type!=='video/mp4'||file.size>storyMaxBytes;
+    const compress=androidRecorder()||desktopRecording(props.telegramMode)||file.type!=='video/mp4'||file.size>storyMaxBytes;
     if(compress&&!cache.readyFile){setStoryStage(trUi('Сжимаем видео…'));setStoryProgress(0)}
-    const prepared=cache.readyFile??await prepareStoryFile(file,controller.signal,p=>{if(current())setStoryProgress(p)},desktopRecording(props.telegramMode));
+    const prepared=cache.readyFile??await prepareStoryFile(file,controller.signal,p=>{if(current())setStoryProgress(p)},androidRecorder()||desktopRecording(props.telegramMode),info=>{if(current())conversionInfo.current=info});
     if(!current())throw Error('Cancelled');cache.readyFile=prepared;
     setStoryStage(trUi('Загружаем видео…'));setStoryProgress(0);
     const media=await api.recordingStoryUpload(prepared,token,controller.signal,(p:number)=>{if(current())setStoryProgress(p)});
@@ -659,7 +671,7 @@ function useVideoKaraokeController(props:Props){
    resultThumb.current?.pause();previewResult.current?.pause();pauseStems();
    if(!requestRecordingStory(currentNative,media,origin,link,Date.now(),storyAccount.current.admin))throw Error('Story editor unavailable');
    cache.link=undefined;setStoryHint(trUi('Запрошено открытие редактора истории. Публикация не подтверждена.'));
-  }catch(cause){if(mounted.current&&storyAbort.current===controller)problem('story',controller.signal.aborted?'timeout':classifyTransfer(cause),trUi('Не удалось подготовить Stories. Повторите попытку или сохраните видео.'));controller.abort()}
+  }catch(cause){if(mounted.current&&storyAbort.current===controller){conversionInfo.current.detail=(cause as {conversion?:string})?.conversion??'story';problem('story',controller.signal.aborted?'timeout':classifyTransfer(cause),trUi('Не удалось подготовить Stories. Повторите попытку или сохраните видео.'));}controller.abort()}
   finally{clearTimeout(timer);if(storyAbort.current===controller){storyAbort.current=null;if(mounted.current){setStoryBusy(false);setStoryProgress(null);setStoryStage('')}}}
  }
  const active=phase==='preview'||phase==='starting'||phase==='recording'||phase==='finishing';
