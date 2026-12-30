@@ -4,10 +4,10 @@ const languages=['ru','en','de','es','el','id','vi','th'].map(code=>({code}));
 for(const {code} of languages)test('app routes '+code,async({page})=>{
  test.setTimeout(120000);
  await mockApi(page,'accepted');
- await page.addInitScript(lang=>localStorage.setItem('anyminus:language',lang),code);
+ await page.addInitScript(lang=>{localStorage.setItem('anyminus:language',lang);sessionStorage.setItem('anyminus:playlist-mode','1')},code);
  const errors:string[]=[];
  page.on('pageerror',err=>errors.push(err.message));
- for(const route of ['home','search','favorites','history','profile','settings','karaoke-ready','karaoke-notifications','lyrics-notifications','artist/Test%20artist','track/101','lyrics-review','public-playlists-admin','collection/11000000-0000-4000-8000-000000000001','public-playlist/22000000-0000-4000-8000-000000000002','shared-playlist/22000000-0000-4000-8000-000000000002']){
+ for(const route of ['home','search','favorites','history','profile','settings','karaoke-ready','karaoke-notifications','lyrics-notifications','artist/Test%20artist','live','track/101','prepare/101','player/101','playlists','playlist/11000000-0000-4000-8000-000000000001','lyrics-review','public-playlists-admin','collection/11000000-0000-4000-8000-000000000001','public-playlist/22000000-0000-4000-8000-000000000002','shared-playlist/22000000-0000-4000-8000-000000000002']){
   await page.goto('/#/'+route);
   await expect(page.locator('.app')).toHaveAttribute('lang',code);
   await expect(page.locator('body')).not.toHaveText('');
