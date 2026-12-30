@@ -3,13 +3,7 @@ import {t,getLanguage} from './i18n.mjs';
 const personalStoryCaption="🎤 Твой голос. Твоя сцена!\n\nЛюбимые песни в караоке прямо в Telegram. Меняй тональность и темп, пой под синхронный текст, записывай видео и делись выступлениями.\n\nПопробуй и спой по-своему! 🎶";
 export function recordingStoryCaption(language=getLanguage()){return t(personalStoryCaption,language)}
 export const storyMaxBytes=30_000_000;
-export function storyVideoPlan(duration,width){
- if(!Number.isFinite(duration)||duration<=0||duration>600||!Number.isFinite(width)||width<=0)throw Error('Unsupported story duration or geometry');
- const audioBitrate=256000,videoBitrate=Math.min(2200000,Math.floor(28_000_000*8*.90/duration)-audioBitrate);
- if(videoBitrate<300000)throw Error('Story too long for quality budget');
- const maxWidth=videoBitrate<650000?360:videoBitrate<1100000?540:720;
- return {width:Math.max(2,Math.floor(Math.min(width,maxWidth)/2)*2),videoBitrate,audioBitrate};
-}
+export {storyVideoPlan} from './videoBudget.mjs';
 export function nativeRecordingStorySupported(native){try{return typeof native?.shareToStory==='function'&&native.isVersionAtLeast?.('7.8')!==false}catch{return false}}
 // UI eligibility only; Telegram remains authoritative and launch data is a snapshot.
 export function recordingStoryPremium(native){

@@ -18,3 +18,14 @@ test('native throw, unknown, success and network',async()=>{
  assert.equal(classifyTransfer({status:415}),'codec');
  assert.equal(classifyTransfer({status:0}),'network');
 });
+
+import {storyVideoPlan} from '../src/videoBudget.mjs';
+test('long karaoke fits upload budget with audio and even dimensions',()=>{
+ for(const seconds of [60,360,362,363,420,600,601,900]){
+  const p=storyVideoPlan(seconds,719);
+  assert.ok(p.videoBitrate>0&&p.audioBitrate>=96000);
+  assert.equal(p.width%2,0);
+  assert.ok((p.videoBitrate+p.audioBitrate)*seconds/8<30000000);
+ }
+ for(const seconds of [NaN,0,901])assert.throws(()=>storyVideoPlan(seconds,720));
+});
