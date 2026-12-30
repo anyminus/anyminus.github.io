@@ -746,7 +746,7 @@ for(const smart of [true,false])test('dry left-only microphone is centered in bo
  await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
 });
 
-test('headphone recording preset preserves echo and reverb and only changes specified parameters',async()=>{const {headphoneRecordingPreset,defaultVoiceEffects}=await import('../../src/recordingSync');expect(defaultVoiceEffects).toEqual({boostDb:3,echo:10,reverb:10});const effects={boostDb:9,echo:25,reverb:30};for(const headphones of [true,false])expect(headphoneRecordingPreset(headphones,effects)).toEqual({levels:{music:100,voice:100},effects:{...effects,boostDb:headphones?0:3},smart:{enabled:true,offsetDb:headphones?-4:0},mastering:false,smartLatency:true});expect(effects.boostDb).toBe(9);});
+test('headphone recording preset preserves echo and reverb and only changes specified parameters',async()=>{const {headphoneRecordingPreset,defaultVoiceEffects}=await import('../../src/recordingSync');expect(defaultVoiceEffects).toEqual({boostDb:3,echo:10,reverb:10});const effects={boostDb:9,echo:25,reverb:30};for(const headphones of [true,false])expect(headphoneRecordingPreset(headphones,effects)).toEqual({levels:{music:100,voice:100},effects:{...effects,boostDb:headphones?0:3},smart:{enabled:true,offsetDb:headphones?-4:0},mastering:false,smartLatency:!headphones});expect(effects.boostDb).toBe(9);});
 
 test('HQ recording gains preserve backing at unity independently of vocal level',async()=>{const {recordingGains}=await import('../../src/recordingSync');expect(recordingGains({music:100,voice:100})).toEqual({music:1,voice:1});expect(recordingGains({music:100,voice:0})).toEqual({music:1,voice:0});expect(recordingGains({music:47,voice:100}).music).toBe(.47);expect(recordingGains({music:0,voice:100}).voice).toBe(1)});
 
@@ -910,11 +910,44 @@ test('mandatory headphone survey applies both recording presets before camera pe
   await expect(page.getByRole('checkbox',{name:'Автоматический баланс вокала'})).toBeChecked();
   await expect(page.getByRole('slider',{name:'Вокал относительно музыки'})).toHaveValue(index?'0':'-4');
   await expect(page.getByRole('checkbox',{name:'Автоматический мастеринг видео'})).not.toBeChecked();
-  await expect(page.getByRole('checkbox',{name:'Измерять задержку перед записью'})).toBeChecked();
+  const latency=page.getByRole('checkbox',{name:'Измерять задержку перед записью'});
+  if(index){await expect(latency).toBeChecked();await expect(latency).toBeEnabled();}else{await expect(latency).not.toBeChecked();await expect(latency).toBeDisabled();}
   if(!index)await page.getByRole('slider',{name:'Эхо',exact:true}).fill('27');
   await page.getByRole('button',{name:'Закрыть настройки звука'}).click();
   await page.locator('.karaoke-header').getByRole('button',{name:'Закрыть',exact:true}).click();await expect(camera).toHaveCount(0);
  }
+});
+
+test('headphones skip acoustic latency worklet even when the server profile enables it',async({page})=>{
+ await page.addInitScript(()=>{
+  localStorage.setItem('anyminus:prototype:smart-latency-v1','true');
+  Reflect.set(window,'__headphoneProbeCount',0);
+  const Worklet=AudioWorkletNode;
+  window.AudioWorkletNode=class extends Worklet{constructor(context:BaseAudioContext,name:string,options?:AudioWorkletNodeOptions){
+   super(context,name,options);
+   if(name==='anyminus-smart-latency-capture')Reflect.set(window,'__headphoneProbeCount',Number(Reflect.get(window,'__headphoneProbeCount'))+1);
+  }};
+ });
+ await mockApi(page);
+ const profile={music:100,voice:100,smart:true,offsetDb:-4,smartLatency:true,mastering:false,boostDb:0,echo:null,reverb:null};
+ await page.route(/^https:\/\/[^/]+\/v1\/recording-profiles$/,r=>r.fulfill({json:{headphones:profile,speaker:{...profile,offsetDb:0,boostDb:3}},headers:{'Access-Control-Allow-Origin':r.request().headers().origin||'http://127.0.0.1:4173'}}));
+ await page.goto('/');await page.getByRole('button',{name:'Test song one',exact:true}).click();
+ await page.getByRole('button',{name:/Записать видео/}).click();await page.getByRole('dialog',{name:'Вы в наушниках?'}).getByRole('button',{name:'Да',exact:true}).click();
+ await page.getByRole('button',{name:'Настройки звука',exact:true}).click();
+ const latency=page.getByRole('checkbox',{name:'Измерять задержку перед записью'});await expect(latency).not.toBeChecked();await expect(latency).toBeDisabled();
+ await page.getByRole('button',{name:'Закрыть настройки звука'}).click();await page.getByRole('button',{name:'Начать запись',exact:true}).click();
+ await expect(page.getByRole('timer').filter({hasText:/^REC \d+:\d{2}$/})).toBeVisible({timeout:20000});
+ expect(await page.evaluate(()=>Reflect.get(window,'__headphoneProbeCount'))).toBe(0);
+ await page.waitForTimeout(1100);await page.getByRole('button',{name:'Остановить',exact:true}).click();await expect(page.getByRole('link',{name:'Сохранить видео'})).toBeVisible();
+});
+
+test('server recording profile cannot enable acoustic latency for headphones',async()=>{
+ const {videoPreset}=await import('../../src/videoProfiles');
+ const profile={music:100,voice:100,smart:true,offsetDb:0,smartLatency:true,mastering:false,boostDb:0,echo:null,reverb:null};
+ const effects={boostDb:0,echo:10,reverb:10};
+ expect(videoPreset({headphones:profile,speaker:profile},true,effects).smartLatency).toBe(false);
+ expect(videoPreset({headphones:profile,speaker:profile},false,effects).smartLatency).toBe(true);
+ expect(videoPreset({headphones:profile,speaker:{...profile,smartLatency:false}},false,effects).smartLatency).toBe(false);
 });
 
 test('music cancellation has one exclusive device-local choice before recording',async({page})=>{

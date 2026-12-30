@@ -23,5 +23,5 @@ export function videoPreset(data:Profiles|null,headphones:boolean,effects:VoiceE
  const p=headphones?data.headphones:data.speaker;
  return {levels:{music:p.music,voice:p.voice},smart:{enabled:p.smart,offsetDb:p.offsetDb},
  effects:{boostDb:p.boostDb,echo:p.echo??effects.echo,reverb:p.reverb??effects.reverb},
- mastering:p.mastering,smartLatency:p.smartLatency};
+ mastering:p.mastering,smartLatency:!headphones&&p.smartLatency};
 }
