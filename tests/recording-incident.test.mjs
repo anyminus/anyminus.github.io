@@ -36,3 +36,25 @@ test('Android capture preserves short takes and budgets 15 minutes under the sto
  assert.ok((androidCaptureRate(2800000,900)+256000)*900/8<180*1024*1024);
  assert.equal(androidCaptureRate(500000,900),500000);
 });
+
+import {serverVideo} from '../src/serverVideo.mjs';
+test('disabled bridge never receives media and cancellation clears the job',async()=>{
+ const file=new File(['sample'],'video.webm',{type:'video/webm'}),events=[],controller=new AbortController();
+ const disabled=async(q,data)=>{assert.equal(data,undefined);events.push(q.action);throw Error('disabled')};
+ await assert.rejects(serverVideo(disabled,file,1000,'test',controller.signal,()=>{}),/disabled/);
+ const enabled=async(q,data)=>{events.push(q.action);if(q.action==='part'){assert.equal(data.type,file.type);controller.abort()}return {id:'a'.repeat(32)}};
+ await assert.rejects(serverVideo(enabled,file,1000,'test',controller.signal,()=>{}),{name:'AbortError'});
+ assert.deepEqual(events,['begin','begin','part','cancel']);
+});
+test('bridge verifies MP4, transfers ordered parts and returns a separate file',async()=>{
+ const file=new File([new Uint8Array(16*1024*1024+4)],'video.webm',{type:'video/webm'}),offsets=[];
+ const call=async(q,data)=>{
+  if(q.action==='begin')return {id:'b'.repeat(32)};
+  if(q.action==='part')offsets.push([q.offset,data.size]);
+  if(q.action==='result')return new Blob(['0000ftypisom0000'],{type:'video/mp4'});
+ };
+ const result=await serverVideo(call,file,1000,'test',new AbortController().signal,()=>{});
+ assert.equal(result.type,'video/mp4');
+ assert.deepEqual(offsets,[[0,16777216],[16777216,4]]);
+ assert.equal(file.type,'video/webm');
+});

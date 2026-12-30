@@ -1,3 +1,4 @@
+import {serverVideo} from './serverVideo.mjs';
 import {androidCaptureRate} from './videoBudget.mjs';
 import {awaitCapture,captureReady,CaptureStalled,reopenCapture} from './captureRecovery';
 import {sendPrepared,classifyTransfer,reportIncident} from './recordingIncident.mjs';
@@ -575,6 +576,24 @@ function useVideoKaraokeController(props:Props){
    if(mounted.current&&shareAttempt.current===attempt&&!(e instanceof DOMException&&e.name==='AbortError')){if(desktop||(androidRecorder()&&file===result?.file))offerDesktopDownload(file);else problem('save','failed',trUi('Не удалось открыть сохранение файла. Повторите попытку.'));}}
   finally{if(mounted.current&&shareAttempt.current===attempt){restoreAfterFileSheet();shareBusy.current=false;setSharing(false);}}
  }
+ async function prepareTransfer(file:File,token:string,signal:AbortSignal,current:()=>boolean,progress:(value:number)=>void){
+  const android=androidRecorder();
+  try{
+   return await prepareStoryFile(file,signal,progress,android||desktopRecording(props.telegramMode),info=>{if(current())conversionInfo.current=info});
+  }catch(local){
+   if(!android||!current()||signal.aborted||latest.current.accountToken!==token)throw local;
+   const ms=Number(frozenStats.current?.ms);
+   try{
+    const converted=await serverVideo(api.recordingConvert,file,ms,token,signal,progress);
+    if(current())conversionInfo.current.fallback='ready';
+    return converted;
+   }catch(remote){
+    if(signal.aborted)throw signal.reason;
+    if(current())conversionInfo.current.fallback=(remote as {status?:number})?.status===503?'busy':'failed';
+    throw local;
+   }
+  }
+ }
  async function sharePreparedVideo(){
   if(!result||shareBusy.current||storyAbort.current||downloadConsent)return;
   const token=props.accountToken,file=result.file,native=nativeShareClient(),trackId=props.trackId;
@@ -584,11 +603,11 @@ function useVideoKaraokeController(props:Props){
   enqueueJourney('video_telegram_request',String(trackId));
   delete conversionInfo.current.detail;
   shareBusy.current=true;setSharing(true);setVideoShareBusy(true);setSocialTarget(null);setShareHint(trUi('Готовим видео для отправки…'));previewResult.current?.pause();resultThumb.current?.pause();pauseStems();
-  const timer=window.setTimeout(()=>controller.abort(new DOMException('Timeout','TimeoutError')),300000);
+  const timer=window.setTimeout(()=>controller.abort(new DOMException('Timeout','TimeoutError')),androidRecorder()?960000:300000);
   let stage:'compress'|'upload'|'dialog'='compress';
   try{
    const cache=storyCache.current?.file===file&&storyCache.current.token===token?storyCache.current:{file,token};storyCache.current=cache;
-   const preparedFile=cache.readyFile??await prepareStoryFile(file,controller.signal,p=>{if(current())setShareHint(trUi('Готовим видео для отправки…')+' '+p+'%')},androidRecorder()||desktopRecording(props.telegramMode),info=>{if(current())conversionInfo.current=info});
+   const preparedFile=cache.readyFile??await prepareTransfer(file,token,controller.signal,current,(p:number)=>{if(current())setShareHint(trUi('Готовим видео для отправки…')+' '+p+'%')});
    if(!current())return;cache.readyFile=preparedFile;
    stage='upload';
    setShareHint(trUi('Отправляем видео в Telegram…'));
@@ -647,7 +666,7 @@ function useVideoKaraokeController(props:Props){
   if(props.telegramMode!=='mini'||!nativeRecordingStorySupported(native)){problem('story','unsupported',trUi('Откройте AnyMinus в актуальном Telegram или сохраните видео для Stories.'));return}
   if(!token){problem('story','auth',trUi('Для Stories войдите в аккаунт Telegram. Видео можно сохранить.'));return}
   const controller=new AbortController();storyAbort.current=controller;setStoryBusy(true);setStoryHint('');setStoryProgress(null);setStoryStage(trUi('Готовим видео для Stories…'));
-  const timer=window.setTimeout(()=>controller.abort(),300000);
+  const timer=window.setTimeout(()=>controller.abort(),androidRecorder()?960000:300000);
   const current=()=>mounted.current&&storyAbort.current===controller&&!controller.signal.aborted&&storyAccount.current.token===token;
   const cache=storyCache.current?.file===file&&storyCache.current.token===token?storyCache.current:{file,token};storyCache.current=cache;
   try{
@@ -656,7 +675,7 @@ function useVideoKaraokeController(props:Props){
     if(cache.media&&cache.media.expiresAt>Date.now()+60000&&normalizeRecordingStory(cache.media,origin))return cache.media;
     const compress=androidRecorder()||desktopRecording(props.telegramMode)||file.type!=='video/mp4'||file.size>storyMaxBytes;
     if(compress&&!cache.readyFile){setStoryStage(trUi('Сжимаем видео…'));setStoryProgress(0)}
-    const prepared=cache.readyFile??await prepareStoryFile(file,controller.signal,p=>{if(current())setStoryProgress(p)},androidRecorder()||desktopRecording(props.telegramMode),info=>{if(current())conversionInfo.current=info});
+    const prepared=cache.readyFile??await prepareTransfer(file,token,controller.signal,current,(p:number)=>{if(current())setStoryProgress(p)});
     if(!current())throw Error('Cancelled');cache.readyFile=prepared;
     setStoryStage(trUi('Загружаем видео…'));setStoryProgress(0);
     const media=await api.recordingStoryUpload(prepared,token,controller.signal,(p:number)=>{if(current())setStoryProgress(p)});
