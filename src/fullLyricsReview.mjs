@@ -51,3 +51,14 @@ export function matchesPendingReviewReadback(value,detail,action){
    q.version===detail.version+(action==='loaded'?0:1)&&
    (action==='publish'?q.publishedBefore===true:action==='rework'?q.state==='needs_rework':q.active===!detail.candidate&&q.state==='unreviewed');
 }
+
+// A comparison is an authenticated read-only response from the owner's pending
+// review endpoint, not an ordinary publishable queue row. Preserve exact text.
+export function readOnlyWordComparison(value){
+ if(value?.canPublish!==false||value?.canRework!==false||typeof value.title!=='string'||!value.title.trim()||value.title.length>400||
+    typeof value.artist!=='string'||value.artist.length>400)throw Error('invalid read-only comparison');
+ const detail=fullReviewDetail(value,value.id,value.trackId);
+ if(detail.existing.length!==detail.draft.length||!detail.draft.some(l=>Array.isArray(l.words)&&l.words.length>0)||
+    !detail.draft.every((l,i)=>l.text===detail.existing[i].text))throw Error('comparison text mismatch');
+ return {detail,title:value.title,artist:value.artist};
+}

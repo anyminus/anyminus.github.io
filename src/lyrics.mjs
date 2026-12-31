@@ -1,3 +1,4 @@
+import {withWordTiming} from './wordTiming.mjs';
 import {t as trUi} from './i18n.mjs';
 /** @param {{externalLyricsPreflight?:unknown,externalLyricsEligible?:unknown,externalLyricsDiscovery?:unknown}|null|undefined} meta
  * @returns {'found'|'found_blocked'|'stored'|'not_found'|'disabled'|'unavailable'}
@@ -15,7 +16,7 @@ export function externalLyricsBetaState(meta){
  return 'unavailable';
 }
 
-/** @returns {{state:string,lines:{text:string,startMs:number,endMs:number|null}[],text:string,quality?:{generatedResultId:string,feedbackRequired:boolean}}} */
+/** @returns {{state:string,lines:{text:string,startMs:number,endMs:number|null,words?:{text:string,startMs:number,endMs:number}[]}[],text:string,quality?:{generatedResultId:string,feedbackRequired:boolean}}} */
 export function normalizeStoredLyrics(payload,durationMs){
  if(!payload||!['available','absent','transient_error'].includes(payload.state)||!['LRC','TEXT'].includes(payload.format)||!Array.isArray(payload.lines))throw Error(trUi('Некорректный ответ текста'));
  // Generated timing is a separate strict contract, not provider LRC.
@@ -36,9 +37,9 @@ export function normalizeStoredLyrics(payload,durationMs){
    if(!l||l.text!==source[i]||l.startOrigin!==(community?'community':'aligned')||l.endMs!==null||!Number.isSafeInteger(l.startMs)||l.startMs<=previous||l.startMs>=durationMs)return fallback;
    previous=l.startMs;
   }
-  return {state:payload.state,lines:payload.lines.map(l=>({text:l.text,startMs:l.startMs,endMs:null})),text:'',...(quality?{quality}:{})};
+  return {state:payload.state,lines:payload.lines.map((l,i)=>withWordTiming({text:l.text,startMs:l.startMs,endMs:null},l.words,payload.lines[i+1]?.startMs??durationMs)),text:'',...(quality?{quality}:{})};
  }
- const lines=payload.state==='available'&&payload.format==='LRC'&&payload.timing==='line'?payload.lines.filter(l=>l&&typeof l.text==='string'&&l.text.trim()&&Number.isSafeInteger(l.startMs)&&l.startMs>=0&&l.startMs<durationMs&&l.startOrigin==='source').map(l=>({text:l.text,startMs:l.startMs,endMs:Number.isSafeInteger(l.endMs)&&l.endMs>=l.startMs?Math.min(l.endMs,durationMs):null})).sort((a,b)=>a.startMs-b.startMs):[];
+ const lines=payload.state==='available'&&payload.format==='LRC'&&payload.timing==='line'?payload.lines.filter(l=>l&&typeof l.text==='string'&&l.text.trim()&&Number.isSafeInteger(l.startMs)&&l.startMs>=0&&l.startMs<durationMs&&l.startOrigin==='source').slice().sort((a,b)=>a.startMs-b.startMs).map((l,i,all)=>withWordTiming({text:l.text,startMs:l.startMs,endMs:Number.isSafeInteger(l.endMs)&&l.endMs>=l.startMs?Math.min(l.endMs,durationMs):null},l.words,Math.min(all[i+1]?.startMs??durationMs,Number.isSafeInteger(l.endMs)&&l.endMs>=l.startMs?l.endMs:durationMs))):[];
  // Legacy TEXT is an internal source, never a playable untimed mode.
  if(payload.state==='available'&&payload.format==='TEXT')return {state:typeof payload.text==='string'&&payload.text.trim()?'pending_alignment':'transient_error',lines:[],text:''};
  return {state:payload.state==='available'&&!lines.length?'transient_error':payload.state,lines,text:''};
