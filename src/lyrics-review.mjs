@@ -1,3 +1,4 @@
+import {withWordTiming} from './wordTiming.mjs';
 // Display-only contracts. Every data read and decision is authorized by the server.
 const track=/^\d{1,20}$/u;
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/iu;
@@ -17,9 +18,9 @@ export function reviewQueue(value){
 function lines(value,duration){
  if(!Array.isArray(value)||value.length>1000)throw Error('invalid review lines');
  let previous=-1;
- return value.map(x=>{
+ return value.map((x,i)=>{
   if(!x||!strictString(x.text,10000)||!Number.isSafeInteger(x.startMs)||x.startMs<=previous||x.startMs>=duration||x.startMs<0)throw Error('invalid review line');
-  previous=x.startMs;return {text:x.text,startMs:previous};
+  previous=x.startMs;return withWordTiming({text:x.text,startMs:previous},x.words,value[i+1]?.startMs??duration);
  });
 }
 export function reviewDetail(value,id){
