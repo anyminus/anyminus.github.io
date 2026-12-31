@@ -46,6 +46,7 @@ test('guest shares a public playlist snapshot without exposing private collectio
  expect(JSON.parse(Buffer.from(payload.slice(4),'base64url').toString('utf8'))).toEqual(['p',['101','102']]);
  await sheet.getByRole('button',{name:'Закрыть',exact:true}).click();
  await page.goto('/#/shared-playlist/'+payload);
+ await expect(page.locator('.screen-header .recording-star-actions').getByRole('button',{name:'Поделиться подборкой'})).toBeVisible();
  await expect(page.getByText('Общая подборка',{exact:true})).toBeVisible();
  await expect(page.getByText('Private name',{exact:true})).toHaveCount(0);
 });
