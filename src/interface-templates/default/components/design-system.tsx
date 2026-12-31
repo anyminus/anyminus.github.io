@@ -156,8 +156,8 @@ export function ArtistCard({name,subtitle,label,portrait,onClick,variant='row'}:
 export function ArtistRail({label,children}:{label:string;children:ReactNode}){
  return <section className="ds-artist-rail" aria-label={label}><h2 className="ds-section-label">{keepUiWords(label)}</h2><div className="ds-artist-rail-scroll" data-no-edge-back>{children}</div></section>
 }
-export function TrackSkeleton({label,count=4}:{label:string;count?:number}){
- return <div className="ds-track-skeleton" role="status"><span className="ds-skeleton-label">{keepUiWords(label)}</span><div aria-hidden="true">{Array.from({length:Math.min(6,Math.max(1,count))},(_,i)=><div className="ds-skeleton-row" key={i}><span className="ds-skeleton-art"/><span className="ds-skeleton-copy"><i/><i/></span><span className="ds-skeleton-action"/><span className="ds-skeleton-action"/></div>)}</div></div>
+export function TrackSkeleton({label,count=4,hideLabel=false}:{label:string;count?:number;hideLabel?:boolean}){
+ return <div className="ds-track-skeleton" role="status" aria-label={hideLabel?keepUiWords(label):undefined}>{!hideLabel&&<span className="ds-skeleton-label">{keepUiWords(label)}</span>}<div aria-hidden="true">{Array.from({length:Math.min(6,Math.max(1,count))},(_,i)=><div className="ds-skeleton-row" key={i}><span className="ds-skeleton-art"/><span className="ds-skeleton-copy"><i/><i/></span><span className="ds-skeleton-action"/><span className="ds-skeleton-action"/></div>)}</div></div>
 }
 
 export function SettingsDisclosure({title,heading,children,className='',group,initiallyOpen=false}:{title:string;heading?:ReactNode;children:ReactNode;className?:string;group?:string;initiallyOpen?:boolean}){

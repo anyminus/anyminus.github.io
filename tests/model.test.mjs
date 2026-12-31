@@ -1154,3 +1154,22 @@ test('review and original song detail return one profile level at a time',()=>{
  assert.equal(restored.back(),'#/lyrics-review');
  assert.equal(restored.back(),'#/profile');
 });
+
+import {favoriteCardsKey,hasFavoriteCard,readFavoriteCards,selectFavoriteCards,persistFavoriteCards} from '../src/favoriteCards.mjs';
+function favoriteMemory(){const values=new Map();return {getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k),values}}
+test('favorite display snapshots restore 107 scoped cards in stored membership order without grants',()=>{
+ const store=favoriteMemory(),a='00000000-0000-4000-8000-000000000001',b='00000000-0000-4000-8000-000000000002',ids=Array.from({length:107},(_,i)=>String(2000+i)).reverse();
+ const current=Object.fromEntries(ids.map((id,i)=>[id,{providerTrackId:id,title:`Fixture ${i}`,artist:'Fixture artist',coverUrl:i===0?'https://avatars.yandex.net/get-music-content/fixture/200x200':'https://example.test/secret?token=redacted',pairOperationId:'private',token:'not-stored',lyricsFormat:'LRC',durationMs:123000,playbackBlockedReason:null}]));
+ const selected=selectFavoriteCards(ids,current,{});assert.equal(persistFavoriteCards(store,a,ids,selected),true);
+ const raw=store.getItem(favoriteCardsKey(a)),saved=JSON.parse(raw);assert.deepEqual(saved.map(x=>x.providerTrackId),ids);assert.equal(saved[0].coverUrl,'https://avatars.yandex.net/get-music-content/fixture/200x200');assert.equal(saved[1].coverUrl,null);assert.ok(!/private|not-stored|token|lyricsFormat|durationMs|pairOperationId|playbackBlockedReason/.test(raw));
+ assert.equal(Object.keys(readFavoriteCards(store,a)).length,107);assert.deepEqual(readFavoriteCards(store,b),{});assert.deepEqual(readFavoriteCards(store,'guest'),{});
+ const remaining=ids.slice(1);const restored=selectFavoriteCards(remaining,{},readFavoriteCards(store,a));assert.ok(!Object.hasOwn(restored,ids[0]));persistFavoriteCards(store,a,remaining,restored);assert.equal(JSON.parse(store.getItem(favoriteCardsKey(a))).length,106);
+ persistFavoriteCards(store,a,[],{});assert.equal(store.getItem(favoriteCardsKey(a)),null);
+});
+test('favorite snapshot uses verified exact display metadata and rejects malformed storage',()=>{
+ const store=favoriteMemory();const id='221',key=favoriteCardsKey('guest');
+ store.setItem(key,JSON.stringify([{providerTrackId:id,title:'Cached title',artist:'Cached artist',coverUrl:'https://avatars.yandex.net/get-music-content/fixture?secret=x',pairOperationId:'forged'}, {providerTrackId:'wrong',title:'bad',artist:'bad'}, {providerTrackId:'222',title:'',artist:'Missing'}]));
+ const prior=readFavoriteCards(store,'guest');assert.deepEqual(Object.keys(prior),[id]);assert.equal(prior[id].coverUrl,null);assert.equal(prior[id].pairOperationId,undefined);
+ assert.equal(selectFavoriteCards([id],{[id]:{providerTrackId:'222',title:'Mismatched',artist:'Artist'}},prior)[id].title,'Cached title');assert.equal(selectFavoriteCards([id],{[id]:{providerTrackId:id,title:'Fresh title',artist:'Artist'}},prior)[id].title,'Fresh title');
+ assert.equal(hasFavoriteCard({providerTrackId:id,title:'',artist:'Artist'},id),false);assert.equal(favoriteCardsKey('unverified-token'),null);store.setItem(key,'not-json');assert.deepEqual(readFavoriteCards(store,'guest'),{});
+});
