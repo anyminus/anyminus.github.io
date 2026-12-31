@@ -22,8 +22,8 @@
 .track-ready.track-ready-missing{color:var(--muted)}
 .artist-profile{border-radius:var(--am-radius-xl)}
 .artist-profile h1{font-size:clamp(28px,8vw,40px)}
-.artist-profile-actions{margin-top:0}
-.artist-profile-actions button{font-size:14px}
+
+
 .chips button{min-height:var(--am-touch);border-radius:var(--am-radius-full)}
 /* Floating capsule navigation: the complete selected tab is highlighted. */
 .tab-bar{bottom:calc(var(--am-safe-bottom) + var(--am-nav-gap));width:min(calc(100% - var(--am-nav-inset) - var(--am-nav-inset)),calc(var(--am-shell-width) - var(--am-nav-inset) - var(--am-nav-inset)));height:var(--am-nav-height);padding:4px;border:1px solid var(--border);border-radius:var(--am-radius-full);gap:2px;box-shadow:0 4px 16px #0002;grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -81,7 +81,7 @@ body:not(.karaoke-open) .app.has-original-player:not(.is-player) .toast{bottom:c
 .karaoke-cover-background-on .karaoke-mix-tools>.karaoke-pitch{background:transparent}
 .karaoke-pitch .pitch-buttons button{border-radius:var(--am-radius-sm)}
 html[data-telegram-fullscreen] body:not(.karaoke-open) .app:before{content:"";position:fixed;z-index:7;top:0;left:50%;transform:translateX(-50%);width:min(100%,var(--am-shell-width));height:var(--am-content-top);background:var(--base);pointer-events:none}
-@media(max-width:350px){.original-mini-row{gap:1px}.artist-profile-actions button{font-size:12px}}
+@media(max-width:350px){.original-mini-row{gap:1px}}
 @media(prefers-reduced-motion:reduce){.tab-bar button{transition:none}.ds-nav-highlight{transform:translateX(calc(var(--ds-nav-index) * (100% + 2px)))!important}.ds-nav-highlight-fill{transform:none!important;opacity:1!important}.ds-nav-glass,.ds-nav-glass-glyphs{display:none!important}.ds-sliding-nav[data-lens-moving="true"] button.active{color:var(--accent)}}
 
 /* Sound settings: help is the dotted parameter label, independent of controls. */
@@ -333,7 +333,7 @@ html,body{overscroll-behavior-y:none}
 .ds-identity-photo{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px}.ds-identity-photo .avatar{width:88px;height:88px;overflow:hidden}.ds-identity-file{display:grid;position:relative;place-items:center;min-height:var(--am-touch);padding:8px 14px;border:1px solid var(--border);border-radius:12px;color:var(--text);cursor:pointer}.ds-identity-file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.ds-identity-file:focus-within{outline:2px solid var(--accent)}.ds-profile-username{font-size:var(--am-font-secondary);line-height:1.25;color:var(--muted);overflow-wrap:anywhere;text-align:start}
 
 /* Compact labelled actions retain breathing room; icon-only controls use their own square targets. */
-.ds-playlists .playlist-controls>.secondary,.artist-profile-actions>.primary,.artist-profile-actions>.secondary,.artist-actions>.primary,.artist-actions>.secondary,.ds-headphone-survey-actions>button{padding-inline:var(--am-button-inset-compact)}
+.ds-playlists .playlist-controls>.secondary,.artist-actions>.primary,.artist-actions>.secondary,.ds-headphone-survey-actions>button{padding-inline:var(--am-button-inset-compact)}
 .karaoke-end-panel .karaoke-end-artist{padding-inline:var(--am-button-inset);text-align:start;min-width:0}.karaoke-end-artist>.karaoke-end-artist-name{flex:1;min-width:0;overflow-wrap:anywhere}.karaoke-end-artist>.karaoke-end-arrow{flex:none}.karaoke-end-panel .karaoke-end-replay,.karaoke-end-panel .karaoke-end-search{text-align:center}
 .video-result-actions .ds-social-publish>button,.ds-social-publish>button{padding-inline:var(--am-button-inset-compact)}
 
@@ -576,7 +576,7 @@ html,body{overscroll-behavior-y:none}
 .playlist-profile-backdrop::after{content:"";position:absolute;inset:0;background:linear-gradient(12deg,#151022ed 2%,#21163555 68%,transparent)}
 .playlist-profile .artist-profile-art{width:min(37%,148px);height:auto;aspect-ratio:1;right:var(--am-space-4);top:var(--am-space-4)}
 .playlist-profile .artist-profile-art:has(.cover-slot[data-cover-state="loaded"]){opacity:1;mask-image:none;-webkit-mask-image:none}
-.artist-profile-actions.playlist-profile-actions>button{flex:1}
+
 .track-source-status{color:var(--muted)}
 .track-source-ready{color:var(--accent)}
 
