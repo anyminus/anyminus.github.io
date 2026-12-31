@@ -138,6 +138,7 @@ export function createDemoApi(origin,fetcher=fetch){
  productVisit:(token,continuous,signal)=>call('/v1/product/visit',{method:'POST',body:{continuous},token,signal}),
  productJourneyConsent:(token,journeyEnabled,signal)=>call('/v1/product/consent',{method:'POST',body:{journeyEnabled},token,signal}),
  productVisitConsent:(token,visitsEnabled,signal)=>call('/v1/product/consent',{method:'POST',body:{visitsEnabled},token,signal}),
+ productPersonalAnalyticsConsent:(token,personalAnalyticsEnabled,signal)=>call('/v1/product/consent',{method:'POST',body:{personalAnalyticsEnabled},token,signal}),
  productConsent:(token,enabled,signal)=>call('/v1/product/consent',{method:enabled===undefined?'GET':'POST',...(enabled===undefined?{}:{body:{enabled}}),token,signal}),
  invalidateAuth:()=>{session=null},
  setTelegramTransport:(alias,token,expires,renew)=>{telegramAliases.add(alias);activeAlias=alias;activeTelegram=token;telegramExpires=expires;renewTelegram=renew},

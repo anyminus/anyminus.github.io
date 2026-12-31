@@ -91,27 +91,48 @@ test('two isolated browser contexts share identity and do not overwrite untouche
  }finally{await Promise.all([a.close(),b.close()])}
 });
 
-test('profile hides invitation menu and keeps history removal hidden without changing consent',async({page})=>{
+test('personal analytics starts off, uses one explicit field and keeps revocation available',async({page})=>{
  await mockApi(page,'accepted');
  const writes:unknown[]=[];
- let enabled=true;
+ let choice={enabled:false,visitsEnabled:false,journeyEnabled:false};
+ let fail=false;
  await page.route('**/v1/product/consent',async route=>{
   const req=route.request();
   const headers={'Access-Control-Allow-Origin':'http://127.0.0.1:4173','Access-Control-Allow-Headers':'content-type, authorization, x-anyminus-media-protocol','Access-Control-Allow-Methods':'GET, POST, OPTIONS'};
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
-  if(req.method()==='POST'){writes.push(req.postDataJSON());enabled=false;}
-  return route.fulfill({headers,json:{enabled,visitsEnabled:false,journeyEnabled:false}});
+  if(req.method()==='POST'){
+   const body=req.postDataJSON();writes.push(body);
+   if(fail)return route.fulfill({status:503,headers,json:{error:'unavailable'}});
+   const enabled=body.personalAnalyticsEnabled===true;
+   choice={enabled,visitsEnabled:enabled,journeyEnabled:enabled};
+  }
+  return route.fulfill({headers,json:choice});
  });
  await page.goto('/#/profile');
+ const consent=page.getByRole('checkbox',{name:'Персональная статистика',exact:true});
+ await expect(consent).toBeEnabled();
+ await expect(consent).not.toBeChecked();
+ await expect(consent).toHaveAccessibleDescription(/из основного хранилища.*Общие показатели/);
+ await expect(consent).toHaveAccessibleDescription(/60 дней/);
+ expect(writes).toEqual([]);
+ await consent.click();
+ await expect(consent).toBeChecked();
+ expect(writes).toEqual([{personalAnalyticsEnabled:true}]);
+ await page.reload();await expect(consent).toBeChecked();
+ expect(writes).toHaveLength(1);
+ await consent.click();await expect(consent).not.toBeChecked();
+ expect(writes).toEqual([{personalAnalyticsEnabled:true},{personalAnalyticsEnabled:false}]);
+ choice={enabled:true,visitsEnabled:false,journeyEnabled:false};
+ await page.reload();await expect(consent).toHaveAttribute('aria-checked','mixed');
  const revoke=page.getByRole('button',{name:'Отключить и удалить историю аналитики',exact:true});
- const menu=page.getByRole('button',{name:'Конфиденциальность и приглашения',exact:true});
- await expect(page.locator('.profile-card h2')).toHaveText('Test Telegram');
- await expect(revoke).toHaveCount(0);
- await expect(menu).toHaveCount(0);
- expect(writes).toEqual([]);
- await page.reload();
- await expect(page.locator('.profile-card h2')).toHaveText('Test Telegram');
- await expect(menu).toHaveCount(0);
- await expect(revoke).toHaveCount(0);
- expect(writes).toEqual([]);
+ await expect(revoke).toBeVisible();expect(writes).toHaveLength(2);
+ await revoke.click();await expect(consent).toHaveAttribute('aria-checked','false');
+ expect(writes).toHaveLength(3);expect(writes[2]).toEqual({personalAnalyticsEnabled:false});
+ fail=true;await consent.click();await expect(consent).toBeDisabled();
+ await expect(page.getByText('Настройка аналитики пока недоступна',{exact:true})).toBeVisible();
+ expect(writes).toHaveLength(4);
+ await page.getByRole('region',{name:'Персональная статистика'}).getByRole('button',{name:'Повторить'}).click();
+ await expect(consent).toBeEnabled();await expect(consent).not.toBeChecked();
+ expect(writes).toHaveLength(4);
+ await expect(page.getByRole('button',{name:'Конфиденциальность и приглашения',exact:true})).toHaveCount(0);
 });
