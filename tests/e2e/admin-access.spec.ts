@@ -322,7 +322,7 @@ test('Liquid uses one quiet card material and no glass on compact actions',async
  await page.route(/^https:\/\/[^/]+\/demo\/artists\/popular(?:\?|$)/,r=>r.fulfill({json:{artistId:'42',name:'Test',items:[{providerTrackId:'102',title:'Plain preview',artist:'Test',durationMs:8000,providerLyricsFormat:'TEXT'}],nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}}));
  await page.route(/^https:\/\/[^/]+\/demo\/karaoke\/status(?:\?|$)/,r=>r.fulfill({json:{state:'none'},headers:{'Access-Control-Allow-Origin':'*'}}));
  await page.goto('/#/artist/Test?author_id=42');
- await host.getByRole('button',{name:'Популярные песни'}).click();
+
  const action=host.locator('.track-row').filter({hasText:'Plain preview'}).getByRole('button',{name:'Создать караоке',exact:true});
  await expect(action).toBeVisible();
  await expect(action).toHaveCSS('box-shadow','none');

@@ -5,6 +5,7 @@ test('ready artist distinguishes broken VPN from an API failure and recovers wit
  await mockApi(page);
  await page.addInitScript(()=>Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true}));
  let phase:'offline'|'server'|'http'|'ok'='offline',probes=0;
+ await page.route("**/demo/artists/popular?*",route=>route.fulfill({status:phase==="ok"?200:503,json:{artistId:"42",name:"Test artist",items:[],nextCursor:null},headers:{"Access-Control-Allow-Origin":"*"}}));
  await page.route('**/manifest.webmanifest',async route=>{
   if(route.request().method()!=='HEAD')return route.fallback();
   probes++;expect(route.request().headers().authorization).toBeUndefined();
@@ -17,7 +18,7 @@ test('ready artist distinguishes broken VPN from an API failure and recovers wit
   return route.fallback();
  });
  await page.goto('/#/artist/Test%20artist');
- await page.getByRole('button',{name:'Готовые караоке',exact:true}).click();
+
  await expect(page.getByText('Похоже, нет подключения к интернету. Проверьте сеть или VPN.',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>navigator.onLine)).toBe(true);expect(probes).toBe(1);
  const retry=page.getByRole('button',{name:'Повторить запрос',exact:true});
@@ -43,7 +44,7 @@ test('artist keeps already loaded songs when the next ready-catalog page loses t
   return route.fulfill({json:{items:[{providerTrackId:'101',title:'Test song one',artist:'Test artist',durationSeconds:8,pairOperationId:'00000000-0000-4000-8000-000000000001'}],nextCursor:'101'},headers});
  });
  await page.goto('/#/artist/Test%20artist');
- await page.getByRole('button',{name:'Готовые караоке',exact:true}).click();
+
  await expect(page.getByText('Похоже, нет подключения к интернету. Проверьте сеть или VPN.',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();
  failed=false;await page.getByRole('button',{name:'Повторить запрос',exact:true}).click();

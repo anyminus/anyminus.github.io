@@ -46,11 +46,11 @@ test('guest home and direct public ID are read-only; heart saves only a referenc
   await expect(page).toHaveURL(new RegExp('#/public-playlist/' + publicId + '$'));
   await expect(page.getByText('Test song one', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-favorite-playlists') || '[]'))).toEqual([]);
-  const actions=page.locator('.playlist-profile-actions');
+  const actions=page.locator('.screen-header .recording-star-actions');
   const favorite=actions.getByRole('button',{name:'В любимое',exact:true});
   const share=actions.getByRole('button',{name:'Поделиться',exact:true});
-  await expect(favorite).toHaveClass(/\bprimary\b/);
-  await expect(share).toHaveClass(/\bsecondary\b/);
+  await expect(favorite).toHaveClass(/\bicon-button\b/);
+  await expect(share).toHaveClass(/\bicon-button\b/);
   await expect(favorite).toHaveAttribute('aria-pressed','false');
   const [favoriteBox,shareBox,heroBox]=await Promise.all([favorite.boundingBox(),share.boundingBox(),page.locator('.playlist-profile').boundingBox()]);
   expect(favoriteBox&&shareBox&&heroBox).toBeTruthy();
@@ -58,8 +58,8 @@ test('guest home and direct public ID are read-only; heart saves only a referenc
   expect(shareBox!.height).toBeGreaterThanOrEqual(44);
   expect(Math.abs(favoriteBox!.y-shareBox!.y)).toBeLessThan(2);
   expect(Math.abs(favoriteBox!.width-shareBox!.width)).toBeLessThan(2);
-  expect(Math.abs(favoriteBox!.x-heroBox!.x)).toBeLessThan(2);
-  expect(Math.abs(shareBox!.x+shareBox!.width-heroBox!.x-heroBox!.width)).toBeLessThan(2);
+  expect(favoriteBox!.x).toBeLessThan(shareBox!.x);
+  expect(shareBox!.y+shareBox!.height).toBeLessThanOrEqual(heroBox!.y);
   await favorite.click();
   await expect(actions.getByRole('button',{name:'Убрать из любимого',exact:true})).toHaveAttribute('aria-pressed','true');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anyminus:real-favorite-playlists') || '[]'))).toEqual(['public-' + publicId]);
@@ -586,7 +586,7 @@ test('authenticated collection sends its exact generated JPEG and referral throu
  const source=page.locator('.collection-card-generated').first();
  await expect(source).toBeVisible();
  const seed=await source.getAttribute('data-artwork-seed');
- await page.locator('.playlist-profile-actions').getByRole('button',{name:'Поделиться',exact:true}).click();
+ await page.locator('.screen-header .recording-star-actions').getByRole('button',{name:'Поделиться',exact:true}).click();
  const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
  await expect(sheet.locator('.collection-card-generated')).toHaveAttribute('data-artwork-seed',seed!);
  await expect(sheet.getByRole('textbox',{name:'Ссылка для отправки'})).toHaveValue(url);
@@ -635,7 +635,7 @@ for(const recover of [true,false]){
    app.shareMessage=(id,done)=>{Reflect.set(window,'__collectionSent',id);done(true)};
    app.openTelegramLink=url=>{Reflect.set(window,'__collectionDirect',url)};
   });
-  await page.locator('.playlist-profile-actions').getByRole('button',{name:'Поделиться',exact:true}).click();
+  await page.locator('.screen-header .recording-star-actions').getByRole('button',{name:'Поделиться',exact:true}).click();
   const sheet=page.getByRole('dialog',{name:'Поделиться подборкой'});
   if(!recover){
    const retry=sheet.getByRole('button',{name:'Повторить',exact:true});
