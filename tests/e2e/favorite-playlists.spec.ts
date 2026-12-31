@@ -1,21 +1,21 @@
-import {test,expect} from '@playwright/test';import {mockApi} from './fixture';test('save and reorder playlists independently from songs',async({page})=>{await mockApi(page);await page.addInitScript(()=>{if(!localStorage.getItem('anyminus:real-playlists'))localStorage.setItem('anyminus:real-playlists',JSON.stringify([{id:'p1',name:'First list',trackIds:['101']},{id:'p2',name:'Second list',trackIds:['102']}]))});await page.goto('/');await page.getByRole('button',{name:'Добавить плейлист в любимое: First list'}).click();await page.getByRole('button',{name:'Добавить плейлист в любимое: Second list'}).click();await page.getByRole('button',{name:'В любимое',exact:true}).first().click();await page.getByRole('navigation').getByRole('button',{name:'Любимое'}).click();await page.getByRole('button',{name:'Плейлисты · 2'}).click();await page.getByRole('button',{name:'Редактировать'}).click();await page.getByRole('button',{name:'Переместить Second list'}).focus();await page.keyboard.press('ArrowDown');await expect(page.locator('[data-sortable-id]').first()).toHaveAttribute('data-sortable-id','p1');await page.reload();await page.getByRole('button',{name:'Плейлисты · 2'}).click();await expect(page.locator('.playlist-open').first()).toContainText('First list');await page.getByRole('button',{name:'Убрать плейлист из любимого: First list'}).click();await expect(page.getByRole('button',{name:'Песни · 1'})).toBeVisible();await expect(page.getByRole('button',{name:'Плейлисты · 1'})).toBeVisible()});
+import {test,expect} from '@playwright/test';import {mockApi,createMockProfileState} from './fixture';test('save and reorder playlists independently from songs',async({page})=>{await mockApi(page);await page.addInitScript(()=>{if(!localStorage.getItem('anyminus:real-playlists'))localStorage.setItem('anyminus:real-playlists',JSON.stringify([{id:'p1',name:'First list',trackIds:['101']},{id:'p2',name:'Second list',trackIds:['102']}]))});await page.goto('/');await page.getByRole('button',{name:'Добавить плейлист в любимое: First list'}).click();await page.getByRole('button',{name:'Добавить плейлист в любимое: Second list'}).click();await page.getByRole('button',{name:'В любимое',exact:true}).first().click();await page.getByRole('navigation').getByRole('button',{name:'Любимое'}).click();await page.getByRole('button',{name:'Плейлисты · 2'}).click();await page.getByRole('button',{name:'Редактировать'}).click();await page.getByRole('button',{name:'Переместить Second list'}).focus();await page.keyboard.press('ArrowDown');await expect(page.locator('[data-sortable-id]').first()).toHaveAttribute('data-sortable-id','p1');await page.reload();await page.getByRole('button',{name:'Плейлисты · 2'}).click();await expect(page.locator('.playlist-open').first()).toContainText('First list');await page.getByRole('button',{name:'Убрать плейлист из любимого: First list'}).click();await expect(page.getByRole('button',{name:'Песни · 1'})).toBeVisible();await expect(page.getByRole('button',{name:'Плейлисты · 1'})).toBeVisible()});
 
-test('cold saved list resolves all catalog tracks in one scan without Telegram or exposed IDs',async({page})=>{
+test('cold favorite list resolves exact IDs without unrelated catalog scanning or exposed IDs',async({page})=>{
  await mockApi(page);
  await page.addInitScript(()=>{if(!localStorage.getItem('saved-test-seeded')){localStorage.setItem('saved-test-seeded','1');localStorage.setItem('anyminus:real-favorites',JSON.stringify(['101','102','103']));localStorage.removeItem('anyminus:real-track-cache')}});
- let scans=0;
+ let scans=0;const exact:string[]=[];
  await page.route('**/demo/catalog?*',async route=>{
-  scans++;
+  const id=new URL(route.request().url()).searchParams.get('providerTrackId');if(id)exact.push(id);else scans++;
   await route.fallback();
  });
  await page.goto('/#/favorites');
  await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Test song three',exact:true})).toBeVisible();
  await expect(page.getByText(/Открыть песню \d+/)).toHaveCount(0);
- expect(scans).toBe(1);
+ expect(scans).toBe(0);expect([...new Set(exact)].sort()).toEqual(['101','102','103']);
  await page.reload();
  await expect(page.getByRole('button',{name:'Test song one',exact:true})).toBeVisible();
- expect(scans).toBe(1);
+ expect(scans).toBe(0);
 });
 test('failed saved metadata keeps favorite and allows retry without an ID label',async({page})=>{
  await mockApi(page);
@@ -33,4 +33,40 @@ test('failed saved metadata keeps favorite and allows retry without an ID label'
  available=true;
  await page.getByRole('button',{name:'Повторить',exact:true}).click();
  await expect(page.getByRole('button',{name:'Recovered song',exact:true})).toBeVisible({timeout:20000});
+});
+
+
+test('107 favorite display cards appear in order while exact metadata is still pending, without playback grants',async({page})=>{
+ await mockApi(page);
+ const ids=Array.from({length:107},(_,i)=>String(2000+i)).reverse();
+ await page.addInitScript(ids=>{localStorage.setItem('anyminus:real-favorites',JSON.stringify(ids));localStorage.removeItem('anyminus:real-track-cache');localStorage.setItem('anyminus:favorite-cards:v2:guest',JSON.stringify(ids.map((id,i)=>({providerTrackId:id,title:`Cached fixture ${i}`,artist:'Fixture artist',coverUrl:null,pairOperationId:'not-a-grant'}))))},ids);
+ let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve});let inFlight=0,maximum=0,scans=0;
+ await page.route('**/demo/catalog?*',async route=>{const id=new URL(route.request().url()).searchParams.get('providerTrackId');if(!id){scans++;await route.fallback();return;}if(route.request().method()==='OPTIONS'){await route.fallback();return;}inFlight++;maximum=Math.max(maximum,inFlight);try{await gate;await route.fallback()}finally{inFlight--}});
+ try{
+  await page.goto('/#/favorites');
+  await expect(page.locator('.track-title')).toHaveCount(107);
+  await expect(page.locator('.track-title').first()).toHaveText('Cached fixture 0');
+  await expect(page.locator('.track-title').last()).toHaveText('Cached fixture 106');
+  await expect(page.getByRole('button',{name:/Слушать оригинал/})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Создать караоке',exact:true})).toHaveCount(0);
+  await expect.poll(()=>maximum).toBeGreaterThan(0);expect(maximum).toBeLessThanOrEqual(3);expect(scans).toBe(0);
+ }finally{release();}
+});
+
+
+test('favorites restore the verified account cache rather than the guest cache on identity change',async({page})=>{
+ const profile=createMockProfileState();profile.exists=true;profile.revision=1;profile.values={'anyminus:real-favorites':JSON.stringify(['555'])};
+ await mockApi(page,'accepted',false,undefined,undefined,profile);
+ await page.addInitScript(()=>{
+  localStorage.setItem('anyminus:real-favorites',JSON.stringify(['555']));
+  localStorage.setItem('anyminus:favorite-cards:v2:guest',JSON.stringify([{providerTrackId:'555',title:'Guest only',artist:'Fixture',coverUrl:null}]));
+  localStorage.setItem('anyminus:favorite-cards:v2:00000000-0000-4000-8000-000000000099',JSON.stringify([{providerTrackId:'555',title:'Account only',artist:'Fixture',coverUrl:null}]));
+ });
+ let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve});
+ await page.route('**/demo/catalog?*',async route=>{if(new URL(route.request().url()).searchParams.get('providerTrackId')==='555'&&route.request().method()==='GET')await gate;await route.fallback()});
+ try{
+  await page.goto('/#/favorites');await expect(page.getByRole('button',{name:'Account only',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Guest only',exact:true})).toHaveCount(0);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:favorite-cards:v2:00000000-0000-4000-8000-000000000099')!)[0].title)).toBe('Account only');
+ }finally{release();}
 });

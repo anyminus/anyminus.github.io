@@ -286,9 +286,9 @@ export async function providerMetadata(id:string,signal:AbortSignal):Promise<Liv
  if(!match||!match.title.trim()||!match.artist.trim())throw Error(trUi('Метаданные песни недоступны'));
  return match;
 }
-// Resolve saved IDs together: scan ready catalog pages once, then request only
-// the remaining provider metadata. This path never queues karaoke or downloads media.
-export async function loadSavedTrackMetadata(ids:string[],parent:AbortSignal,onItems:(items:LiveTrack[])=>void,onFailure:(id:string)=>void,isKnown:(id:string)=>boolean){
+// Ordered favorites use exact ID reads rather than scanning unrelated catalog pages.
+// Other lists retain their existing catalog fallback; neither path queues or downloads media.
+export async function loadSavedTrackMetadata(ids:string[],parent:AbortSignal,onItems:(items:LiveTrack[])=>void,onFailure:(id:string)=>void,isKnown:(id:string)=>boolean,direct=false){
  const pending=new Set(ids.filter(id=>isTrackId(id)&&!isKnown(id)));
  if(!pending.size||parent.aborted)return;
  const controller=new AbortController(),signal=controller.signal;
@@ -303,7 +303,7 @@ export async function loadSavedTrackMetadata(ids:string[],parent:AbortSignal,onI
   if(matches.length)onItems(matches);
  };
  try{
-  try{
+  if(!direct)try{
    await boundedRead(async local=>{
     let cursor:string|null=null;const seen=new Set<string>();
     for(let page=0;page<12&&pending.size;page++){
@@ -322,7 +322,7 @@ export async function loadSavedTrackMetadata(ids:string[],parent:AbortSignal,onI
     const id=missing[index++];
     if(isKnown(id)){pending.delete(id);continue}
     try{
-     const track=await retryRead(()=>boundedRead(local=>providerMetadata(id,local),signal,10000),signal);
+     const track=await retryRead(()=>boundedRead(local=>direct?recoverTrackMetadata(id,local):providerMetadata(id,local),signal,10000),signal);
      publish([track]);
     }catch(e){
      if(e instanceof ApiError&&e.status===429)limited=true;
