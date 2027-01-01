@@ -12,13 +12,57 @@ concurrency:
 jobs:
   web:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      mode: ${{ steps.scope.outputs.mode }}
+      proof: ${{ steps.scope.outputs.proof }}
+    env:
+      CF_PAGES_COMMIT_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: python3 .github/ci/test_scope.py
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: python3 .github/ci/scope.py
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: steps.scope.outputs.mode != 'docs'
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - if: steps.scope.outputs.mode != 'docs'
+        run: npm ci --no-audit --no-fund
+      - if: steps.scope.outputs.mode != 'docs' && steps.scope.outputs.mode != 'promote'
+        run: npm test
+      - if: steps.scope.outputs.mode != 'docs'
+        run: |
+          GITHUB_RUN_NUMBER=$((2000 + GITHUB_RUN_NUMBER)) npm run build
+          test "$(node -p "require('./dist/version.json').originBuild")" = "$GITHUB_SHA"
+          test -z "$(find dist -name '*.map' -o -name '.env*' -o -type l)"
+      - if: steps.scope.outputs.mode == 'browser' || (github.event_name == 'push' && steps.scope.outputs.mode != 'docs')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: miniapp-web
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+  browser:
+    needs: web
+    if: needs.web.outputs.mode == 'browser'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, visual, 1, 2, 3, 4]
-    env:
-      CF_PAGES_COMMIT_SHA: ${{ github.sha }}
+        suite: [visual, 1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -28,32 +72,60 @@ jobs:
           node-version: '22'
           package-manager-cache: false
       - run: npm ci --no-audit --no-fund
-      - if: matrix.suite == 'unit'
-        run: npm test
-      - name: Build with a monotonically increasing public build number
-        run: GITHUB_RUN_NUMBER=$((2000 + GITHUB_RUN_NUMBER)) npm run build
-      - name: Check web output
-        run: |
-          test "$(node -p "require('./dist/version.json').originBuild")" = "$GITHUB_SHA"
-          test -z "$(find dist -name '*.map' -o -name '.env*' -o -type l)"
-      - if: matrix.suite != 'unit'
-        run: npx --no-install playwright install --with-deps chromium
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: miniapp-web
+          path: dist
+      - run: npx --no-install playwright install --with-deps chromium
       - if: matrix.suite == 'visual'
         run: npm run test:visual -- matrix.spec.ts
-      - if: matrix.suite != 'unit' && matrix.suite != 'visual'
+      - if: matrix.suite != 'visual'
         env:
           SHARD: ${{ matrix.suite }}
         run: |
           video='video-karaoke\.spec\.ts'
-          status=0
-          GITHUB_RUN_NUMBER=$((2000 + GITHUB_RUN_NUMBER)) npm run test:e2e -- --grep-invert "$video" --fully-parallel --workers=2 --shard="$SHARD/4" --output=test-results/regular || status=$?
-          GITHUB_RUN_NUMBER=$((2000 + GITHUB_RUN_NUMBER)) npm run test:e2e -- --grep "$video" --fully-parallel --workers=1 --shard="$SHARD/4" --output=test-results/video || status=$?
-          exit "$status"
-      - name: Retain verified web output for the app candidate
-        if: github.event_name == 'push' && matrix.suite == 'unit'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+          # Balance heavy video groups against shorter regular groups.
+          pair=(5 6 7 8 1 2 3 4)
+          export GITHUB_RUN_NUMBER=$((2000 + GITHUB_RUN_NUMBER))
+          npm run test:e2e -- --grep-invert "$video" --fully-parallel --workers=2 --shard="$SHARD/8" --output=test-results/regular
+          npm run test:e2e -- --grep "$video" --fully-parallel --workers=1 --shard="${pair[SHARD-1]}/8" --output=test-results/video
+  proof:
+    name: ${{ needs.web.outputs.proof }}
+    needs: [web, browser]
+    if: always() && github.event_name == 'pull_request' && needs.web.result == 'success' && (needs.web.outputs.mode != 'browser' || needs.browser.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: echo "Verified PR merge tree and base"
+  candidate:
+    needs: [web, browser]
+    if: always() && !cancelled() && github.event_name == 'push' && needs.web.result == 'success' && needs.web.outputs.mode != 'docs' && (needs.web.outputs.mode != 'browser' || needs.browser.result == 'success')
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: app
+          path: site
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: miniapp-web
-          path: dist/
-          if-no-files-found: error
-          retention-days: 1
+          path: dist
+      - name: Stage verified files on a fresh branch from app
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          test "$(node -p "require('./dist/version.json').originBuild")" = "$GITHUB_SHA"
+          test -z "$(find dist site/app -type l)"
+          test -z "$(find dist -name '.git' -o -name '*.map' -o -name '.env*')"
+          rsync -a --exclude=/panel --exclude=/demo dist/ site/app/
+          (cd dist && find . -type f ! -path './panel/*' ! -path './demo/*' -print0 | sort -z | xargs -0 sha256sum) > sums
+          (cd site/app && sha256sum --quiet -c ../../sums)
+          cd site
+          test "$(git ls-remote origin refs/heads/app-source | cut -f1)" = "$GITHUB_SHA"
+          echo "$GITHUB_SHA" > web-release.txt
+          git add -f app web-release.txt
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Stage web $GITHUB_SHA"
+          git push origin "HEAD:refs/heads/web/verified-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
