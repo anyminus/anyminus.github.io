@@ -1212,3 +1212,14 @@ test('creation blocks distinguish track metadata from global pause',()=>{
  assert.equal(creationBlockReason({providerTrackId:''}),'invalid_track_id');
  assert.equal(creationBlockReason({...row,pairOperationId:'ready',durationMs:0}),null);
 });
+
+test('source denial beats missing duration and only allows a distinct numeric suggestion',()=>{
+ const row={providerTrackId:'99991',title:'Unavailable',artist:'Example',metadataStatus:'source_unavailable',durationMs:null,alternativeChecked:true};
+ for(const alternativeTrackId of ['99991','/bad',123,null,'102']){
+  const [track]=normalizeTracks({items:[{...row,alternativeTrackId}]});
+  assert.equal(creationBlockReason(track),'source_unavailable');
+  assert.equal(track.alternativeTrackId,alternativeTrackId==='102'?'102':undefined);
+  assert.equal(track.alternativeChecked,true);
+  assert.equal(originalOfferBlocked(track),true);
+ }
+});

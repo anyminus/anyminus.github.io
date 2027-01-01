@@ -14,7 +14,7 @@ export const coverFor=(id:string,provided?:string|null)=>trackArtworkUrl(origin,
 export const artistCoverFor=(id:string)=>artistArtworkUrl(origin,id);
 export const originalCoverFor=(id:string,artist=false)=>originalArtworkUrl(origin,id,artist);
 export type ArtistCredit={author_id:string;name:string};
-export type LiveTrack={playlistResult?:import('./listLyrics').RequestResult;playbackBlockedReason?:'non_music'|'duration_missing'|'duration_limit'|'unverified_media'|null;readyObserved?:boolean;karaokeAvailable?:boolean;externalLyricsEligible?:boolean;externalLyricsTextFound?:boolean;qualityEditorRevisionId?:string;karaokeUnavailableReason?:'lyrics_generation_pending'|'lyrics_quality_review'|'lyrics_quality_blocked';providerLyricsFormat?:'TEXT'|'LRC'|'NONE';lyricsFormat?:'TEXT'|'LRC'|'NONE'|null;providerTrackId:string;title:string;artist:string;albumTitle?:string;albumYear?:number;artistCredits?:ArtistCredit[];durationMs:number|null;pairOperationId:string|null;metadataUnavailable?:boolean;coverUrl?:string|null};
+export type LiveTrack={playlistResult?:import('./listLyrics').RequestResult;alternativeChecked?:boolean;alternativeTrackId?:string;playbackBlockedReason?:'source_unavailable'|'non_music'|'duration_missing'|'duration_limit'|'unverified_media'|null;readyObserved?:boolean;karaokeAvailable?:boolean;externalLyricsEligible?:boolean;externalLyricsTextFound?:boolean;qualityEditorRevisionId?:string;karaokeUnavailableReason?:'lyrics_generation_pending'|'lyrics_quality_review'|'lyrics_quality_blocked';providerLyricsFormat?:'TEXT'|'LRC'|'NONE';lyricsFormat?:'TEXT'|'LRC'|'NONE'|null;providerTrackId:string;title:string;artist:string;albumTitle?:string;albumYear?:number;artistCredits?:ArtistCredit[];durationMs:number|null;pairOperationId:string|null;metadataUnavailable?:boolean;coverUrl?:string|null};
 export async function readReadyKaraokeRecommendations(trackId:string,exclude:string[],signal:AbortSignal,token?:string,cursor?:string|null):Promise<{items:LiveTrack[];nextCursor:string|null}>{
  const payload:unknown=await api.karaokeRecommendations(trackId,exclude,signal,token,cursor);
  const response=payload&&typeof payload==='object'?payload as {schemaVersion?:unknown;nextCursor?:unknown;items?:unknown}:null;
@@ -28,8 +28,8 @@ export async function readReadyKaraokeFallback(signal:AbortSignal):Promise<LiveT
  return (normalizeTracks(payload,true) as LiveTrack[]).filter(t=>t.pairOperationId&&t.karaokeAvailable===true&&t.lyricsFormat==='LRC'&&!t.karaokeUnavailableReason);
 }
 const deferredFormats=new Map<string,{format:'LRC'|'TEXT'|'NONE';expires:number}>();
-export async function enrichDeferredSearch(tracks:LiveTrack[],signal:AbortSignal,getToken:()=>string|null|undefined,publish:(id:string,format:'LRC'|'TEXT'|'NONE')=>void,collection=false){
- const candidates=tracks.filter(t=>t.playbackBlockedReason!=='non_music'&&!t.pairOperationId&&!t.providerLyricsFormat);
+export async function enrichDeferredSearch(tracks:LiveTrack[],signal:AbortSignal,getToken:()=>string|null|undefined,publish:(id:string,format:'LRC'|'TEXT'|'NONE')=>void,collection=false,onDenied?:(t:LiveTrack)=>void){
+ const candidates=tracks.filter(t=>t.playbackBlockedReason!=='source_unavailable'&&t.playbackBlockedReason!=='non_music'&&!t.pairOperationId&&!t.providerLyricsFormat);
  const pending=collection?candidates:candidates.slice(0,15);
  if(!pending.length||signal.aborted)return !signal.aborted;
  // Collections use the route lifetime, not the short search enrichment budget.
@@ -56,11 +56,16 @@ export async function enrichDeferredSearch(tracks:LiveTrack[],signal:AbortSignal
     const t=unresolved[index++]!;
     for(let attempt=0;attempt<(collection?2:1)&&!deadline.aborted;attempt++){
      try{
-      const getMetadata=collection?api.lyricsStatus:api.metadata;
+      const getMetadata=collection&&t.durationMs!=null?api.lyricsStatus:api.metadata;
       const meta=await getMetadata(t.providerTrackId,token,AbortSignal.any([deadline,AbortSignal.timeout(28000)]));
       if(deadline.aborted)break;
       failures=0;
       if(meta?.providerTrackId!==t.providerTrackId||meta.playbackBlockedReason==='non_music'||meta.metadataStatus==='non_music')break;
+      if(meta.playbackBlockedReason==='source_unavailable'){
+       const denied=normalizeTracks({items:[meta]})[0];
+       if(denied)onDenied?.(denied);
+       break;
+      }
       const format=providerLyricsHint(meta);
       if(format!=='LRC'&&format!=='TEXT'&&format!=='NONE')break;
       if(deferredFormats.size>=500)deferredFormats.delete(deferredFormats.keys().next().value!);
@@ -100,6 +105,8 @@ export function useCatalog(query:string|null,artist:string|null=null,authorId?:s
  function enrichSearchPage(tracks:LiveTrack[],c:AbortController){
   requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!c.signal.aborted)void enrichDeferredSearch(tracks,c.signal,()=>getTelegramToken?.(),(id,format)=>{
    if(!c.signal.aborted&&ctrl.current===c)setItems(old=>old.map(t=>t.providerTrackId===id&&!t.pairOperationId&&!t.providerLyricsFormat?{...t,providerLyricsFormat:format}:t));
+  },false,denied=>{
+   if(!c.signal.aborted&&ctrl.current===c)setItems(old=>old.map(t=>t.providerTrackId===denied.providerTrackId&&!t.pairOperationId?denied:t));
   })}));
  }
  const seenHomeCursors=useRef(new Set<string>());

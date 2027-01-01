@@ -145,6 +145,8 @@ const dictionary={
  "Не удалось подтвердить отправку в поддержку.": ["Could not confirm delivery to support.","Zustellung an den Support konnte nicht bestätigt werden.","No se pudo confirmar el envío a soporte.","Δεν επιβεβαιώθηκε η αποστολή στην υποστήριξη."],
  "Создание караоке временно недоступно. Попробуйте позже.":["Karaoke creation is temporarily unavailable. Try again later.","Karaoke-Erstellung vorübergehend nicht verfügbar. Versuche es später erneut.","La creación de karaoke no está disponible temporalmente. Inténtalo más tarde.","Η δημιουργία καραόκε δεν είναι προσωρινά διαθέσιμη. Δοκιμάστε αργότερα."],
  "Временно недоступно":["Temporarily unavailable","Vorübergehend nicht verfügbar","Temporalmente no disponible","Προσωρινά μη διαθέσιμο"],
+ "Недоступно у источника":["Unavailable from provider","Beim Anbieter nicht verfügbar","No disponible en el proveedor","Μη διαθέσιμο από τον πάροχο"],
+ "Открыть другую версию":["Open another version","Andere Version öffnen","Abrir otra versión","Άνοιγμα άλλης έκδοσης"],
  "Длительность неизвестна":["Duration unknown","Dauer unbekannt","Duración desconocida","Άγνωστη διάρκεια"],
  "Некорректная длительность":["Invalid duration","Ungültige Dauer","Duración no válida","Μη έγκυρη διάρκεια"],
  "Допустимо от 1 с до 15 мин":["Allowed length 1 s to 15 min","Erlaubt sind 1 s bis 15 min","Se admiten de 1 s a 15 min","Επιτρέπονται 1 δ. έως 15 λεπτά"],
