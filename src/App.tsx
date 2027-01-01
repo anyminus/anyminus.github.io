@@ -232,7 +232,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  // A verified status may update only the current list snapshot, never a later
  // server response that says the pair is no longer ready.
  const visibleRows=useRef<LiveTrack[]>([]);
- const [theme,setTheme]=useStored<'dark'|'light'>('theme','dark'),[name,setName]=useStored('name','Гость'),[font,setFont]=useStored('font',32),[autoScroll,setAutoScroll]=useStored('autoscroll',true);
+ const [baseTheme,setBaseTheme]=useStored<'dark'|'light'>('theme','dark'),[name,setName]=useStored('name','Гость'),[font,setFont]=useStored('font',32),[autoScroll,setAutoScroll]=useStored('autoscroll',true);
  const [profileEdit,setProfileEdit]=useState(false),[logoutConfirm,setLogoutConfirm]=useState(false),[proposalHistory,setProposalHistory]=useState(false);
  const reviewToken=telegram.getToken();
  const lyricsReviewAccess=useLyricsReviewAccess(reviewToken);
@@ -283,6 +283,10 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  useEffect(()=>{if(!canViewArchitecture)setTemplatePickerOpen(false)},[canViewArchitecture]);
  function chooseInterfaceTemplate(id:InterfaceTemplate['id']){if(!canViewArchitecture)return;const template=resolveInterfaceTemplate(id);setInterfacePreference(template);saveInterfaceTemplate(template.id);setTemplatePickerOpen(false)}
  function editProfile(){setProfileEdit(true)}
+ const [artTheme,setArtTheme]=useStored<'light'|'dark'>('art-theme','light');
+ const artMode=interfaceTemplate.id==='editorial'||interfaceTemplate.id==='immersive';
+ const theme=artMode?artTheme:baseTheme;
+ const setTheme=artMode?setArtTheme:setBaseTheme;
  useTelegramChrome(telegram.mode,theme);
  const landscapeBlocked=usePortraitOnly(telegram.mode,origin);
  const [uiTextScale,setUiTextScale]=useProfileStored<number>('ui-text-scale',100,v=>[100,125,150,200].includes(v)?v:100);
