@@ -274,10 +274,14 @@ export function songPlaybackBlocked(track){
 }
 // A compact collection row may omit duration before the exact metadata read.
 // Allow the creation action to start verification, never playback or admission.
-export function songCreationBlocked(track){
- if(!track||!/^\d{1,20}$/.test(track.providerTrackId)||track.playbackBlockedReason)return true;
- return !track.pairOperationId&&track.durationMs!=null&&originalPlaybackBlocked(track);
+export function creationBlockReason(track){
+ if(!track||!/^\d{1,20}$/.test(track.providerTrackId))return 'invalid_track_id';
+ if(track.playbackBlockedReason)return normalizePlaybackBlock(track).playbackBlockedReason||'unverified_media';
+ if(!track.pairOperationId&&track.durationMs!=null&&originalPlaybackBlocked(track))
+  return Number.isSafeInteger(track.durationMs)?'duration_limit':'duration_invalid';
+ return null;
 }
+export function songCreationBlocked(track){return creationBlockReason(track)!==null}
 function normalizePlaybackBlock(t){
  const reason=t.playbackBlockedReason;
  if(['non_music','duration_missing','duration_limit','unverified_media'].includes(reason))return {playbackBlockedReason:reason};
