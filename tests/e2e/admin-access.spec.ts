@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {mockApi} from './fixture';
+import {mockApi,songs} from './fixture';
 const panelName='Админ-панель';
 // Use the panel's current sign-in origin, not merely a static mirror.
 const panelUrl='https://anyminus.github.io/app/panel/';
@@ -34,7 +34,7 @@ test('guest admin entry shows existing profile login without transmitting a toke
  await expect(page.getByRole('button',{name:'Войти через Telegram',exact:true})).toBeVisible();
  expect(posts).toBe(0);
 });
-for(const storedTemplate of ['tablet','liquid'])test('architecture profile link is hidden from guests: '+storedTemplate,async({page})=>{
+for(const storedTemplate of ['tablet','liquid','editorial','immersive'])test('architecture profile link is hidden from guests: '+storedTemplate,async({page})=>{
  await mockApi(page,'guest');
  await page.addInitScript(id=>localStorage.setItem('anyminus:interface-template-v1',id),storedTemplate);
  await page.goto('/#/profile');
@@ -73,7 +73,7 @@ for(const admin of [false,true]){
    const dialog=page.getByRole('dialog',{name:'Шаблоны интерфейса',exact:true});
    const baseline=dialog.getByRole('button',{name:'default',exact:true});
    await expect(dialog).toBeVisible();
-   await expect(dialog.locator('button[aria-pressed]')).toHaveCount(3);
+   await expect(dialog.locator('button[aria-pressed]')).toHaveCount(5);
    await expect(baseline).toHaveAttribute('aria-pressed','false');
    const tablet=dialog.getByRole('button',{name:'Tablet',exact:true});
    const root=await page.locator('.app').elementHandle();
@@ -121,6 +121,15 @@ for(const admin of [false,true]){
    await expect(picker).toBeVisible();
    await picker.click();
    await expect(liquid).toHaveAttribute('aria-pressed','true');
+   for(const name of ['Editorial','Immersive']){
+    await dialog.getByRole('button',{name,exact:true}).click();
+    const id=name.toLowerCase();
+    await expect(page.locator('.app')).toHaveAttribute('data-interface-template',id);
+    await expect(page.locator('.app')).toHaveCSS('color-scheme','light');
+    await expect(page.locator('head style[data-interface-style="'+id+'"]')).toHaveCount(1);
+    expect(await page.evaluate(()=>localStorage.getItem('anyminus:interface-template-v1'))).toBe(id);
+    await picker.click();
+   }
    await baseline.click();
    await expect(page.locator('head style[data-interface-style="liquid"]')).toHaveCount(0);
    await expect(page.locator('.app [data-glass-host]')).toHaveCount(0);
@@ -135,7 +144,7 @@ for(const admin of [false,true]){
  });
 }
 
-for(const storedTemplate of ['tablet','liquid'])test('template picker fails closed when the server role cannot be verified: '+storedTemplate,async({page})=>{
+for(const storedTemplate of ['tablet','liquid','editorial','immersive'])test('template picker fails closed when the server role cannot be verified: '+storedTemplate,async({page})=>{
  await mockApi(page,'accepted');
  await page.addInitScript(id=>localStorage.setItem('anyminus:interface-template-v1',id),storedTemplate);
  await page.route('**/v1/recording-story/access',async route=>{
@@ -171,7 +180,7 @@ test('tablet template keeps the same mounted host and styles across ordinary rou
  await expect(page.getByRole('button',{name:'Шаблоны интерфейса',exact:true})).toHaveCount(0);
 });
 
-for(const templateId of ['tablet','liquid'])test('verified '+templateId+' admin can play in landscape and rotate without replacing the player',async({page})=>{
+for(const templateId of ['tablet','liquid','editorial','immersive'])test('verified '+templateId+' admin can play in landscape and rotate without replacing the player',async({page})=>{
  await mockApi(page,'accepted');
  // The general fixture intentionally returns a transient lyric error first;
  // this geometry test requires a deterministic timed lyric payload.
@@ -369,4 +378,19 @@ test('administrator profile link is not inherited after signing in as another ac
  }finally{secondRoleResponse?.();}
  await expect(page.getByText('Telegram · вход подтверждён')).toHaveClass('ds-visually-hidden');
  await expect(panel).toHaveCount(0);
+});
+
+for(const id of ['editorial','immersive'])test(id+' featured song opens the existing track route',async({page})=>{
+ await mockApi(page,'accepted');
+ await page.addInitScript(id=>localStorage.setItem('anyminus:interface-template-v1',id),id);
+ await page.route('**/v1/recording-story/access',r=>r.fulfill({json:{admin:true},headers:{
+  'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'GET,POST,OPTIONS'
+ }}));
+ await page.route('**/demo/catalog?*',r=>r.fulfill({json:{items:[{...songs[0],coverUrl:'/demo/artwork/101?v=2'}],nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.goto('/');
+ const hero=page.locator('.art-feature');
+ await expect(hero).toContainText('Test song one');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await hero.click();
+ await expect(page.locator('.karaoke-screen')).toBeVisible();
 });

@@ -42,7 +42,7 @@ export function renderDefaultLiveCatalog(model:LiveCatalogViewModel){
  const inInterlude=interludeRemaining!==null;
  const templateId=useInterfaceTemplateId();
  const wide=useSyncExternalStore(subscribeTabletLandscape,isTabletLandscape,()=>false);
- const hintOnRight=(templateId==='tablet'||templateId==='liquid')&&wide&&!videoMode;
+ const hintOnRight=templateId!=='default'&&wide&&!videoMode;
  const seekHint=seekHintAvailable&&<div className={"lyric-seek-hint-wrap"+(seekHintVisible?"":" is-hidden")} aria-hidden={!seekHintVisible}><div className="lyric-seek-hint-clip"><p id="lyric-seek-hint" className="lyric-seek-hint"><MousePointer2 size={13} aria-hidden="true"/>{trUi("Нажмите на любую строку, чтобы перейти к ней")}</p></div></div>;
  const studioPanel=studio&&studioAccount&&telegramAuthorized&&!videoMode&&<LyricsStudio key={studioAccount+':'+studio.revision} revisionId={studio.revision} pairId={studio.pair} trackId={selected.providerTrackId} accountId={studioAccount} title={selected.title} artist={selected.artist} getToken={getTelegramToken} onClose={()=>setStudio(null)} load={lyricsQualityEditor} loadMedia={lyricsQualityEditorAudio} send={lyricsQualityPropose}/>;
  const nextState=radio?.state;

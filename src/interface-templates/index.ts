@@ -1,7 +1,7 @@
 const defaultTemplate={id:'default',label:'default'} as const;
 const tabletTemplate={id:'tablet',label:'Tablet'} as const;
 const liquidTemplate={id:'liquid',label:'Liquid'} as const;
-export const interfaceTemplates=[defaultTemplate,tabletTemplate,liquidTemplate] as const;
+export const interfaceTemplates=[defaultTemplate,tabletTemplate,liquidTemplate,{id:"editorial",label:"Editorial"},{id:"immersive",label:"Immersive"}] as const;
 export type InterfaceTemplate=typeof interfaceTemplates[number];
 export const interfaceTemplateStorageKey='anyminus:interface-template-v1';
 
