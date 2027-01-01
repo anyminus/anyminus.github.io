@@ -20,12 +20,12 @@ import {PlayerCoach} from './components/PlayerCoach';
 import {CountdownPop} from './components/CountdownPop';
 import {t as trUi} from '../../i18n.mjs';
 import {StemStage} from './StemStage';
-import {Fragment,useSyncExternalStore} from 'react';
+import {Fragment,useSyncExternalStore,useState,useRef,useEffect} from 'react';
 import {useInterfaceTemplateId} from '../selection';
 import {ArrowLeft,Bell,MousePointer2,Heart,Send,Share2,MicVocal,Pause,Play,RefreshCw,Circle,Square,SkipForward} from 'lucide-react';
 import {canRetryKaraoke} from '../../api.mjs';
 import {orderProcessingPhase} from '../../karaokeOrderState.mjs';
-import {coverFor} from '../../catalog';
+import {api as catalogApi,origin as catalogOrigin,coverFor} from '../../catalog';
 import {PlayerRouteDiagnostics} from '../../RouteDiagnostics';
 import {type DownloadProgress} from '../../stemDownload';
 import {VideoKaraoke} from '../../VideoKaraoke';
@@ -124,6 +124,7 @@ export function renderDefaultLiveCatalog(model:LiveCatalogViewModel){
  {!job?<>{error&&!busy?<Button variant="secondary" onClick={()=>{warmAudio();void getStatus()}}><RefreshCw size={18}/>{trUi("Повторить загрузку")}</Button>:<LoadingState inline>{trUi("Проверяем наличие караоке…")}</LoadingState>}</>:waitingForLyrics&&job.state==='ready'?<>{alignmentMissing?<div className="ds-song-action-slot"><p className="metadata" role="status">{trUi('Текст отсутствует в базе')}</p><LyricsRequestAction requested={lyricsSubscribed} onToggle={onToggleLyricsSubscription} onOpenRequests={onOpenLyricsRequests}/></div>:<LyricsPreparationStatus phase={alignmentPhase} busy={busy} onCheck={()=>void getStatus()}/>}</>:job.state==='queued'||job.state==='running'?<>{orderProcessingPhase(job)==='queued'?<p className="metadata" role="status">{trUi('Ожидает начала обработки')}</p>:<LoadingState inline>{trUi(orderProcessingPhase(job)==='publishing'?'Публикация караоке…':'Караоке готовится…')}</LoadingState>}<div className="karaoke-wait-note"><Bell size={18} aria-hidden="true"/><div><strong>{trUi("Не обязательно ждать здесь")}</strong><p>{trUi("Вы можете выбрать другую песню. Когда караоке будет готово, мы пришлём уведомление в открытом приложении.")}</p></div></div>{error&&<Button variant="secondary" disabled={busy} onClick={()=>{warmAudio();void getStatus()}}><RefreshCw size={18}/>{trUi("Повторить загрузку")}</Button>}</>:job.state==='failed'&&!canRetryKaraoke(job)?<p className="metadata">{trUi("Повторное создание пока недоступно.")}</p>:previewFormat==='NONE'&&!externalEligible?<div className="ds-song-action-slot">{(externalPreflight==='not_found'||externalPreflight==='disabled')&&<LyricsRequestAction requested={lyricsSubscribed} onToggle={onToggleLyricsSubscription} onOpenRequests={onOpenLyricsRequests}/>}</div>:(!creationEnabled?<div className="ds-song-action-slot">{creationUnavailable&&<p className="metadata" role="status">{trUi('Создание караоке временно недоступно. Попробуйте позже.')}</p>}<Button variant="primary" className="ds-song-create" disabled><MicVocal/>{trUi(creationUnavailable?'Временно недоступно':'Создание приостановлено')}</Button></div>:(!telegramCreationRequired||telegramAuthorized)?<div className="ds-song-action-slot"><Button variant="primary" className="ds-song-create" disabled={busy||previewChecking||!previewFormat} onClick={()=>void enqueue()}><MicVocal/>{busy?trUi('Запрос…'):job.state==='failed'?trUi('Повторить создание'):trUi('Создать караоке')}</Button></div>:<div className="telegram-login-panel"><p className="metadata">{trUi("Для создания караоке войдите через Telegram.")}</p>{telegramMode==='browser'?<button className="telegram-login" disabled={telegramBusy} onClick={onTelegramLogin}><Send size={20}/>{telegramBusy?trUi('Вход…'):trUi('Войти через Telegram')}</button>:<><p className="metadata" role="status">{trUi('Проверяем вход Telegram…')}</p>{telegramMode==='mini'&&!telegramBusy&&<Button variant="secondary" onClick={onTelegramLogin}>{trUi('Повторить')}</Button>}</>}{telegramError&&<p role="alert" className="live-error">{trUi(telegramError)}</p>}</div>)}
  {job?.state==='ready'&&job.karaokeUnavailableReason==='lyrics_quality_blocked'&&job.qualityEditorRevisionId&&job.pairOperationId&&studioAccount&&<Button variant="secondary" onClick={()=>openStudio(job.qualityEditorRevisionId!,job.pairOperationId!)}>{trUi('Исправить текст и таймкоды')}</Button>}
  {error&&<ErrorState>{error}</ErrorState>}
+ {!privateReview&&recordingAccountToken&&<SoundLabAction key={selected.providerTrackId} token={recordingAccountToken} trackId={String(selected.providerTrackId)} title={selected.title} artist={selected.artist}/>}
  </section>;
 }
 function StemLoading({progress,loading}:{progress:DownloadProgress|null;loading:boolean}){
@@ -140,4 +141,45 @@ function StemLoading({progress,loading}:{progress:DownloadProgress|null;loading:
   {cached>0&&<p className="stem-cache-saved">{trUi("Из кеша:")} {mb(cached)}</p>}{received>cached&&<p className="stem-cache-saved">{trUi("Из сети:")} {mb(received-cached)}</p>}
   <p>{!loading?trUi('Можно повторить загрузку. Полученные части сохраняются, если доступен кеш браузера.'):progress?.phase==='waiting'?trUi('Продолжим, когда вы вернётесь в приложение и появится связь.'):progress?.phase==='retrying'?trUi('Пытаемся докачать недостающие данные.'):progress?.phase==='decoding'?trUi('Дорожки загружены, готовим воспроизведение.'):trUi('На медленной сети это может занять несколько минут.')}</p>
  </section>
+}
+
+
+function SoundLabAction({token,trackId,title,artist}:{token:string;trackId:string;title:string;artist:string}){
+ const [approved,setApproved]=useState<string|null>(null);
+ const [message,setMessage]=useState('');
+ const [locked,setLocked]=useState(false);
+ const pending=useRef(false);
+ useEffect(()=>{
+  const controller=new AbortController();
+  void catalogApi.recordingStoryAccess(token,controller.signal).then(result=>{
+   if(!controller.signal.aborted&&result?.admin===true)setApproved(token);
+  }).catch(()=>{});
+  return ()=>controller.abort();
+ },[token]);
+ if(approved!==token)return null;
+ async function enqueue(){
+  if(pending.current)return;
+  pending.current=true;
+  setLocked(true);
+  setMessage(trUi('Отправляем в лабораторию…'));
+  try{
+   const url=new URL('/v1/sound-lab/queue',catalogOrigin);
+   url.search=new URLSearchParams({trackId,title,artist}).toString();
+   const response=await fetch(url,{method:'POST',credentials:'omit',redirect:'error',headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(20000)});
+   const data=await response.json();
+   if(response.status===202&&data?.ok===true){
+    setMessage(trUi('Заявка на 4 варианта принята. Результаты в админке → Лаборатория звука → Все тесты.'));
+    return;
+   }
+   if(response.status===401||response.status===403)setApproved(null);
+   setMessage(data?.error?.code==='missing_source'?trUi('Нет оригинала. Добавьте файл в Лаборатории звука.'):
+    data?.error?.code==='karaoke_generation_paused'?trUi('Генерация временно приостановлена.'):trUi('Проверьте статус в Лаборатории звука.'));
+  }catch{setMessage(trUi('Ответ не получен. Проверьте очередь в Лаборатории звука.'))}
+  pending.current=false;
+  setLocked(false);
+ }
+ return <div>
+  <Button variant="secondary" disabled={locked} onClick={()=>void enqueue()}>{trUi('В лабораторию · 4 варианта')}</Button>
+  <p className="metadata" role="status">{message}</p>
+ </div>;
 }
