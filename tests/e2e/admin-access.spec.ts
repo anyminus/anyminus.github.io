@@ -234,11 +234,21 @@ for(const templateId of ['tablet','liquid','editorial','immersive'])test('verifi
  await page.setViewportSize({width:820,height:1180});
  await expect(page.locator('.portrait-notice')).toHaveCount(0);await expect(player).toBeVisible();
  expect(await handle.evaluate(el=>el.isConnected&&el===document.querySelector('.karaoke-screen'))).toBe(true);
- await expect(slider).toHaveValue(pos);await checkGainLine();await expect(summary).toHaveCount(0);
+ await expect(slider).toHaveValue(pos);
+ if(templateId==='editorial'||templateId==='immersive'){
+  await expect(player.locator('.compact-studio')).toHaveCount(0);
+  await player.getByRole('button',{name:'Микшер',exact:true}).click();
+  const panel=player.getByRole('dialog',{name:'Микшер'});
+  await expect(panel.getByRole('slider',{name:'Голос артиста'})).toHaveValue('100');
+  await panel.getByRole('button',{name:'Готово'}).click();
+  await expect(panel).toHaveCount(0);
+ }else{
+ await checkGainLine();await expect(summary).toHaveCount(0);
  await player.getByRole('button',{name:'Свернуть микшер',exact:true}).click();
  await expect(summary).toBeVisible();await expect(summary.locator('[data-parameter="vocals"] dd')).toHaveText('100%');
  await player.getByRole('button',{name:'Показать микшер',exact:true}).click();
  await expect(summary).toHaveCount(0);
+ }
  await page.setViewportSize({width:1180,height:820});
  await expect(page.locator('.portrait-notice')).toHaveCount(0);
  await expect(player.getByRole('button',{name:'Воспроизвести',exact:true})).toBeVisible();await checkGainLine();
@@ -386,11 +396,20 @@ for(const id of ['editorial','immersive'])test(id+' featured song opens the exis
  await page.route('**/v1/recording-story/access',r=>r.fulfill({json:{admin:true},headers:{
   'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'GET,POST,OPTIONS'
  }}));
- await page.route('**/demo/catalog?*',r=>r.fulfill({json:{items:[{...songs[0],coverUrl:'/demo/artwork/101?v=2'}],nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.route(/\/demo\/catalog(?:\?|$)/,r=>r.fulfill({json:{items:[{...songs[0],coverUrl:'/demo/artwork/101?v=2'}],nextCursor:null},headers:{'Access-Control-Allow-Origin':'*'}}));
  await page.goto('/');
  const hero=page.locator('.art-feature');
  await expect(hero).toContainText('Test song one');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await hero.click();
- await expect(page.locator('.karaoke-screen')).toBeVisible();
+ const player=page.locator('.karaoke-screen');
+ await expect(player).toHaveAttribute('data-art-stage',id);
+ await expect(player.locator('.compact-studio')).toHaveCount(0);
+ await expect(player.getByRole('button',{name:'Назад 10 секунд'})).toBeVisible();
+ await player.getByRole('button',{name:'Микшер',exact:true}).click();
+ const mixer=player.getByRole('dialog',{name:'Микшер'});
+ await expect(mixer.getByRole('slider',{name:'Голос артиста'})).toBeVisible();
+ await mixer.getByRole('button',{name:'Готово'}).click();
+ await expect(mixer).toHaveCount(0);
+ await expect(player.getByRole('button',{name:'Записать видео'})).toBeVisible();
 });
