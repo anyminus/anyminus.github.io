@@ -168,11 +168,17 @@ function SoundLabAction({token,trackId,title,artist}:{token:string;trackId:strin
    const response=await fetch(url,{method:'POST',credentials:'omit',redirect:'error',headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(20000)});
    const data=await response.json();
    if(response.status===202&&data?.ok===true){
+    if(data.waitingForStandard===true){
+     setMessage(trUi('Ждём файл до 15 минут. Если генерация ещё не началась, нажмите «Создать караоке». Результаты появятся в Лаборатории звука.'));
+     pending.current=false;
+     setLocked(false);
+     return;
+    }
     setMessage(trUi('Заявка на 4 варианта принята. Результаты в админке → Лаборатория звука → Все тесты.'));
     return;
    }
    if(response.status===401||response.status===403)setApproved(null);
-   setMessage(data?.error?.code==='missing_source'?trUi('Нет оригинала. Добавьте файл в Лаборатории звука.'):
+   setMessage(data?.error?.code==='missing_source'?trUi('Караоке уже готово. Для нового теста добавьте оригинал в Лаборатории звука.'):
     data?.error?.code==='karaoke_generation_paused'?trUi('Генерация временно приостановлена.'):trUi('Проверьте статус в Лаборатории звука.'));
   }catch{setMessage(trUi('Ответ не получен. Проверьте очередь в Лаборатории звука.'))}
   pending.current=false;
