@@ -1,7 +1,7 @@
 import type {AudioOutputMode} from './audioOutputMode';
 export type AudioRouteSample={mode:AudioOutputMode;profile:string;session:string|null;contextState:string|null;sampleRate:number|null;baseMs:number|null;outputMs:number|null;sinkKind:string|null;playing:boolean;native:boolean;pitch?:number;requestedSpeed?:number;nativeRate?:number|null;nativePitchFactor?:number|null};
 type Sample=AudioRouteSample&{carPlayLabel:boolean;outputCount:number|null;outputLabelsVisible:boolean;deviceChanged:boolean;clockRatio:number|null};
-type Entry={at:string;kind:string;sample?:Sample;answer?:boolean;reason?:string};
+type Entry={at:string;kind:string;sample?:Sample;answer?:boolean;reason?:string;trackId?:string|null;durationMs?:number|null;surface?:string};
 const enabledKey='anyminus:route-diagnostics-enabled-v1',logKey='anyminus:route-diagnostics-log-v1';
 let enabledMemory=false,entries:Entry[]=[];let last:Sample|null=null,lastDeviceChange=0;
 export function routeDiagnosticsEnabled(){try{return localStorage.getItem(enabledKey)==='true'}catch{return enabledMemory}}
@@ -18,3 +18,7 @@ export function observeRoute(sample:AudioRouteSample,devices:{outputCount:number
 export function noteAutoRoute(reason:string,enabled:boolean){add({kind:'auto-route',reason,answer:enabled,...(last?{sample:last}:{})})}
 export function noteMiniLifecycle(reason:'mini-detected'|'activated'|'session-restored'|'session-unavailable'|'position-restored'|'output-position-restored'){add({kind:'mini-lifecycle',reason})}
 export function markStutter(){add({kind:'audible-stutter',...(last?{sample:last}:{})})}
+
+export function noteCreationBlock(entry:{trackId:string|null;durationMs:number|null;reason:string;surface:string}){
+ add({kind:'karaoke_creation_blocked',...entry});
+}

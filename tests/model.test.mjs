@@ -1200,3 +1200,15 @@ test('favorite status transient failure is not a successful empty result',async(
  const result=await readFavoriteStatusBatches(Array.from({length:45},(_,i)=>String(1000+i)),new AbortController().signal,async()=>{if(++calls===2)throw {status:503};return {items:[]}},batch=>done.push(...batch));
  assert.equal(result.complete,false);assert.equal(result.retryAt,0);assert.equal(done.length,20);assert.equal(calls,2);
 });
+
+import {creationBlockReason} from '../src/api.mjs';
+test('creation blocks distinguish track metadata from global pause',()=>{
+ const row={providerTrackId:'123'};
+ for(const durationMs of [undefined,null,1000,900000])assert.equal(creationBlockReason({...row,durationMs}),null);
+ for(const durationMs of [0,999,900001])assert.equal(creationBlockReason({...row,durationMs}),'duration_limit');
+ for(const playbackBlockedReason of ['duration_missing','duration_limit','non_music','unverified_media'])
+  assert.equal(creationBlockReason({...row,playbackBlockedReason}),playbackBlockedReason);
+ assert.equal(creationBlockReason({...row,durationMs:NaN}),'duration_invalid');
+ assert.equal(creationBlockReason({providerTrackId:''}),'invalid_track_id');
+ assert.equal(creationBlockReason({...row,pairOperationId:'ready',durationMs:0}),null);
+});
