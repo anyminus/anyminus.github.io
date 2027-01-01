@@ -402,7 +402,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const sharedSelection=route.page==='shared-playlist'?parseShareNavigation(route.id):null;
  const sharedTracks=sharedSelection?.kind==='playlist'?sharedSelection.trackIds??[]:[];
  const listMetadataKey=route.page==='shared-playlist'?sharedTracks.join(','):route.page==='public-playlist'?(publishedCollection?.complete===true?'':(publishedCollection?.trackIds??[]).join(',')):route.page==='favorites'?(favoriteTab==='songs'?favorites:[...new Set(featuredSaved.filter(p=>favoritePlaylists.includes(p.id)).flatMap(p=>p.trackIds))]).join(','):route.page==='history'?[...new Set(history.map(entry=>entry.trackId))].join(','):(route.page==='playlist'||route.page==='collection')&&!(publicExternalId&&publicSelection?.id===route.id&&publicSelection.external?.tracks.length)?(collection?.trackIds??[]).join(','):'';
- const favoriteStatuses=useFavoriteStatuses(route.page==='favorites'&&favoriteTab==='songs'?favorites.join(','):'');
+ const favoriteStatuses=useFavoriteStatuses(route.page==='favorites'&&favoriteTab==='songs'?favorites.join(','):'',favoriteScope);
  const requestsOpen=route.page==='lyrics-notifications';
  const [requestResults,setRequestResults]=useState<Record<string,RequestResult>>({});
  const listRows=requestsOpen?Object.values(lyricsSubscriptions).map(s=>s.track):route.page==='favorites'&&favoriteTab==='songs'?favorites.map(id=>cache[id]).filter(Boolean).map(favoriteStatuses.resolve):[...visibleRows.current,...listMetadataKey.split(',').map(id=>cache[id]).filter(Boolean)] as LiveTrack[];
