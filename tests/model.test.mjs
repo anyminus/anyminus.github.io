@@ -1173,3 +1173,30 @@ test('favorite snapshot uses verified exact display metadata and rejects malform
  assert.equal(selectFavoriteCards([id],{[id]:{providerTrackId:'222',title:'Mismatched',artist:'Artist'}},prior)[id].title,'Cached title');assert.equal(selectFavoriteCards([id],{[id]:{providerTrackId:id,title:'Fresh title',artist:'Artist'}},prior)[id].title,'Fresh title');
  assert.equal(hasFavoriteCard({providerTrackId:id,title:'',artist:'Artist'},id),false);assert.equal(favoriteCardsKey('unverified-token'),null);store.setItem(key,'not-json');assert.deepEqual(readFavoriteCards(store,'guest'),{});
 });
+
+import {readFavoriteStatusBatches} from '../src/favoriteStatusBatches.mjs';
+test('favorite status batches resume exactly at throttled batch and retain empty completed results',async()=>{
+ const ids=Array.from({length:107},(_,i)=>String(1000+i)),calls=[],completed=[],waits=[];
+ const result=await readFavoriteStatusBatches(ids,new AbortController().signal,async batch=>{
+  calls.push(batch);if(calls.length===2)throw {status:429,retryAfter:5000};return {items:[]};
+ },batch=>completed.push(...batch),async ms=>{waits.push(ms);return true});
+ assert.deepEqual(result,{complete:true,retryAt:0});assert.deepEqual(waits,[5000]);assert.deepEqual(completed,ids);
+ assert.equal(calls.length,7);assert.deepEqual(calls[1],calls[2]);assert.equal(Math.max(...calls.map(x=>x.length)),20);
+});
+test('favorite status recovery stops after a second 429 without marking unchecked IDs',async()=>{
+ const ids=Array.from({length:107},(_,i)=>String(1000+i)),completed=[];let calls=0,waits=0;
+ const result=await readFavoriteStatusBatches(ids,new AbortController().signal,async()=>{if(++calls>1)throw {status:429,retryAfter:1000};return {items:[]}},batch=>completed.push(...batch),async()=>{waits++;return true});
+ assert.equal(result.complete,false);assert.ok(result.retryAt>Date.now());assert.equal(calls,3);assert.equal(waits,1);assert.deepEqual(completed,ids.slice(0,20));
+});
+test('a long Retry-After is not shortened and cancellation prevents resuming old account requests',async()=>{
+ const controller=new AbortController();let calls=0,waits=0;
+ const long=await readFavoriteStatusBatches(['1','2'],controller.signal,async()=>{calls++;throw {status:429,retryAfter:120000}},()=>assert.fail('failed batch completed'),async()=>{waits++;return true});
+ assert.ok(long.retryAt>=Date.now()+119000);assert.equal(calls,1);assert.equal(waits,0);
+ const cancelled=await readFavoriteStatusBatches(['1','2'],controller.signal,async()=>{calls++;throw {status:429,retryAfter:1000}},()=>assert.fail('failed batch completed'),async()=>{controller.abort();return false});
+ assert.equal(cancelled.complete,false);assert.equal(calls,2);
+});
+test('favorite status transient failure is not a successful empty result',async()=>{
+ let calls=0;const done=[];
+ const result=await readFavoriteStatusBatches(Array.from({length:45},(_,i)=>String(1000+i)),new AbortController().signal,async()=>{if(++calls===2)throw {status:503};return {items:[]}},batch=>done.push(...batch));
+ assert.equal(result.complete,false);assert.equal(result.retryAt,0);assert.equal(done.length,20);assert.equal(calls,2);
+});
