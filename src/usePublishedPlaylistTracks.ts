@@ -28,6 +28,7 @@ export function playlistCatalogTrack(value:unknown,legacyId?:string,legacyReady?
    qualityEditorRevisionId:status?.qualityEditorRevisionId??row.qualityEditorRevisionId
   }:undefined,
  }]},false,true)[0] as LiveTrack|undefined;
+ if(item&&!item.pairOperationId&&item.durationMs==null&&(row.durationSeconds===0||row.durationMs===0))item.checkSource=true;
  const result=playlistResult(row,id);
  return item&&result?{...item,playlistResult:result,externalLyricsTextFound:result.state==='found',externalLyricsEligible:result.eligible}:item??null;
 }

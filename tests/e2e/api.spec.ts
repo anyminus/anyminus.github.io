@@ -857,3 +857,20 @@ test('missing duration is logged separately from global pause',async({page})=>{
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:route-diagnostics-log-v1')||'[]'))).toContainEqual(expect.objectContaining({kind:'karaoke_creation_blocked',reason:'duration_missing',trackId:'108',durationMs:null,surface:'row'}));
  expect(api.enqueued).toBe(0);
 });
+
+test('source denial offers a separate version without starting playback or ordering',async({page})=>{
+ const app=await mockApi(page,'accepted');
+ const headers={'Access-Control-Allow-Origin':'*'};
+ await page.route(/\/demo\/catalog(?:\?|$)/,r=>r.fulfill({headers,json:{items:[],nextCursor:null}}));
+ await page.route(/\/demo\/track-metadata\/99991(?:\?|$)/,r=>r.fulfill({headers,json:{
+  providerTrackId:'99991',title:'Unavailable recording',artist:'Test artist',durationMs:null,
+  metadataStatus:'source_unavailable',playbackBlockedReason:'source_unavailable',alternativeChecked:true,alternativeTrackId:'102'
+ }}));
+ await page.goto('/#/track/99991');
+ await expect(page.getByText('Недоступно у источника',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Создать караоке'})).toHaveCount(0);
+ await page.getByRole('button',{name:'Открыть другую версию'}).click();
+ await expect(page).toHaveURL(/#\/track\/102(?:\?|$)/);
+ expect(app.enqueued).toBe(0);
+ expect(app.media).toBe(0);
+});

@@ -3,6 +3,7 @@ import {t} from './i18n.mjs';
 import {noteCreationBlock} from './routeDiagnostics';
 
 const labels:Record<string,string>={
+ source_unavailable:'Недоступно у источника',
  duration_missing:'Длительность неизвестна',
  duration_invalid:'Некорректная длительность',
  duration_limit:'Допустимо от 1 с до 15 мин',

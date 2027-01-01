@@ -714,3 +714,24 @@ test('external admission updates the open collection and enqueues once',async({p
  await expect(page).toHaveURL(new RegExp('#/public-playlist/'+publicId+'$'));
 });
 
+
+test('source unavailable hidden after search',async({page})=>{
+ const app=await mockApi(page,'accepted');
+ const playlist={...published,trackIds:['801'],musicCount:1,complete:true};
+ const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,OPTIONS'};
+ await mockPublication(page,{revision:1,playlists:[playlist]},false);
+ await page.route(/\/demo\/playlists\/public\/[^/]+\/tracks\?/,route=>route.fulfill({headers,json:{playlist,page:0,nextPage:null,sourceCount:1,readyCount:0,items:[{providerTrackId:'801',title:'Synthetic spoken release',artist:'Narrator',durationSeconds:0}]}}));
+ await page.route(/\/demo\/karaoke\/status\?/,route=>route.fulfill({headers,json:{state:'none'}}));
+ let metadataReads=0;
+ await page.route(/\/demo\/track-metadata\/801(?:\?.*)?$/,route=>{
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+  metadataReads++;
+  return route.fulfill({headers,json:{providerTrackId:'801',title:'Synthetic spoken release',artist:'Narrator',durationMs:null,metadataStatus:'source_unavailable',playbackBlockedReason:'source_unavailable',alternativeChecked:true,alternativeTrackId:null,externalLyricsEligible:false}});
+ });
+ await page.goto('/#/public-playlist/'+publicId);
+ const row=page.getByRole('region',{name:'Песни плейлиста'}).locator('.track-row');
+ await expect.poll(()=>metadataReads).toBe(1);
+ await expect(row).toHaveCount(0);
+ expect(app.enqueued).toBe(0);
+ expect(app.media).toBe(0);
+});

@@ -346,7 +346,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
   return [];
  },[route.page,route.id,publishedTrackPages.view?.items,publicSelection]);
  visibleRows.current=[...catalog.items,...artistPopular.items,...collectionRows];
- const remember=useCallback((items:LiveTrack[])=>setCache(old=>{let changed=false;const next={...old};for(const t of items){if(!isTrackId(t.providerTrackId))continue;const prev=next[t.providerTrackId];const val={...t,playbackBlockedReason:t.playbackBlockedReason!==undefined?t.playbackBlockedReason:prev?.playbackBlockedReason,...(!t.readyObserved?{karaokeAvailable:t.karaokeAvailable??prev?.karaokeAvailable,karaokeUnavailableReason:t.karaokeUnavailableReason??prev?.karaokeUnavailableReason,qualityEditorRevisionId:t.qualityEditorRevisionId??prev?.qualityEditorRevisionId,externalLyricsEligible:t.externalLyricsEligible??prev?.externalLyricsEligible}:{}),externalLyricsTextFound:t.externalLyricsTextFound??prev?.externalLyricsTextFound,providerLyricsFormat:t.providerLyricsFormat??prev?.providerLyricsFormat,lyricsFormat:mergedStoredLyricsFormat(t,prev),artistCredits:t.artistCredits?.length?t.artistCredits:prev?.artistCredits,coverUrl:t.coverUrl!==undefined?t.coverUrl:prev?.coverUrl,durationMs:t.playbackBlockedReason?t.durationMs:t.durationMs??prev?.durationMs??null,pairOperationId:t.readyObserved?t.pairOperationId:t.pairOperationId||prev?.pairOperationId||null};if((t.metadataUnavailable||!t.title.trim()||!t.artist.trim())&&prev&&!prev.metadataUnavailable&&prev.title?.trim()&&prev.artist?.trim()){val.title=prev.title;val.artist=prev.artist;val.metadataUnavailable=false}if(!prev||JSON.stringify(prev)!==JSON.stringify(val)){next[t.providerTrackId]=val;changed=true}}return changed?next:old}),[setCache]);
+ const remember=useCallback((items:LiveTrack[])=>setCache(old=>{let changed=false;const next={...old};for(const t of items){if(!isTrackId(t.providerTrackId))continue;const prev=next[t.providerTrackId];const val={...t,...(t.playbackBlockedReason===undefined&&prev?.playbackBlockedReason==='source_unavailable'?{alternativeChecked:prev.alternativeChecked,alternativeTrackId:prev.alternativeTrackId}:{}),playbackBlockedReason:t.playbackBlockedReason!==undefined?t.playbackBlockedReason:prev?.playbackBlockedReason,...(!t.readyObserved?{karaokeAvailable:t.karaokeAvailable??prev?.karaokeAvailable,karaokeUnavailableReason:t.karaokeUnavailableReason??prev?.karaokeUnavailableReason,qualityEditorRevisionId:t.qualityEditorRevisionId??prev?.qualityEditorRevisionId,externalLyricsEligible:t.externalLyricsEligible??prev?.externalLyricsEligible}:{}),externalLyricsTextFound:t.externalLyricsTextFound??prev?.externalLyricsTextFound,providerLyricsFormat:t.providerLyricsFormat??prev?.providerLyricsFormat,lyricsFormat:mergedStoredLyricsFormat(t,prev),artistCredits:t.artistCredits?.length?t.artistCredits:prev?.artistCredits,coverUrl:t.coverUrl!==undefined?t.coverUrl:prev?.coverUrl,durationMs:t.playbackBlockedReason?t.durationMs:t.durationMs??prev?.durationMs??null,pairOperationId:t.readyObserved?t.pairOperationId:t.pairOperationId||prev?.pairOperationId||null};if((t.metadataUnavailable||!t.title.trim()||!t.artist.trim())&&prev&&!prev.metadataUnavailable&&prev.title?.trim()&&prev.artist?.trim()){val.title=prev.title;val.artist=prev.artist;val.metadataUnavailable=false}if(!prev||JSON.stringify(prev)!==JSON.stringify(val)){next[t.providerTrackId]=val;changed=true}}return changed?next:old}),[setCache]);
  const original=useOriginalPlayer(track=>remember([track]),notify);
  useEffect(()=>{if(catalog.items.length)remember(catalog.items)},[catalog.items,remember]);
  useEffect(()=>{if(artistPopular.name!==null&&artistPopular.items.length)remember(artistPopular.items)},[artistPopular.name,artistPopular.items,remember]);
@@ -377,7 +377,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
        const prior=old[id];if(prior?.playbackBlockedReason==='non_music'||prior?.providerLyricsFormat||prior?.pairOperationId)return old;
        return {...old,[id]:{...(prior??track),providerLyricsFormat:format}};
       });
-     },true);
+     },true,denied=>{if(!signal.aborted&&!cacheRef.current[denied.providerTrackId]?.pairOperationId)remember([denied])});
      blocked=!canContinue;
     }
    }finally{running=false}
@@ -418,6 +418,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
  const lyricIds=[...new Set(listRows.filter(t=>{
   if(route.page==='favorites'&&favoriteStatuses.pending(t.providerTrackId))return false;
   const saved=cache[t.providerTrackId];
+  if(saved?.playbackBlockedReason==='source_unavailable'||t.playbackBlockedReason==='source_unavailable')return false;
   const format=t.providerLyricsFormat??saved?.providerLyricsFormat;
   if((!requestsOpen&&settledPlaylistIds.has(t.providerTrackId))||!needsListLookup(requestResults[t.providerTrackId],requestsOpen))return false;
   const needsCheck=format==='NONE'||(route.page==='artist'&&!format);
@@ -598,7 +599,7 @@ function useAppController({telegram,query,setQuery,restoreNavigation}:{restoreNa
      }
      if(meta?.providerTrackId!==id)throw Error(trUi('Некорректные метаданные песни'));
      const hint=providerLyricsHint(meta);
-     track={...track,playbackBlockedReason:meta.playbackBlockedReason??(meta.metadataStatus==='non_music'?'non_music':meta.metadataStatus==='invalid_duration'?'duration_limit':track.playbackBlockedReason),durationMs:meta.durationMs??track.durationMs,title:meta.title??track.title,artist:meta.artist??track.artist,providerLyricsFormat:hint??track.providerLyricsFormat,externalLyricsEligible:meta.externalLyricsEligible===true};
+     track={...track,alternativeChecked:meta.alternativeChecked===true,alternativeTrackId:isTrackId(meta.alternativeTrackId)&&meta.alternativeTrackId!==id?meta.alternativeTrackId:undefined,playbackBlockedReason:meta.playbackBlockedReason??(meta.metadataStatus==='non_music'?'non_music':meta.metadataStatus==='invalid_duration'?'duration_limit':track.playbackBlockedReason),durationMs:meta.durationMs??track.durationMs,title:meta.title??track.title,artist:meta.artist??track.artist,providerLyricsFormat:hint??track.providerLyricsFormat,externalLyricsEligible:meta.externalLyricsEligible===true};
      if(songPlaybackBlocked(track)){remember([track]);open(track);return}
      if(telegram.getToken()!==token)throw Error(trUi('Войдите через Telegram снова'));
      if(hint){confirmRowReady(track);if(hint==='NONE'&&!requestedExternal){open(track);return}}
