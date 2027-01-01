@@ -845,3 +845,15 @@ test('track block explains the reason without pausing adjacent songs',async({pag
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:route-diagnostics-log-v1')||'[]'))).toContainEqual(expect.objectContaining({kind:'karaoke_creation_blocked',reason:'unverified_media',trackId:'106',durationMs:8000,surface:'row'}));
  expect(api.enqueued).toBe(0);
 });
+test('missing duration is logged separately from global pause',async({page})=>{
+ const api=await mockApi(page,'accepted');
+ await page.addInitScript(()=>localStorage.setItem('anyminus:route-diagnostics-enabled-v1','true'));
+ const song={providerTrackId:'102',title:'Test song two',artist:'Test artist',durationMs:8000,providerLyricsFormat:'LRC',karaokeStatus:{state:'none'}};
+ await page.route(/\/demo\/search(?:\?|$)/,r=>r.fulfill({json:{items:[song,{...song,providerTrackId:'108',title:'Test song six',durationMs:null,metadataStatus:'invalid_duration',playbackBlockedReason:'duration_missing'}],nextCursor:null}}));
+ await page.goto('/#/search');
+ await page.getByRole('textbox',{name:'Поиск песни'}).fill('Test song');
+ await expect(page.getByRole('button',{name:'Длительность неизвестна'})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Создать караоке'})).toBeEnabled();
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('anyminus:route-diagnostics-log-v1')||'[]'))).toContainEqual(expect.objectContaining({kind:'karaoke_creation_blocked',reason:'duration_missing',trackId:'108',durationMs:null,surface:'row'}));
+ expect(api.enqueued).toBe(0);
+});

@@ -23,5 +23,6 @@ export function CreationBlock({id,reason,durationMs,surface}:{id:string;reason:s
   console.warn('karaoke_creation_blocked',entry);
   noteCreationBlock(entry);
  },[id,reason,durationMs,surface]);
+ if(surface==='song'&&reason==='non_music')return <>{t('Это не музыкальная запись. Воспроизведение недоступно.') }</>;
  return <>{t(labels[reason]??labels.unverified_media)}</>;
 }
