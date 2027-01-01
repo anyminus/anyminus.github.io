@@ -72,7 +72,9 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
  const unit=Math.min(w,h),margin=Math.max(1,Math.round(unit*template.margin)),gap=Math.max(1,Math.round(unit*template.gap)),width=Math.max(1,w-margin*2);
  const layouts=layoutsByCanvas.get(canvas)??new Map<string,ReturnType<typeof layout>>();layoutsByCanvas.set(canvas,layouts);
  const labels=labelsByCanvas.get(canvas)??new Map<string,string>();labelsByCanvas.set(canvas,labels);
- const font=(weight:number,size:number)=>weight+' '+size+'px '+template.fontFamily;
+ const style=display?canvas.dataset?.art:undefined;
+ const family=style==='editorial'?'OswaldAM, sans-serif':style==='immersive'?'LoraAM, Georgia, serif':template.fontFamily;
+ const font=(weight:number,size:number)=>weight+' '+size+'px '+family;
  const x=(align:CanvasTextAlign)=>align==='left'?margin:align==='right'?w-margin:w/2;
  // Use the existing frame loop; never filter the camera or lyrics.
  function paintCountdown(text:string,size:number,y:number,alpha:number){
@@ -160,7 +162,7 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
  const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
  const line=(i:number,size:number,weight:number)=>{
   const text=lines[i]?.text??'',px=Math.max(1,Math.round(size)),bold=Math.round(weight/50)*50;
-  return cached(layouts,JSON.stringify([text,width,px,bold,template.fontFamily]),()=>layout(ctx,text,width,px,bold,template.fontFamily));
+  return cached(layouts,JSON.stringify([text,width,px,bold,family]),()=>layout(ctx,text,width,px,bold,family));
  };
  if(display){
   // Match the main player's typography: active and adjacent at 100%, distant at 75%.
@@ -202,7 +204,7 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
    row(first+2,.75,550,nextColor,.68)
   ];
   // Lay out only lyrics. The intro cue is painted independently above the first row.
-  const countdownItem=reserveCountdown&&index<=0?cached(layouts,JSON.stringify(['screen-countdown',width,currentPx]),()=>layout(ctx,'5',width,Math.round(currentPx),750,template.fontFamily)):null;
+  const countdownItem=reserveCountdown&&index<=0?cached(layouts,JSON.stringify(['screen-countdown',width,currentPx]),()=>layout(ctx,'5',width,Math.round(currentPx),750,family)):null;
   let cursor=bottom;
   const rows=visibleRows.filter(row=>row.item.rows.length).reverse().map(row=>{const height=row.item.rows.length*row.item.size*lineSpacing;cursor-=height*row.space;const positioned={...row,y:cursor};cursor-=compactGap*row.space;return positioned;}).reverse();
   let countdownY=(rows[0]?.y??bottom)-(countdownItem?countdownItem.size*lineSpacing+compactGap:0);
@@ -219,7 +221,28 @@ export function drawKaraokeFrame(canvas:HTMLCanvasElement,video:HTMLVideoElement
   }
   ctx.save();ctx.beginPath();ctx.rect(0,headerEnd,w,Math.max(0,bottom-headerEnd+1));ctx.clip();ctx.textAlign=template.lyrics.align;ctx.textBaseline='top';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=Math.max(2,unit*.008);
   if(countdown!==null&&countdownItem){ctx.font=font(countdownItem.weight,countdownItem.size);ctx.fillStyle=activeColor;paintCountdown(String(countdown),countdownItem.size,countdownY,1);}
-  for(const row of rows){if(row.alpha<=0)continue;ctx.globalAlpha=row.alpha;ctx.font=font(row.item.weight,row.item.size);ctx.fillStyle=row.color;let y=row.y;for(const text of row.item.rows){if(!display.lyricsAtTop||y+row.item.size<=bottom+1)ctx.fillText(text,x(template.lyrics.align),y,width);y+=row.item.size*lineSpacing;}}
+  for(const row of rows){
+   if(row.alpha<=0)continue;
+   ctx.globalAlpha=row.alpha;ctx.font=font(row.item.weight,row.item.size);ctx.fillStyle=row.color;
+   let y=row.y;
+   for(const text of row.item.rows){
+    if(!display.lyricsAtTop||y+row.item.size<=bottom+1){
+     ctx.save();
+     if(style==='editorial'){
+      ctx.textAlign='left';
+      if(row.i===index&&text){
+       const pad=row.item.size*.09;
+       ctx.shadowBlur=0;ctx.fillStyle='#d2ff18';
+       ctx.fillRect(x('left')-pad,y-pad,Math.min(width,ctx.measureText(text).width)+pad*2,row.item.size*1.17);
+       ctx.fillStyle='#111';
+      }
+     }else if(style==='immersive')ctx.textAlign='center';
+     ctx.fillText(text,x(style==='editorial'?'left':style==='immersive'?'center':template.lyrics.align),y,width);
+     ctx.restore();
+    }
+    y+=row.item.size*lineSpacing;
+   }
+  }
   ctx.restore();return true;
  }
  const height=(item:ReturnType<typeof layout>)=>item.rows.length*item.size*1.24;
