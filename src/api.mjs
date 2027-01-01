@@ -284,6 +284,11 @@ export function creationBlockReason(track){
 export function songCreationBlocked(track){return creationBlockReason(track)!==null}
 function normalizePlaybackBlock(t){
  const reason=t.playbackBlockedReason;
+ if(reason==='source_unavailable'||t.metadataStatus==='source_unavailable'){
+  const alt=t.alternativeTrackId;
+  return {playbackBlockedReason:'source_unavailable',alternativeChecked:t.alternativeChecked===true,
+   alternativeTrackId:typeof alt==='string'&&/^\d{1,20}$/.test(alt)&&alt!==t.providerTrackId?alt:undefined};
+ }
  if(['non_music','duration_missing','duration_limit','unverified_media'].includes(reason))return {playbackBlockedReason:reason};
  if(t.metadataStatus==='non_music')return {playbackBlockedReason:'non_music'};
  if(t.metadataStatus==='invalid_duration')return {playbackBlockedReason:t.durationReason==='duration_missing'?'duration_missing':'duration_limit'};
