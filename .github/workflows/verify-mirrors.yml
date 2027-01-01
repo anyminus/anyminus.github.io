@@ -53,3 +53,64 @@ jobs:
                   time.sleep(12)
           print('PRODUCTION_VERIFY', os.environ['SITE'], os.environ['GITHUB_SHA'], meta['version'], meta['originBuild'])
           PY
+  publish-096:
+    name: Publish formal release 0.9.6
+    needs: verify
+    if: >-
+      ${{ github.event_name == 'push' && github.ref == 'refs/heads/app' && needs.verify.result == 'success' && contains(github.event.head_commit.message, 'Release-Approved: 0.9.6') }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Create only the approved tag and GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_ORIGIN: 28dca20a5435bbacc7cb138391d8409ca05daa9d
+          EXPECTED_VERSION: 0.9.6+2163.1
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "anyminus/anyminus.github.io"
+          test "$GITHUB_REF" = "refs/heads/app"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          grep -Fx 'Release-Approved: 0.9.6' <<< "$(git log -1 --format=%B)" >/dev/null
+          python3 - <<'PY'
+          import json, os, pathlib
+          meta=json.loads(pathlib.Path('app/version.json').read_bytes())
+          assert meta['channel']=='production' and meta['version']==os.environ['EXPECTED_VERSION']
+          assert meta['originBuild']==os.environ['EXPECTED_ORIGIN']
+          assert pathlib.Path('web-release.txt').read_text().strip()==os.environ['EXPECTED_ORIGIN']
+          for name in ['README.md','README.en.md','CHANGELOG.md','docs/releases/v0.9.6.md','docs/releases/v0.9.6.en.md']:
+              assert pathlib.Path(name).is_file() and pathlib.Path(name).stat().st_size>0
+          assert '/blob/v0.9.6/docs/releases/v0.9.6.en.md' in pathlib.Path('docs/releases/v0.9.6.md').read_text()
+          assert '/blob/v0.9.6/docs/releases/v0.9.6.md' in pathlib.Path('docs/releases/v0.9.6.en.md').read_text()
+          PY
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/app" --jq .object.sha)" = "$GITHUB_SHA"
+          tag=v0.9.6
+          refs_url="repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag"
+          tag_filter='.[] | select(.ref == "refs/tags/v0.9.6") | .object.type + ":" + .object.sha'
+          tag_ref="$(gh api "$refs_url" --jq "$tag_filter")"
+          existing_release="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name == "v0.9.6") | .id')"
+          if [[ -z "$tag_ref" ]]; then
+            test -z "$existing_release"
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --jq .ref
+          fi
+          test "$(gh api "$refs_url" --jq "$tag_filter")" = "commit:$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/app" --jq .object.sha)" = "$GITHUB_SHA"
+          if [[ -z "$existing_release" ]]; then
+            gh release create "$tag" --verify-tag --title "AnyMinus 0.9.6" --notes-file docs/releases/v0.9.6.md
+          else
+            [[ "$existing_release" =~ ^[0-9]+$ ]]
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/anyminus-096-release.json"
+          python3 - <<'PY'
+          import json, os, pathlib
+          release=json.loads((pathlib.Path(os.environ['RUNNER_TEMP'])/'anyminus-096-release.json').read_bytes())
+          assert release['tag_name']=='v0.9.6' and release['name']=='AnyMinus 0.9.6'
+          assert release['draft'] is False and release['prerelease'] is False
+          assert release['body'].rstrip()==pathlib.Path('docs/releases/v0.9.6.md').read_text().rstrip()
+          print('RELEASE_VERIFY',release['html_url'],os.environ['GITHUB_SHA'],os.environ['EXPECTED_VERSION'],os.environ['EXPECTED_ORIGIN'])
+          PY
