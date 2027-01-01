@@ -444,6 +444,12 @@ function useVideoKaraokeController(props:Props){
     if(!beforeMix||!afterMix)console.info('capture_readiness',{beforeMix,afterMix,retried});
     try{
      if(!await awaitCapture(source,vid,valid,()=>drawKaraokeFrame(cv,vid,visibleLyrics(latest.current,false),props.audio.current?.position??0,{title:latest.current.title,artist:latest.current.artist},undefined,latest.current.seekRevision.current,performance.now(),false,props.audio.current?.speed??1,primaryMask(),undefined,cameraLayout())))return;
+     if(androidRecorder()&&levels.voice>0){
+      const signal=await prepared.checkMic(valid);
+      if(!valid())return;
+      noteTake('android-mic',{signal,retried});
+      if(!signal)throw new CaptureStalled('android-mic-silent');
+     }
     }catch(error){
      if(!(error instanceof CaptureStalled)||!valid())throw error;
      if(retried){
@@ -463,7 +469,7 @@ function useVideoKaraokeController(props:Props){
      attachVideo(vid,null);
      const requested=requestedProfile(),facingMode=cameraFacing.current;
      if(apple)playbackSession('play-and-record');
-     const fresh=await reopenCapture({audio:micPreferences(bleedMode),video:{
+     const fresh=await reopenCapture({audio:error.message==='android-mic-silent'?{...micPreferences(bleedMode),channelCount:{ideal:1}}:micPreferences(bleedMode),video:{
       facingMode:{ideal:facingMode},width:{ideal:requested.width},height:{ideal:requested.height},
       frameRate:{ideal:requested.fps,max:requested.fps}
      }},valid);
